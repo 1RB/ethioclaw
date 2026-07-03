@@ -32,7 +32,7 @@ const code = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://ethioclaw.vercel.app"),
+  metadataBase: new URL("https://ethioclaw.com"),
   title: {
     default: "EthioClaw — Your 24/7 AI Agent",
     template: "%s — EthioClaw",
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
     title: "EthioClaw — Your 24/7 AI Agent",
     description:
       "Your AI that does things while you sleep. 1000+ integrations, sandboxed execution, full audit trails.",
-    url: "https://ethioclaw.vercel.app",
+    url: "https://ethioclaw.com",
     siteName: "EthioClaw",
     type: "website",
     locale: "en_US",

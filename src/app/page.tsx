@@ -16,7 +16,7 @@ const jsonLd = {
   creator: {
     "@type": "Organization",
     name: "EthioClaw",
-    url: "https://ethioclaw.vercel.app",
+    url: "https://ethioclaw.com",
   },
 };
 

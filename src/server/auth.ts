@@ -45,6 +45,12 @@ export const auth = betterAuth({
   trustedOrigins: [
     "http://localhost:3000",
     env.NEXT_PUBLIC_APP_URL,
+    // Custom production domains — both apex and www variants
+    "https://ethioclaw.com",
+    "https://www.ethioclaw.com",
+    "https://claw.et",
+    "https://www.claw.et",
+    // Vercel auto-injected URLs (preview deploys, project production URL)
     ...(process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`]
       : []),

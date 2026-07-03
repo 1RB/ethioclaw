@@ -180,7 +180,7 @@ export default async function StatusPage() {
             href="/"
             className="text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
-            ethioclaw.vercel.app
+            ethioclaw.com
           </Link>
         </div>
       </footer>
