@@ -13,6 +13,7 @@ const COMPOSING_POLL_MS = 250;
  * - "unread": something new came later
  * - "replaced": an edit or unsend took the reply out of play
  * - "lost": another run took over the conversation
+ * - "limit": the day's limit for models is reached
  */
 export type TurnEnding =
   | "stopped"
@@ -20,6 +21,7 @@ export type TurnEnding =
   | "unread"
   | "acknowledged"
   | "time"
+  | "limit"
   | "replaced"
   | "lost";
 
@@ -29,6 +31,8 @@ interface TurnControlParams {
   replyId: string;
   /** When the user last sent something. */
   lastSentAt: Date;
+  /** When the turn has to end even in the middle of a step. */
+  cutOffAt: Date;
   recorder: RunRecorder;
 }
 
@@ -135,7 +139,12 @@ export class TurnControl {
   }
 
   private async poll() {
-    if (this.isPolling || this.ending) return;
+    if (this.ending) return;
+    if (moment().isSameOrAfter(this.params.cutOffAt)) {
+      this.abort("time");
+      return;
+    }
+    if (this.isPolling) return;
     this.isPolling = true;
     try {
       const state = await this.read();

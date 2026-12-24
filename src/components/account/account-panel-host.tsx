@@ -1,9 +1,7 @@
-"use client";
-
-import { useRegisteredPanel } from "./account-panel-store";
+import { isEmailConfigured } from "~/server/email/is-email-configured";
+import { AccountPanelSlot } from "./account-panel-slot";
 
 /** In the root layout, so that the panel survives the change of page beneath it. */
 export function AccountPanelHost() {
-  const Panel = useRegisteredPanel();
-  return Panel && <Panel />;
+  return <AccountPanelSlot canResetPassword={isEmailConfigured()} />;
 }

@@ -1,4 +1,5 @@
 import type { LanguageModel, ToolSet } from "ai";
+import type { AiBudget } from "../../ai-limit/ai-budget";
 import type { GateContext } from "../approvals/gate-context";
 import type { RunRecorder } from "../run-recorder";
 import { createAcknowledgeTool } from "./acknowledge";
@@ -19,6 +20,7 @@ interface CustomToolsParams {
   recorder: RunRecorder;
   userTimezone: string;
   model: LanguageModel;
+  budget: AiBudget;
   /** Approval-gated app tools that report what they do to the given recorder. */
   createAppTools: (recordEffect: GateContext["recordEffect"]) => ToolSet;
   shouldPause: () => Promise<boolean>;
@@ -34,17 +36,20 @@ export function createCustomTools({
   recorder,
   userTimezone,
   model,
+  budget,
   createAppTools,
   shouldPause,
   hasCrew,
 }: CustomToolsParams): ToolSet {
   const { instanceId, source } = context;
   const isStrict = context.guard === "strict";
-  const memorySearch = createMemorySearchTool(instanceId);
+  const memorySearch = createMemorySearchTool(instanceId, budget);
 
   return guardOwnTools(
     {
-      ...(!isStrict && { memory_save: createMemorySaveTool(instanceId) }),
+      ...(!isStrict && {
+        memory_save: createMemorySaveTool(instanceId, budget),
+      }),
       memory_search: memorySearch,
       schedule: createScheduleTool(instanceId, userTimezone, {
         isListOnly: isStrict,

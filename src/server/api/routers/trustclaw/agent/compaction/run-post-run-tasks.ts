@@ -1,5 +1,6 @@
 import { db } from "~/server/clients/db";
-import { getContextWindow } from "../context/context-window";
+import { AiBudget } from "../../ai-limit/ai-budget";
+import { CONTEXT_WINDOW } from "../context/context-window";
 import { loadContextFacts } from "../context/load-context-facts";
 import { loadContextRows } from "../context/load-context-rows";
 import { toModelMessages } from "../context/to-model-messages";
@@ -31,6 +32,7 @@ export async function runPostRunTasks(
     const instance = await db.composioClawInstance.findUniqueOrThrow({
       where: { id: instanceId },
       select: {
+        userId: true,
         anthropicModel: true,
         compactionCount: true,
         memoryFlushCount: true,
@@ -44,7 +46,7 @@ export async function runPostRunTasks(
       lastCompactionAt,
     } = instance;
     const settings = {
-      contextWindow: getContextWindow(modelId),
+      contextWindow: CONTEXT_WINDOW,
       ...DEFAULT_COMPACTION_SETTINGS,
     };
 
@@ -68,6 +70,8 @@ export async function runPostRunTasks(
         instance.memoryFlushCount,
       );
     if (!mustCompact && !mustFlush) return;
+    const budget = new AiBudget(instance.userId);
+    if (await budget.check()) return;
 
     // A summary up to here would leave out what is being worked on. The run that
     // does so gets here too.
@@ -101,6 +105,7 @@ export async function runPostRunTasks(
       await runMemoryFlush({
         instanceId,
         modelId,
+        budget,
         messages: entries.flatMap(({ messages }) => messages),
         compactionCount,
       });
@@ -109,6 +114,7 @@ export async function runPostRunTasks(
       await runCompaction({
         instanceId,
         modelId,
+        budget,
         entries,
         keepRecentTokens: settings.keepRecentTokens,
         maxKeptRows: KEEP_ROWS,

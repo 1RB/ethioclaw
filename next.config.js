@@ -71,6 +71,12 @@ const config = {
         ],
       },
       {
+        // Its address holds a token until the page has read it. Not
+        // no-referrer: Safari may then send its requests without an origin
+        source: "/reset-password",
+        headers: [{ key: "Referrer-Policy", value: "same-origin" }],
+      },
+      {
         // Files from users. The last match wins, and a route can't override these.
         source: "/api/chat/image/:path*",
         headers: [

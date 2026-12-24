@@ -16,6 +16,14 @@ export const env = createEnv({
     // Fireworks API (for direct Fireworks model access)
     FIREWORKS_API_KEY: z.string().optional(),
 
+    // What model calls may cost in a day (UTC), in estimated US dollars
+    AI_DAILY_LIMIT_PER_USER_USD: z.coerce
+      .number()
+      .positive()
+      .finite()
+      .default(1),
+    AI_DAILY_LIMIT_TOTAL_USD: z.coerce.number().positive().finite().default(20),
+
     // Telegram bot (optional - Telegram features disabled when missing)
     TELEGRAM_BOT_TOKEN: z.string().optional(),
     TELEGRAM_BOT_USERNAME: z.string().optional(),
@@ -35,6 +43,10 @@ export const env = createEnv({
       .regex(/^(mailto:|https:\/\/)/, "Use a mailto: or https:// address")
       .optional(),
 
+    // Email through Resend (optional - "Forgot password?" is hidden unless both are set)
+    RESEND_API_KEY: z.string().optional(),
+    EMAIL_FROM: z.string().optional(),
+
     // Cron auth. Required in production so unauthenticated callers can't hit
     // /api/cron/* endpoints. Vercel auto-injects this when crons are configured
     // in vercel.json; the trustclaw deploy CLI also generates one on first deploy.
@@ -49,6 +61,8 @@ export const env = createEnv({
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
     COMPOSIO_API_KEY: process.env.COMPOSIO_API_KEY,
     FIREWORKS_API_KEY: process.env.FIREWORKS_API_KEY,
+    AI_DAILY_LIMIT_PER_USER_USD: process.env.AI_DAILY_LIMIT_PER_USER_USD,
+    AI_DAILY_LIMIT_TOTAL_USD: process.env.AI_DAILY_LIMIT_TOTAL_USD,
     TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
     TELEGRAM_BOT_USERNAME: process.env.TELEGRAM_BOT_USERNAME,
     TELEGRAM_WEBHOOK_SECRET: process.env.TELEGRAM_WEBHOOK_SECRET,
@@ -58,6 +72,8 @@ export const env = createEnv({
     VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
     VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
     VAPID_SUBJECT: process.env.VAPID_SUBJECT,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
 
     // Client URL resolution:
     //  - dev: derive from PORT so `PORT=3001 pnpm dev` just works

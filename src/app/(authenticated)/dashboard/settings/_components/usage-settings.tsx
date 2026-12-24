@@ -14,6 +14,7 @@ import {
 import { formatCount } from "./format-count";
 import { SettingsSection } from "./settings-section";
 import { UsageDailyTable } from "./usage-daily-table";
+import { UsageToday } from "./usage-today";
 import { UsageSettingsSkeleton } from "./usage-settings.skeleton";
 
 const PERIODS = [
@@ -45,6 +46,7 @@ export function UsageSettings() {
       title="Usage"
       description="What your assistant has used. Models are billed by tokens."
     >
+      <UsageToday />
       <Select value={days} onValueChange={setDays}>
         <SelectTrigger
           aria-label="Period"

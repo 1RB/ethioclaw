@@ -1,6 +1,7 @@
 import { getFirstMessageText, type FirstMessage } from "~/lib/first-message";
 import { getStarter } from "~/lib/starters";
 import type { AccountPanelMode } from "./account-panel-store";
+import type { ForgotStep } from "./use-forgot-password";
 
 interface PanelText {
   heading: string;
@@ -41,5 +42,24 @@ export function getPanelText(
     isQuote: true,
     line: `“${getFirstMessageText(message)}”`,
     submitLabel: "Create account and send",
+  };
+}
+
+/** The same while they ask for a link to choose a new password. */
+export function getForgotText(
+  step: ForgotStep,
+  message: FirstMessage | null,
+): Pick<PanelText, "heading" | "line"> {
+  if (step === "sent") {
+    return {
+      heading: "Check your email",
+      line: message && "Your message is saved.",
+    };
+  }
+  return {
+    heading: "Forgot your password?",
+    line: message
+      ? "Get a link by email. Your message is saved."
+      : "Get a link to choose a new one.",
   };
 }

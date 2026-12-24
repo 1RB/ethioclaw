@@ -1,7 +1,9 @@
 import { z } from "zod";
-import { zodSchema, embed } from "ai";
+import { zodSchema } from "ai";
 import type { Tool } from "ai";
 import { db } from "~/server/clients/db";
+import type { AiBudget } from "../../ai-limit/ai-budget";
+import { embedText } from "../../ai-limit/embed-text";
 import {
   memorySearchSchema,
   type MemorySearchInput,
@@ -18,7 +20,10 @@ const memoryContextRow = z.object({
   similarity: z.number(),
 });
 
-export function createMemorySearchTool(instanceId: string): Tool<
+export function createMemorySearchTool(
+  instanceId: string,
+  budget: AiBudget,
+): Tool<
   MemorySearchInput,
   {
     found: boolean;
@@ -30,21 +35,14 @@ export function createMemorySearchTool(instanceId: string): Tool<
     inputSchema: zodSchema(memorySearchSchema),
     execute: async ({ query, maxResults }) => {
       const limit = maxResults ?? 5;
-      const { embedding: queryEmbedding } = await embed({
-        model: "openai/text-embedding-3-large",
-        value: query,
-        providerOptions: {
-          openai: { dimensions: 1024 },
-        },
-      });
-      const embeddingString = `[${queryEmbedding.join(",")}]`;
+      const embedding = await embedText(query, budget);
 
       const results = z.array(memorySearchResultRow).parse(
         await db.$queryRaw`
-          SELECT id, content, 1 - (embedding <=> ${embeddingString}::vector) AS similarity
+          SELECT id, content, 1 - (embedding <=> ${embedding}::vector) AS similarity
           FROM composio_claw_memory
           WHERE "instanceId" = ${instanceId}
-          ORDER BY embedding <=> ${embeddingString}::vector
+          ORDER BY embedding <=> ${embedding}::vector
           LIMIT ${limit}
         `,
       );
@@ -65,6 +63,7 @@ export function createMemorySearchTool(instanceId: string): Tool<
 export async function searchMemoriesForContext(
   instanceId: string,
   query: string,
+  budget: AiBudget,
   maxResults = 5,
 ): Promise<string[]> {
   try {
@@ -74,21 +73,14 @@ export async function searchMemoriesForContext(
     });
     if (!hasMemories) return [];
 
-    const { embedding: queryEmbedding } = await embed({
-      model: "openai/text-embedding-3-large",
-      value: query,
-      providerOptions: {
-        openai: { dimensions: 1024 },
-      },
-    });
-    const embeddingString = `[${queryEmbedding.join(",")}]`;
+    const embedding = await embedText(query, budget);
 
     const results = z.array(memoryContextRow).parse(
       await db.$queryRaw`
-        SELECT content, 1 - (embedding <=> ${embeddingString}::vector) AS similarity
+        SELECT content, 1 - (embedding <=> ${embedding}::vector) AS similarity
         FROM composio_claw_memory
         WHERE "instanceId" = ${instanceId}
-        ORDER BY embedding <=> ${embeddingString}::vector
+        ORDER BY embedding <=> ${embedding}::vector
         LIMIT ${maxResults}
       `,
     );

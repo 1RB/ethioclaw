@@ -64,6 +64,8 @@ export class RunRecorder {
   private isCut = false;
   private hasError = false;
   private isEnding = false;
+  /** What the app itself says at the end. */
+  private notice: StoredPart[] = [];
 
   private queue: Promise<unknown> = Promise.resolve();
   private heartbeat: ReturnType<typeof setInterval> | undefined;
@@ -139,6 +141,11 @@ export class RunRecorder {
   /** Lets the current bubble finish, then drops what follows and calls `onEnd`. */
   endAtBubble(onEnd: () => void) {
     this.onBubbleEnd ??= onEnd;
+  }
+
+  /** Ends the reply with a sentence of the app's own. */
+  addLimitNotice(text: string) {
+    this.notice = [{ type: "text", text, isLimitNotice: true }];
   }
 
   /** From now on no call starts and nothing more is written. */
@@ -336,9 +343,10 @@ export class RunRecorder {
       // Once the reply was taken out of play, the row has another runId.
       where: { id: messageId, instanceId, runId },
       data: {
-        content: toPrismaJson(
-          this.status === "running" ? parts : markWhilePending(parts),
-        ),
+        content: toPrismaJson([
+          ...(this.status === "running" ? parts : markWhilePending(parts)),
+          ...this.notice,
+        ]),
         runStatus: this.status,
         heartbeatAt: new Date(),
         ...this.getTokens(),

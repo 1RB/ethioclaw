@@ -22,6 +22,8 @@ import {
   type AccountInput,
 } from "./account-form.schema";
 import type { AccountPanelMode } from "./account-panel-store";
+import { EmailSuggestion } from "./email-suggestion";
+import { FIELD } from "./field-class";
 import { PasswordInput } from "./password-input";
 import type { AccountError } from "./request-account";
 import { suggestEmail } from "./suggest-email";
@@ -31,18 +33,18 @@ function focusPassword(form: HTMLFormElement | null): void {
   form?.querySelector<HTMLInputElement>('input[name="password"]')?.focus();
 }
 
-const FIELD =
-  "h-12 rounded-control md:text-base focus-visible:border-foreground focus-visible:ring-foreground/12";
-
 interface AccountFormProps {
   mode: AccountPanelMode;
   submitLabel: string;
   isBusy: boolean;
+  defaultLogin?: string;
   /** Both fields and the button in one row where there is room. */
   isWide?: boolean;
   onSubmit: (input: AccountInput) => Promise<AccountError | null>;
   /** For an email that has an account. Without it that is only said. */
   onSignInInstead?: () => void;
+  /** With what was typed as the login. Without it there is no way to reset. */
+  onForgotPassword?: (login: string) => void;
 }
 
 /** Email and password, for a new account and for signing in. Switching keeps both. */
@@ -50,14 +52,16 @@ export function AccountForm({
   mode,
   submitLabel,
   isBusy,
+  defaultLogin = "",
   isWide = false,
   onSubmit,
   onSignInInstead,
+  onForgotPassword,
 }: AccountFormProps) {
   const isRegister = mode === "register";
   const form = useForm<AccountInput>({
     resolver: zodResolver(isRegister ? registerInput : signInInput),
-    defaultValues: { login: "", password: "" },
+    defaultValues: { login: defaultLogin, password: "" },
   });
   const { errors } = form.formState;
   const [suggestion, setSuggestion] = useState<string | null>(null);
@@ -132,23 +136,15 @@ export function AccountForm({
                 />
               </FormControl>
               {suggestion && !isBusy && (
-                <button
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => {
+                <EmailSuggestion
+                  email={suggestion}
+                  onAccept={() => {
                     form.setValue("login", suggestion, {
                       shouldValidate: form.formState.isSubmitted,
                     });
                     setSuggestion(null);
                   }}
-                  className="focus-visible:ring-ring text-detail relative w-fit max-w-full rounded-sm text-left break-words outline-none after:absolute after:-inset-x-2 after:-inset-y-3 focus-visible:ring-2"
-                >
-                  Did you mean{" "}
-                  <span className="font-medium underline underline-offset-2">
-                    {suggestion}
-                  </span>
-                  ?
-                </button>
+                />
               )}
               <div
                 role="alert"
@@ -180,13 +176,13 @@ export function AccountForm({
           name="password"
           render={({ field }) => (
             <FormItem className="flex flex-wrap items-baseline justify-between gap-1.5">
-              <FormLabel className="min-h-4.5">
+              <FormLabel className="-order-2 min-h-4.5">
                 {isRegister ? "Choose a password" : "Password"}
               </FormLabel>
               {isRegister && (
                 <FormDescription
                   className={cn(
-                    "text-detail leading-4.5",
+                    "text-detail -order-1 leading-4.5",
                     isWide && "md:order-1",
                     isWide && errors.password && "md:hidden",
                   )}
@@ -205,6 +201,21 @@ export function AccountForm({
                   className={FIELD}
                 />
               </FormControl>
+              {/* After the field for the Tab key, and above it to look at */}
+              {!isRegister && onForgotPassword && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  // Keeps the keyboard up
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() =>
+                    onForgotPassword(form.getValues("login").trim())
+                  }
+                  className="focus-visible:ring-ring text-detail text-muted-foreground hover:text-foreground relative -order-1 rounded-sm leading-4.5 underline underline-offset-2 transition-colors outline-none after:absolute after:-inset-x-2 after:-top-4 after:-bottom-2.5 focus-visible:ring-2 disabled:opacity-50"
+                >
+                  Forgot password?
+                </button>
+              )}
               <FormMessage role="alert" className="w-full" />
             </FormItem>
           )}

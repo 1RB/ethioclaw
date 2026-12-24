@@ -4,11 +4,12 @@ import { resolveModel } from "~/server/clients/ai-model";
 import { createComposioClient } from "~/server/clients/composio";
 import { db } from "~/server/clients/db";
 import { withTimeout } from "~/server/with-timeout";
+import type { AiBudget } from "../ai-limit/ai-budget";
 import type { GateContext } from "./approvals/gate-context";
 import { gateTools } from "./approvals/gate-tools";
 import { deepSanitize, sanitizeString } from "./context/build-context";
 import { pruneContext } from "./context/context-pruning";
-import { getContextWindow } from "./context/context-window";
+import { CONTEXT_WINDOW } from "./context/context-window";
 import type { RunRecorder } from "./run-recorder";
 import { buildSystemPrompt } from "./system-prompt";
 import { createCustomTools, searchMemoriesForContext } from "./tools";
@@ -104,6 +105,7 @@ interface AgentSetupParams {
   session: AppSession | null;
   context: GateContext;
   recorder: RunRecorder;
+  budget: AiBudget;
   messages: ReconstructedMessage[];
   /** What to look up in memory. */
   query: string;
@@ -116,12 +118,13 @@ export async function setUpAgent({
   session,
   context,
   recorder,
+  budget,
   messages,
   query,
   shouldPause,
 }: AgentSetupParams) {
   const userTimezone = instance.user.timezone ?? "UTC";
-  const model = resolveModel(instance.anthropicModel);
+  const model = resolveModel(instance.anthropicModel, budget);
   const system: SystemModelMessage = {
     role: "system",
     content: sanitizeString(
@@ -130,7 +133,7 @@ export async function setUpAgent({
         identityPrompt: instance.identityPrompt,
         userPrompt: instance.userPrompt,
         relevantMemories: query
-          ? await searchMemoriesForContext(instance.id, query)
+          ? await searchMemoriesForContext(instance.id, query, budget)
           : [],
         hasCompactionSummary: !!instance.lastCompactionSummary,
         userTimezone,
@@ -161,6 +164,7 @@ export async function setUpAgent({
         recorder,
         userTimezone,
         model,
+        budget,
         createAppTools,
         shouldPause,
         hasCrew: instance.crew.length > 0,
@@ -168,10 +172,7 @@ export async function setUpAgent({
     ),
   });
 
-  const pruned = pruneContext(
-    messages,
-    getContextWindow(instance.anthropicModel),
-  ).messages;
+  const pruned = pruneContext(messages, CONTEXT_WINDOW).messages;
   // The history before the new message is the same next time, so it is cached.
   const cached = pruned.map((message, index) =>
     index === pruned.length - 2

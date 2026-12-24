@@ -1,10 +1,12 @@
 import moment from "moment";
 import type { StepResult, ToolSet } from "ai";
 import type { WireEvent } from "../../../conversation/wire";
+import { AiBudget } from "../../ai-limit/ai-budget";
+import { getLimitEnding, getLimitReply } from "../../ai-limit/describe-limit";
 import { continueAfterApprovals } from "../approvals/continue-after-approvals";
 import { touchMessages } from "../approvals/touch-messages";
 import { loadTurnContext } from "../context/load-turn-context";
-import { MAX_STEPS, runAgent } from "../run-agent";
+import { MAX_STEPS, OVERTIME_SECONDS, runAgent } from "../run-agent";
 import { RunRecorder } from "../run-recorder";
 import type { RunStatus } from "../run-status";
 import { loadAgentInstance, setUpAgent, type AppSession } from "../setup";
@@ -14,6 +16,7 @@ import {
   type Acknowledgement,
 } from "./get-acknowledgement";
 import { getTurnRecords } from "./get-turn-records";
+import { isRepeatedNotice } from "./is-repeated-notice";
 import { parseNoteReason } from "./note-reason.schema";
 import { reopenTurn } from "./reopen-turn";
 import type { TakenTurn } from "./take-turn";
@@ -26,6 +29,8 @@ const SETTLE_LIMIT_MS = 15_000;
 
 interface RunTurnParams {
   instanceId: string;
+  /** Whose limit the turn counts against. */
+  userId: string;
   runId: string;
   turn: TakenTurn;
   session: Promise<AppSession>;
@@ -50,6 +55,8 @@ const STATUS: Record<TurnEnding, RunStatus> = {
   dropped: "superseded",
   unread: "superseded",
   acknowledged: "complete",
+  // It ends with a sentence that says so, and offers nothing to try again.
+  limit: "complete",
 };
 
 /** Whether what was approved went through, for a turn that goes on after it. */
@@ -125,6 +132,7 @@ async function reopenMessages(tx: Tx, instanceId: string, replyId: string) {
 /** Answers one turn and saves how that ended. */
 export async function runTurn({
   instanceId,
+  userId,
   runId,
   turn,
   session,
@@ -140,6 +148,7 @@ export async function runTurn({
     lastSentAt:
       turn.messages.filter((m) => m.messageType === "regular").at(-1)
         ?.createdAt ?? new Date(0),
+    cutOffAt: moment(deadline).add(OVERTIME_SECONDS, "seconds").toDate(),
     recorder,
   });
   recorder.begin();
@@ -149,21 +158,40 @@ export async function runTurn({
     : null;
 
   const isLate = () => moment().isSameOrAfter(deadline);
-  const shouldPause = async () => isLate() || (await control.hasUnread());
+  const budget = new AiBudget(userId);
+  // Otherwise it goes on by itself, such as after a decided card.
+  const isAsked = turn.messages.some((m) => m.messageType === "regular");
+  const shouldPause = async () =>
+    isLate() || budget.reached !== null || (await control.hasUnread());
   let acknowledgement: Acknowledgement | null = null;
+  let isRepeated = false;
   let hasFailed = false;
 
-  try {
-    const [instance, hasApproved] = await Promise.all([
+  const answer = async () => {
+    const [instance, limit, hasApproved] = await Promise.all([
       loadAgentInstance(instanceId),
+      budget.check(),
       hasApprovedChange(instanceId, turn),
     ]);
+    if (limit) {
+      control.end("limit");
+      isRepeated =
+        !isAsked && (await isRepeatedNotice(instanceId, turn.createdAt));
+      recorder.addLimitNotice(
+        (isAsked ? getLimitReply : getLimitEnding)(
+          limit,
+          instance.user.timezone,
+        ),
+      );
+      return;
+    }
     const context = await loadTurnContext({ ...instance, instanceId }, turn);
     const { model, system, tools, messages } = await setUpAgent({
       instance,
       // Without the apps it can still talk, plan and remember.
       session: await session.catch(() => null),
       recorder,
+      budget,
       context: {
         instanceId,
         replyId,
@@ -189,6 +217,7 @@ export async function runTurn({
       );
       if (acknowledgement) control.end("acknowledged");
       else if (await control.hasUnread()) control.end("unread");
+      else if (budget.reached) control.end("limit");
       else if (isLate()) control.end("time");
       return control.ending !== null;
     };
@@ -203,6 +232,21 @@ export async function runTurn({
       shouldEnd,
       onChunk: (chunk) => emit({ type: "chunk", replyId, chunk }),
     });
+    const { reached } = budget;
+    // Another run can use up the rest between two steps of this one.
+    if (reached && !recorder.hasFinished(MAX_STEPS)) control.end("limit");
+    if (reached && control.ending === "limit") {
+      recorder.addLimitNotice(
+        (recorder.hasStarted ? getLimitEnding : getLimitReply)(
+          reached,
+          instance.user.timezone,
+        ),
+      );
+    }
+  };
+
+  try {
+    await answer();
   } catch (error) {
     hasFailed = true;
     console.error("[agent] preparing the reply failed:", error);
@@ -218,7 +262,17 @@ export async function runTurn({
     await recorder.settleCalls(SETTLE_LIMIT_MS);
   }
 
+  // A call that was cut off is counted beside the run.
+  await budget.settle();
+  const isSilent = ending === "limit" && isRepeated;
   const closed = await recorder.close(status, async (tx) => {
+    if (isSilent) {
+      await tx.message.update({
+        where: { id: replyId },
+        data: { replacedAt: new Date(), runId: null },
+      });
+      return;
+    }
     if (ending === "dropped") {
       await reopenTurn(tx, { instanceId, replyId, as: "replaced" });
       return;
@@ -234,7 +288,7 @@ export async function runTurn({
   });
   const usage = recorder.steps.at(-1)?.usage;
   return {
-    status: closed.isOwned && ending !== "dropped" ? status : null,
+    status: closed.isOwned && ending !== "dropped" && !isSilent ? status : null,
     ending: closed.isOwned ? ending : (ending ?? "replaced"),
     contextTokens: (usage?.inputTokens ?? 0) + (usage?.outputTokens ?? 0),
   };

@@ -30,7 +30,7 @@ export interface RunConversationParams {
 }
 
 type NextTurn =
-  | { type: "turn"; turn: TakenTurn }
+  | { type: "turn"; turn: TakenTurn; userId: string }
   /** Nothing waits, and the conversation is free. */
   | { type: "idle" }
   /** Something waits, but another process has to answer it. */
@@ -46,7 +46,7 @@ function takeNext(
     if (instance.activeRunId !== runId) return { type: "lost" };
     if (canStart) {
       const turn = await takeTurn(tx, { instanceId, runId });
-      if (turn) return { type: "turn", turn };
+      if (turn) return { type: "turn", turn, userId: instance.userId };
     }
     await tx.composioClawInstance.update({
       where: { id: instanceId },
@@ -128,7 +128,7 @@ export async function runConversation(
       next = await takeNext(params, canStart);
       if (next.type !== "turn") break;
 
-      const { turn } = next;
+      const { turn, userId } = next;
       if (areAppsMissing) session = openSession();
       emit({
         type: "turn",
@@ -140,6 +140,7 @@ export async function runConversation(
       });
       const outcome = await runTurn({
         instanceId,
+        userId,
         runId,
         turn,
         session,

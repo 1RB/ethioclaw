@@ -17,16 +17,20 @@ import type { AccountInput } from "./account-form.schema";
 import {
   setAccountPanelHandle,
   type AccountPanelMode,
+  type AccountPanelProps,
 } from "./account-panel-store";
 import { ArrivalStatus } from "./arrival-status";
 import { ArrivingThread } from "./arriving-thread";
 import { ConversationHeader } from "./conversation-header";
-import { getPanelText } from "./get-panel-text";
+import { getForgotText, getPanelText } from "./get-panel-text";
 import { glideIntoThread } from "./glide-into-thread";
 import { openConversation } from "./open-conversation";
 import { PanelBack } from "./panel-back";
 import { PanelMotion } from "./panel-motion";
+import { ResetRequestForm } from "./reset-request-form";
+import { ResetSent } from "./reset-sent";
 import { useAccountRequest } from "./use-account-request";
+import { useForgotPassword } from "./use-forgot-password";
 import { warmConversation } from "./warm-conversation";
 
 const FOOTER_LINK =
@@ -39,7 +43,7 @@ const nextFrame = () =>
  * Email and password over the page that asked for them. It is closed until
  * `openAccountPanel`, and stays open while that page becomes the conversation.
  */
-export function AccountPanel() {
+export function AccountPanel({ canResetPassword }: AccountPanelProps) {
   const router = useRouter();
   const headingId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -59,6 +63,10 @@ export function AccountPanel() {
   const [isArriving, setIsArriving] = useState(false);
   /** Changes once someone has arrived, so that no password is kept. */
   const [formKey, setFormKey] = useState(0);
+  const forgot = useForgotPassword((render) => {
+    if (motionRef.current) motionRef.current.change(render);
+    else render();
+  });
 
   const { isBusy, submit, reset } = useAccountRequest((userId) => {
     if (dialogRef.current?.open) {
@@ -137,14 +145,20 @@ export function AccountPanel() {
     };
   }, []);
 
+  // The keyboard goes down now, once, and not while something changes
+  const lowerKeyboard = () => dialogRef.current?.focus({ preventScroll: true });
+
   const handleSubmit = (input: AccountInput) => {
-    // The keyboard goes down now, once, and not while the page changes
-    dialogRef.current?.focus({ preventScroll: true });
+    lowerKeyboard();
     return submit(mode, input);
   };
 
   const handleClosed = () => {
-    if (isLeavingRef.current || isArriving) setFormKey((key) => key + 1);
+    if (isLeavingRef.current || isArriving) {
+      setFormKey((key) => key + 1);
+      forgot.setLogin("");
+    }
+    forgot.close();
     if (isLeavingRef.current) {
       isLeavingRef.current = false;
     } else {
@@ -161,7 +175,10 @@ export function AccountPanel() {
     reset();
   };
 
-  const { heading, line, isQuote, submitLabel } = getPanelText(mode, message);
+  const { isQuote, submitLabel, ...text } = getPanelText(mode, message);
+  const { heading, line } = forgot.step
+    ? getForgotText(forgot.step, message)
+    : text;
   const isRegister = mode === "register";
 
   return (
@@ -245,15 +262,30 @@ export function AccountPanel() {
               ref={scrollerRef}
               className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] group-data-keyboard/panel:pb-1 group-data-short/panel:pb-3 md:px-5 md:pb-2"
             >
-              <AccountForm
-                key={formKey}
-                mode={mode}
-                submitLabel={submitLabel}
-                isBusy={isBusy}
-                isWide
-                onSubmit={handleSubmit}
-                onSignInInstead={() => setMode("sign_in")}
-              />
+              {forgot.step === null && (
+                <AccountForm
+                  key={formKey}
+                  mode={mode}
+                  submitLabel={submitLabel}
+                  isBusy={isBusy}
+                  defaultLogin={forgot.login}
+                  isWide
+                  onSubmit={handleSubmit}
+                  onSignInInstead={() => setMode("sign_in")}
+                  onForgotPassword={canResetPassword ? forgot.start : undefined}
+                />
+              )}
+              {forgot.step === "email" && (
+                <ResetRequestForm
+                  defaultEmail={forgot.email}
+                  focusOn={forgot.focusOn}
+                  isWide
+                  onEmailChange={forgot.setLogin}
+                  onSubmit={lowerKeyboard}
+                  onSent={forgot.finish}
+                />
+              )}
+              {forgot.step === "sent" && <ResetSent email={forgot.login} />}
               {isArriving ? (
                 <ArrivalStatus mode={mode} />
               ) : (
@@ -261,12 +293,20 @@ export function AccountPanel() {
                   <Button
                     variant="link"
                     disabled={isBusy}
-                    onClick={() => setMode(isRegister ? "sign_in" : "register")}
+                    onClick={() => {
+                      if (forgot.step) forgot.back();
+                      else setMode(isRegister ? "sign_in" : "register");
+                    }}
                     className="text-row mr-auto h-11 gap-1 px-0 font-normal whitespace-normal"
                   >
-                    {isRegister ? "Have an account?" : "New here?"}
+                    {!forgot.step &&
+                      (isRegister ? "Have an account?" : "New here?")}
                     <span className="font-medium underline underline-offset-2">
-                      {isRegister ? "Sign in" : "Create an account"}
+                      {forgot.step
+                        ? "Back to sign in"
+                        : isRegister
+                          ? "Sign in"
+                          : "Create an account"}
                     </span>
                   </Button>
                   <div className="flex gap-x-5">

@@ -108,6 +108,23 @@ export class PanelMotion {
     return this.closing;
   }
 
+  /** Runs what makes the panel taller or shorter, and has its top ease there. */
+  change(render: () => void): void {
+    const { dialog, rail, sheet } = this.elements;
+    const { height } = sheet.getBoundingClientRect();
+    const railTop =
+      rail.getBoundingClientRect().top - dialog.getBoundingClientRect().top;
+    render();
+    const grown = sheet.getBoundingClientRect().height - height;
+    if (!dialog.open || grown === 0) return;
+    const { transform } = rail.style;
+    rail.style.transition = "none";
+    rail.style.transform = `translateY(${railTop + grown}px)`;
+    rail.getBoundingClientRect();
+    rail.style.transition = FOLLOW;
+    rail.style.transform = transform;
+  }
+
   private async moveAway(): Promise<void> {
     const { dialog, sheet, scrim } = this.elements;
     this.drag = null;

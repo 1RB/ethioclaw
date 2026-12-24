@@ -22,7 +22,7 @@ interface DelegateToolParams {
   /** Of the reply they work for. */
   recorder: RunRecorder;
   userTimezone: string;
-  /** Whether to stop early, to read a newer message or for lack of time. */
+  /** Whether to stop early: for a newer message, or as time or the limit ran out. */
   shouldPause: () => Promise<boolean>;
 }
 
@@ -94,7 +94,7 @@ export function createDelegateTool({
         outcome = hasPaused
           ? {
               ...(result.text && { result: result.text }),
-              note: `${member.name} stopped early to let you read a newer message, or because time ran out. The task is NOT finished. \`calls\` lists what they had already done. Don't repeat those.`,
+              note: `${member.name} stopped early to let you read a newer message, or because time or the day's limit ran out. The task is NOT finished. \`calls\` lists what they had already done. Don't repeat those.`,
             }
           : { result: result.text || "Finished without a written result." };
       } catch (error) {

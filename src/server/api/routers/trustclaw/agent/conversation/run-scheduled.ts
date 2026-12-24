@@ -1,16 +1,21 @@
 import moment from "moment";
+import { AiBudget } from "../../ai-limit/ai-budget";
+import { getLimitEnding } from "../../ai-limit/describe-limit";
 import { continueAfterApprovals } from "../approvals/continue-after-approvals";
 import { loadScheduledContext } from "../context/load-turn-context";
-import { MAX_STEPS, runAgent } from "../run-agent";
+import { MAX_STEPS, OVERTIME_SECONDS, runAgent } from "../run-agent";
 import { RunRecorder } from "../run-recorder";
 import { loadAgentInstance, openAppSession, setUpAgent } from "../setup";
 import type { RunStatus } from "../run-status";
 import { getNextCreatedAt } from "./add-message";
+import { storeSkippedNote } from "./store-skipped-note";
 import { withInstanceLock } from "./with-instance-lock";
 
 const TIME_LIMIT_SECONDS = 240;
 /** Nobody is waiting, and failing means trying again only at the next due time. */
 const APPS_TIMEOUT_MS = 30_000;
+/** After it was cut off, how long a change that has begun gets to report back. */
+const SETTLE_LIMIT_MS = 15_000;
 
 interface RunScheduledParams {
   instanceId: string;
@@ -18,12 +23,20 @@ interface RunScheduledParams {
 }
 
 export interface ScheduledOutcome {
+  type: "ran";
   replyId: string;
   status: RunStatus;
   /** Whether the conversation has something to answer because of it. */
   isQueued: boolean;
   /** The size of the last request to the model and its answer. */
   contextTokens: number;
+}
+
+/** The day's limit is reached, so nothing ran. */
+export interface SkippedOutcome {
+  type: "skipped";
+  /** The note that says so. Null if today already had one. */
+  noteId: string | null;
 }
 
 function addRows(instanceId: string, runId: string, prompt: string) {
@@ -67,10 +80,23 @@ function addRows(instanceId: string, runId: string, prompt: string) {
 export async function runScheduled({
   instanceId,
   prompt,
-}: RunScheduledParams): Promise<ScheduledOutcome> {
+}: RunScheduledParams): Promise<ScheduledOutcome | SkippedOutcome> {
+  const instance = await loadAgentInstance(instanceId);
+  const { timezone } = instance.user;
+  const budget = new AiBudget(instance.userId);
+  const limit = await budget.check();
+  if (limit) {
+    const noteId = await storeSkippedNote({ instanceId, limit, timezone });
+    return { type: "skipped", noteId };
+  }
+
   const runId = crypto.randomUUID();
   const deadline = moment().add(TIME_LIMIT_SECONDS, "seconds");
+  const cutOff = AbortSignal.timeout(
+    (TIME_LIMIT_SECONDS + OVERTIME_SECONDS) * 1_000,
+  );
   const isLate = async () => moment().isSameOrAfter(deadline);
+  const shouldPause = async () => budget.reached !== null || (await isLate());
   const replyId = await addRows(instanceId, runId, prompt);
   const recorder = new RunRecorder({ instanceId, messageId: replyId, runId });
   recorder.begin();
@@ -78,11 +104,11 @@ export async function runScheduled({
   let hasFailed = false;
 
   try {
-    const instance = await loadAgentInstance(instanceId);
     const { model, system, tools, messages } = await setUpAgent({
       instance,
       session: await openAppSession(instanceId, APPS_TIMEOUT_MS),
       recorder,
+      budget,
       context: {
         instanceId,
         replyId,
@@ -98,7 +124,7 @@ export async function runScheduled({
         { replyId, prompt },
       ),
       query: prompt,
-      shouldPause: isLate,
+      shouldPause,
     });
     await runAgent({
       model,
@@ -107,8 +133,12 @@ export async function runScheduled({
       tools,
       recorder,
       replyId,
-      signal: new AbortController().signal,
-      shouldEnd: async () => (hasTimedOut = await isLate()),
+      signal: cutOff,
+      shouldEnd: async () => {
+        // What it did is finished, and the sentence below says that more is not.
+        if (budget.reached) return true;
+        return (hasTimedOut = await isLate());
+      },
       onChunk: () => undefined,
     });
   } catch (error) {
@@ -116,7 +146,17 @@ export async function runScheduled({
     console.error("[agent] preparing a scheduled run failed:", error);
   }
 
-  const isDone = !hasFailed && recorder.hasFinished(MAX_STEPS);
+  if (cutOff.aborted) {
+    hasTimedOut = true;
+    recorder.end();
+    await recorder.settleCalls(SETTLE_LIMIT_MS);
+    await budget.settle();
+  }
+  const hasFinished = recorder.hasFinished(MAX_STEPS);
+  const { reached } = budget;
+  const isLimited = reached !== null && !hasFailed && !hasFinished;
+  if (isLimited) recorder.addLimitNotice(getLimitEnding(reached, timezone));
+  const isDone = isLimited || (!hasFailed && hasFinished);
   const status = hasTimedOut ? "stopped" : isDone ? "complete" : "failed";
   const closed = await recorder.close(status, async (tx) => {
     await tx.message.update({
@@ -127,6 +167,7 @@ export async function runScheduled({
   });
   const usage = recorder.steps.at(-1)?.usage;
   return {
+    type: "ran",
     replyId,
     status,
     isQueued: closed.isOwned && closed.value.queued,

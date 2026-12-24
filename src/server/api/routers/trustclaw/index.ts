@@ -14,6 +14,7 @@ import { getMemories } from "./getMemories";
 import { checkConnectionStatus } from "./checkConnectionStatus";
 
 import { getUsage } from "./getUsage";
+import { getTodayUsage } from "./getTodayUsage";
 
 export const trustclawRouter = router({
   getInstance,
@@ -30,4 +31,5 @@ export const trustclawRouter = router({
   getMemories,
   checkConnectionStatus,
   getUsage,
+  getTodayUsage,
 });

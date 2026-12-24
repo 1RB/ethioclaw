@@ -7,6 +7,8 @@ export const storedTextPart = z.object({
   text: z.string(),
   /** Show this text only while one of these approvals is undecided. */
   whilePending: z.array(z.string()).optional(),
+  /** The app wrote this because the day's limit was reached. No model said it. */
+  isLimitNotice: z.literal(true).optional(),
 });
 export type StoredTextPart = z.infer<typeof storedTextPart>;
 

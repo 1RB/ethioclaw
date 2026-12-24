@@ -9,7 +9,12 @@ export interface AccountPanelHandle {
   leave: () => Promise<boolean>;
 }
 
-let panel: ComponentType | null = null;
+export interface AccountPanelProps {
+  /** Whether this app can send email. */
+  canResetPassword: boolean;
+}
+
+let panel: ComponentType<AccountPanelProps> | null = null;
 let handle: AccountPanelHandle | null = null;
 let pendingMode: AccountPanelMode | null = null;
 const listeners = new Set<() => void>();
@@ -23,13 +28,15 @@ function subscribe(listener: () => void) {
  * Has the host render this panel, closed. It is never taken back, because it
  * stays open while the page beneath it changes.
  */
-export function registerAccountPanel(component: ComponentType): void {
+export function registerAccountPanel(
+  component: ComponentType<AccountPanelProps>,
+): void {
   if (panel === component) return;
   panel = component;
   listeners.forEach((listener) => listener());
 }
 
-export function useRegisteredPanel(): ComponentType | null {
+export function useRegisteredPanel(): ComponentType<AccountPanelProps> | null {
   return useSyncExternalStore(
     subscribe,
     () => panel,

@@ -97,9 +97,31 @@ model User {
   accounts           Account[]
   instances          ComposioClawInstance[]
   onboardingState    OnboardingState?
+  aiUsage            AiUsage[]
 
   @@unique([email])
   @@map("user")
+}
+
+// What someone's model calls cost on one day in UTC, in millionths of a dollar. It
+// belongs to the user, so a new assistant doesn't start again from nothing.
+model AiUsage {
+  userId     String
+  day        DateTime @db.Date
+  costMicros BigInt   @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@map("ai_usage")
+}
+
+// The same for everyone together. It stays when an account is deleted.
+model AiUsageTotal {
+  day        DateTime @id @db.Date
+  costMicros BigInt   @default(0)
+
+  @@map("ai_usage_total")
 }
 
 model Session {
@@ -155,7 +177,7 @@ model ComposioClawInstance {
   userId String @unique
 
   // Anthropic config
-  anthropicModel String @default("accounts/fireworks/models/kimi-k2p6")
+  anthropicModel String @default("accounts/fireworks/models/kimi-k3p1-pro")
 
   // Telegram linking
   telegramChatId             String?   @unique
@@ -467,7 +489,7 @@ model OnboardingState {
   personality    String?
   emoji          String?
   lore           String   @default("") @db.Text
-  anthropicModel String   @default("accounts/fireworks/models/kimi-k2p6")
+  anthropicModel String   @default("accounts/fireworks/models/kimi-k3p1-pro")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

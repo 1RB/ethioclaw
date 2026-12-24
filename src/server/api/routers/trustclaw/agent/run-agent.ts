@@ -10,6 +10,11 @@ import type { RunRecorder } from "./run-recorder";
 import type { ReconstructedMessage } from "./types";
 
 export const MAX_STEPS = 100;
+/**
+ * How long after its time limit a run may still work on its last step. Then it is
+ * cut off, as the host would soon do so before anything is saved or counted.
+ */
+export const OVERTIME_SECONDS = 30;
 
 interface RunAgentParams {
   model: LanguageModel;

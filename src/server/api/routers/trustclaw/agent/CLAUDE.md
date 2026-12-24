@@ -40,9 +40,23 @@ A message is a database row before anyone hears that it arrived. A run belongs t
 | A turn takes the strictest guard of its messages, and passes it on to its continuations | `conversation/take-turn.ts`, `queue-note.ts` |
 | Notes have an id made from their reason, so the same thing is queued once | `conversation/queue-note.ts` |
 | A connect card's request goes on once, only from the newest card for its app and within an hour | `routers/toolkits/continue-after-connect.ts` |
+| Every model comes from `resolveModel(modelId, budget)`, so every call counts | `~/server/clients/ai-model.ts` |
 | Reactions never approve anything | `conversation/does-reaction-start-turn.ts` |
 
 `guard` is `none`, `ask` (changes are held for approval even in auto mode) or `strict` (also no memories, schedules or other lasting changes of its own). A tapped suggestion and a panel's refresh are `strict`, since an email may have shaped them.
+
+## Daily limit
+
+`../ai-limit/` keeps what someone's model calls cost today (UTC), in millionths of a dollar, for them and for everyone together. The rows belong to the user, so deleting the assistant changes nothing.
+
+- `meter-calls.ts` is middleware around the model. It counts each call, also one that was cut off, and throws `AiLimitError` instead of starting one once the limit is reached.
+- One `AiBudget` serves a whole turn. Recording a call returns the new counts, so there is one query per call and one before the turn. At most four calls of a run are under way at once, so it goes over the limit by those only.
+- At the limit `runTurn` calls no model and stores a fixed reply. In the middle of a run (`TurnEnding` "limit") the running step finishes and no other starts. Both are `complete`, so nothing is tried again.
+- These sentences are text parts with `isLimitNotice`. The model sees a neutral line in their place.
+- A turn without a new message of theirs, such as after a decided card, isn't told twice.
+- A scheduled run is skipped, with one note a day, and keeps its next time. Memory flush and compaction are skipped.
+- Embeddings come from `embedText(text, budget)` and count too. Adding a memory by hand is refused at the limit.
+- A run is cut off `OVERTIME_SECONDS` after its time limit. A host that killed it first would leave a long answer uncounted.
 
 ## Directory Structure
 

@@ -32,6 +32,7 @@ This dashboard uses a **single tRPC backend** running within Next.js. Auth is ha
 - Client module at `src/clients/auth/react.tsx` (exports `authClient` from `better-auth/react`)
 - Email and password via Better Auth (no OAuth providers). The username plugin stays for older accounts: new ones have no username
 - Session model: `{ user, session }` (no org/project)
+- A forgotten password is reset by email (`src/server/email/`, `/reset-password`), only if `RESEND_API_KEY` and `EMAIL_FROM` are set. Never let an answer, its timing or a log tell who has an account
 
 ```
 ┌─────────────────────────────────────────────────────────┐

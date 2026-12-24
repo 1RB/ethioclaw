@@ -1,6 +1,5 @@
 "use client";
 
-import type { z } from "zod";
 import { trpc } from "~/clients/trpc";
 import {
   showSuccessToast,
@@ -13,31 +12,28 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
-import { allowedModelSchema } from "~/server/api/routers/trustclaw/allowed-models.schema";
+import {
+  allowedModelSchema,
+  getUsedModel,
+  type AllowedModel,
+} from "~/server/api/routers/trustclaw/allowed-models.schema";
 import { SettingsSection } from "./settings-section";
-
-type AllowedModel = z.infer<typeof allowedModelSchema>;
 
 const MODELS: { value: AllowedModel; label: string; description: string }[] = [
   {
-    value: "accounts/fireworks/models/kimi-k2p6",
-    label: "Kimi K2.6",
+    value: "accounts/fireworks/models/kimi-k3p1-pro",
+    label: "Kimi K3.1 Pro",
     description: "Most capable",
   },
   {
-    value: "accounts/fireworks/models/kimi-k2p5",
-    label: "Kimi K2.5",
-    description: "Faster",
+    value: "accounts/fireworks/models/deepseek-v4p1-flash",
+    label: "DeepSeek V4.1 Flash",
+    description: "Lasts longer each day",
   },
   {
-    value: "accounts/fireworks/models/deepseek-v4-pro",
-    label: "DeepSeek V4 Pro",
-    description: "Strong at reasoning",
-  },
-  {
-    value: "accounts/fireworks/models/glm-5p1",
-    label: "GLM 5.1",
-    description: "Efficient",
+    value: "accounts/fireworks/models/glm-5p3-flash",
+    label: "GLM 5.3 Flash",
+    description: "Lasts longest",
   },
 ];
 
@@ -48,9 +44,7 @@ export function ModelSettings({ currentModel }: { currentModel: string }) {
     onSuccess: () => utils.trustclaw.getInstance.invalidate(),
   });
 
-  const current = allowedModelSchema
-    .catch("accounts/fireworks/models/kimi-k2p6")
-    .parse(currentModel);
+  const current = getUsedModel(currentModel);
   // Shows the choice at once, and falls back to the old one if saving fails
   const selected =
     (updateSettings.isPending

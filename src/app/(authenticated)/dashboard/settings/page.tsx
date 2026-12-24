@@ -11,6 +11,7 @@ export const metadata = { title: "Settings" };
 export default async function Page() {
   await requireInstance();
   void trpcServer.api.trustclaw.getUsage.prefetch({ days: 30 });
+  void trpcServer.api.trustclaw.getTodayUsage.prefetch();
   await trpcServer.api.trustclaw.getInstance.prefetch();
 
   return (

@@ -6,6 +6,7 @@ import { SignInPage } from "./_components/sign-in-page";
 import { getStarter } from "~/lib/starters";
 import { auth } from "~/server/auth";
 import { db } from "~/server/clients/db";
+import { isEmailConfigured } from "~/server/email/is-email-configured";
 import { ErrorDisplay } from "~/components/core/error-display";
 
 interface PageProps {
@@ -54,7 +55,9 @@ export default async function Page({ searchParams }: PageProps) {
   }
 
   const { mode, start } = await searchParams;
-  if (!firstTime && mode !== "register") return <SignInPage />;
+  if (!firstTime && mode !== "register") {
+    return <SignInPage canResetPassword={isEmailConfigured()} />;
+  }
 
   return (
     <GuestConversation

@@ -17,6 +17,10 @@ const RUN_NOTES: Record<Exclude<RunStatus, "complete">, string> = {
     "[This reply ended early to take in a newer message. What it hadn't finished is still open.]",
 };
 
+/** In its own words, the model could take it for something to say again. */
+const LIMIT_NOTE =
+  "[The day's limit was reached here, so the app ended this reply. What wasn't answered or finished is still open if they ask for it again.]";
+
 /** A stored reply as the model said it, with each call followed by its result. */
 export function toAssistantMessages(
   row: Pick<ContextRow, "runStatus" | "heartbeatAt">,
@@ -43,7 +47,9 @@ export function toAssistantMessages(
   };
 
   for (const part of parts) {
-    if (part.type === "text") addText(part.text);
+    if (part.type === "text") {
+      addText(part.isLimitNotice ? LIMIT_NOTE : part.text);
+    }
     if (part.type === "connect_card") {
       addText(
         `[The app showed a button here to connect ${CONNECT_APP_NAMES[part.toolkit]}.]`,

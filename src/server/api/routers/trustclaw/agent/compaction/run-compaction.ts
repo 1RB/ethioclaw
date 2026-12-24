@@ -4,6 +4,7 @@
 import { generateText } from "ai";
 import { db } from "~/server/clients/db";
 import { resolveModel } from "~/server/clients/ai-model";
+import type { AiBudget } from "../../ai-limit/ai-budget";
 import type { ReconstructedMessage } from "../types";
 import { estimateMessageTokens } from "../context/token-estimation";
 import {
@@ -25,6 +26,7 @@ export interface CompactionEntry {
 interface CompactionParams {
   instanceId: string;
   modelId: string;
+  budget: AiBudget;
   /** Oldest first. */
   entries: CompactionEntry[];
   keepRecentTokens: number;
@@ -71,10 +73,11 @@ function requireText(text: string): string {
 
 async function summarize(
   modelId: string,
+  budget: AiBudget,
   conversationText: string,
   previousSummary: string | null,
 ): Promise<string> {
-  const model = resolveModel(modelId);
+  const model = resolveModel(modelId, budget);
 
   const safeConversation = sanitizeString(conversationText);
   const safePreviousSummary = previousSummary
@@ -100,6 +103,7 @@ async function summarize(
 
 async function stagedSummarize(
   modelId: string,
+  budget: AiBudget,
   messages: ReconstructedMessage[],
   previousSummary: string | null,
 ): Promise<string> {
@@ -110,11 +114,21 @@ async function stagedSummarize(
   const firstText = serializeMessages(firstHalf);
   const secondText = serializeMessages(secondHalf);
 
-  const firstSummary = await summarize(modelId, firstText, previousSummary);
+  const firstSummary = await summarize(
+    modelId,
+    budget,
+    firstText,
+    previousSummary,
+  );
 
-  const secondSummary = await summarize(modelId, secondText, firstSummary);
+  const secondSummary = await summarize(
+    modelId,
+    budget,
+    secondText,
+    firstSummary,
+  );
 
-  const model = resolveModel(modelId);
+  const model = resolveModel(modelId, budget);
   const mergeResult = await generateText({
     model,
     system: COMPACTION_SYSTEM_PROMPT,
@@ -160,6 +174,7 @@ export async function runCompaction(
   const {
     instanceId,
     modelId,
+    budget,
     entries,
     keepRecentTokens,
     maxKeptRows,
@@ -184,17 +199,23 @@ export async function runCompaction(
     if (conversationText.length > ADAPTIVE_CHUNK_THRESHOLD) {
       summary = await stagedSummarize(
         modelId,
+        budget,
         messagesToCompact,
         previousSummary,
       );
     } else {
-      summary = await summarize(modelId, conversationText, previousSummary);
+      summary = await summarize(
+        modelId,
+        budget,
+        conversationText,
+        previousSummary,
+      );
     }
   } catch {
     try {
       const stripped = stripLargeToolResults(messagesToCompact);
       const strippedText = serializeMessages(stripped);
-      summary = await summarize(modelId, strippedText, previousSummary);
+      summary = await summarize(modelId, budget, strippedText, previousSummary);
     } catch (error) {
       // Nothing is cut off, so nothing is lost. The next run tries again.
       console.error("[agent] summarizing failed:", error);

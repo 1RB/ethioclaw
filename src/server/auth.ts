@@ -2,42 +2,15 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { username } from "better-auth/plugins";
+import { after } from "next/server";
 import { db } from "~/server/clients/db";
 import { env } from "~/env";
-import { getRedis, isRedisConfigured } from "./clients/redis";
-import { z } from "zod";
-
-const rateLimitValueSchema = z.object({
-  count: z.coerce.number(),
-  lastRequest: z.coerce.number(),
-});
-
-const redisRateLimitStorage = isRedisConfigured()
-  ? {
-      customStorage: {
-        get: async (key: string) => {
-          const redis = getRedis();
-          const value = redis ? await redis.get(key) : null;
-          const parsedValue = value
-            ? rateLimitValueSchema.parse(JSON.parse(value))
-            : null;
-          return {
-            key,
-            count: parsedValue?.count ?? 0,
-            lastRequest: parsedValue?.lastRequest ?? 0,
-          };
-        },
-        set: async (
-          key: string,
-          value: { count: number; lastRequest: number },
-        ) => {
-          const redis = getRedis();
-          if (!redis) return;
-          await redis.set(key, JSON.stringify(value), "EX", 60);
-        },
-      },
-    }
-  : {};
+import { isRedisConfigured } from "./clients/redis";
+import { endOutdatedSession } from "./email/end-outdated-session";
+import { finishPasswordReset } from "./email/finish-password-reset";
+import { isEmailConfigured } from "./email/is-email-configured";
+import { sendResetLink } from "./email/send-reset-link";
+import { rateLimitStorage } from "./rate-limit-storage";
 
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
@@ -56,10 +29,25 @@ export const auth = betterAuth({
       : []),
     ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
   ],
+  logger: {
+    // What comes with some of them is the email address that was typed
+    log: (level, message, ...details: unknown[]) => {
+      const log = level === "error" ? console.error : console.warn;
+      log(
+        `[auth] ${message}`,
+        ...details.filter((detail) => detail instanceof Error),
+      );
+    },
+  },
   database: prismaAdapter(db, { provider: "postgresql" }),
+  databaseHooks: { session: { create: { after: endOutdatedSession } } },
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,
+    ...(isEmailConfigured() && { sendResetPassword: sendResetLink }),
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
+    onPasswordReset: ({ user }) => finishPasswordReset(user.id),
   },
   emailVerification: {
     sendOnSignUp: false,
@@ -98,10 +86,20 @@ export const auth = betterAuth({
         window: 60,
         max: 5,
       },
+      "/request-password-reset": {
+        window: 60,
+        max: 5,
+      },
+      "/reset-password": {
+        window: 60,
+        max: 10,
+      },
     },
-    ...redisRateLimitStorage,
+    ...(isRedisConfigured() && { customStorage: rateLimitStorage }),
   },
   advanced: {
+    // Emails. An answer that waited for one would tell who has an account
+    backgroundTasks: { handler: (task) => after(task) },
     ipAddress: {
       ipAddressHeaders: ["x-forwarded-for", "x-real-ip"],
     },

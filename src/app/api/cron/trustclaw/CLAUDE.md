@@ -50,6 +50,7 @@ Jobs use DB-level locking via atomic `UPDATE ... WHERE` to prevent duplicates:
 | Missed Vercel tick | Job runs once on next tick, schedule resumes |
 | Job disabled while running | Toggle clears lock; running agent's release is a no-op |
 | Job deleted while running | Row gone; release updates 0 rows |
+| The day's limit for AI use is reached | Nothing runs. `nextRunAt` moves on, `lastRunAt` and `lastError` stay, and the thread gets one note a day |
 
 ## Key Files
 

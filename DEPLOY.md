@@ -56,6 +56,7 @@ After first deploy, go to your project in the Vercel dashboard → Settings → 
 - `REDIS_URL` (recommended if strangers can sign up, see Limits)
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` (optional)
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (optional, for notifications)
+- `RESEND_API_KEY`, `EMAIL_FROM` (optional, so that people can reset a forgotten password)
 
 Then redeploy:
 
@@ -70,6 +71,8 @@ Done. Give your dad the URL, he types a first message, adds an email and passwor
 - Cron jobs: once per day max (already set to daily in `vercel.json`). The same cron answers messages whose run was killed. Until it comes, opening the app or sending a message does too
 - Reminders can't come at a set time with one check a day. The assistant says so and puts them on a list, unless the person agrees to the time of the check. A cron that runs every minute lifts this
 - Sign-in and sign-up attempts are limited per address. Without `REDIS_URL` each server process counts for itself, so the limit is looser than it looks
+- AI use has a daily limit, so that a stranger can't run up your Fireworks bill: 1 US dollar for each person and 20 for everyone together, estimated from the tokens. Set `AI_DAILY_LIMIT_PER_USER_USD` and `AI_DAILY_LIMIT_TOTAL_USD` to change them. The count starts again at midnight UTC. At the limit the assistant says so and calls no model. A call that has begun is finished, so a day can end slightly above it. Set a spending limit at Fireworks too
+- The prices behind that estimate are in `src/server/api/routers/trustclaw/ai-limit/model-prices.ts`. Compare them with [Fireworks' price page](https://fireworks.ai/pricing) now and then
 - Function timeout: 5 minutes per agent turn
 - If you need faster crons or longer timeouts later: Vercel Pro is $20/mo
 
@@ -100,6 +103,18 @@ node -e 'const j=require("crypto").generateKeyPairSync("ec",{namedCurve:"P-256"}
 2. Add both lines it prints to your environment variables, along with `VAPID_SUBJECT`, which is `mailto:` and your email address or an `https://` address. Then redeploy.
 
 Keep the same keys from then on. New ones end every existing subscription. On iPhone and iPad, notifications only work once the app is on the Home Screen.
+
+## If You Want Password Resets
+
+Without these, "Forgot password?" is hidden, and someone who forgets theirs is locked out.
+
+1. Sign up at https://resend.com and add a domain you own under Domains. A subdomain such as `mail.example.com` is fine.
+2. Add the DNS records it shows where your domain is managed, then press Verify. It can take from a few minutes to a day. Without a verified domain, Resend only delivers to your own address.
+3. Leave click tracking and open tracking off for that domain. Click tracking rewrites the link in the email, and the link is as good as a password for an hour.
+4. Under API Keys, make a key with "Sending access" only.
+5. Add `RESEND_API_KEY` and `EMAIL_FROM`, such as `EthioClaw <hello@mail.example.com>`, to your environment variables, then redeploy.
+
+The link goes to `NEXT_PUBLIC_APP_URL`, so that has to be the address people use. It works once, for an hour, and signs out every other device. One person gets at most 3 of these emails an hour. If none arrive, look for `[email]` in the logs.
 
 ## Testing
 

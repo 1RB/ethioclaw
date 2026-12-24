@@ -9,6 +9,7 @@ import { hasPendingApproval } from "~/server/api/routers/trustclaw/agent/convers
 import {
   runScheduled,
   type ScheduledOutcome,
+  type SkippedOutcome,
 } from "~/server/api/routers/trustclaw/agent/conversation/run-scheduled";
 import { deliverReply } from "~/server/api/routers/trustclaw/agent/telegram/deliver-reply";
 import { notifyInstance } from "~/server/push/notify-instance";
@@ -41,8 +42,10 @@ async function releaseJobLocks(
   jobs: CronJobRow[],
   invocationId: string,
   now: Date,
-  error?: string,
+  outcome: ScheduledOutcome | SkippedOutcome | null,
 ) {
+  const error = getError(outcome) ?? null;
+  const wasSkipped = outcome?.type === "skipped";
   const values = jobs.map((job) => {
     const nextRunAt = computeNextRunSafe(job.expression, job.timezone);
     return nextRunAt
@@ -53,11 +56,11 @@ async function releaseJobLocks(
   await db.$queryRaw`
     UPDATE composio_claw_cron_job AS cj
     SET
-      "lastRunAt" = CASE WHEN ${error ?? null}::text IS NULL THEN ${now}::timestamptz ELSE cj."lastRunAt" END,
+      "lastRunAt" = CASE WHEN ${error}::text IS NULL AND NOT ${wasSkipped}::boolean THEN ${now}::timestamptz ELSE cj."lastRunAt" END,
       "nextRunAt" = v."nextRunAt"::timestamptz,
       "lockedAt" = NULL,
       "lockedBy" = NULL,
-      "lastError" = ${error ?? null}
+      "lastError" = CASE WHEN ${wasSkipped}::boolean THEN cj."lastError" ELSE ${error}::text END
     FROM (VALUES ${Prisma.join(values)}) AS v(id, "nextRunAt")
     WHERE cj.id = v.id
       AND cj."lockedBy" = ${invocationId}
@@ -78,7 +81,9 @@ async function releaseJobs(...params: Parameters<typeof releaseJobLocks>) {
   }
 }
 
-async function runJobs(jobs: CronJobRow[]): Promise<ScheduledOutcome | null> {
+async function runJobs(
+  jobs: CronJobRow[],
+): Promise<ScheduledOutcome | SkippedOutcome | null> {
   try {
     return await runScheduled({
       instanceId: jobs[0]!.instanceId,
@@ -93,8 +98,11 @@ async function runJobs(jobs: CronJobRow[]): Promise<ScheduledOutcome | null> {
   }
 }
 
-function getError(outcome: ScheduledOutcome | null): string | undefined {
+function getError(
+  outcome: ScheduledOutcome | SkippedOutcome | null,
+): string | undefined {
   if (!outcome) return "Scheduled task execution failed";
+  if (outcome.type === "skipped") return undefined;
   return outcome.status === "complete"
     ? undefined
     : "It broke off before it was finished";
@@ -123,6 +131,16 @@ async function followUp(
   if (contextTokens > 0) await runPostRunTasks(instanceId, contextTokens);
 }
 
+/** Only a linked chat hears of it. The app shows the note by itself. */
+async function deliverNote(
+  { instanceId, telegramChatId }: CronJobRow,
+  { noteId }: SkippedOutcome,
+) {
+  if (telegramChatId && noteId) {
+    await deliverReply({ instanceId, replyId: noteId });
+  }
+}
+
 async function executeJobs(
   jobs: CronJobRow[],
   invocationId: string,
@@ -130,8 +148,10 @@ async function executeJobs(
 ) {
   const now = nowOverride ? new Date(nowOverride) : new Date();
   const outcome = await runJobs(jobs);
-  await releaseJobs(jobs, invocationId, now, getError(outcome));
-  if (outcome) await followUp(jobs[0]!, outcome);
+  await releaseJobs(jobs, invocationId, now, outcome);
+  if (outcome?.type === "skipped") {
+    await deliverNote(jobs[0]!, outcome);
+  } else if (outcome) await followUp(jobs[0]!, outcome);
 }
 
 export const maxDuration = 300;

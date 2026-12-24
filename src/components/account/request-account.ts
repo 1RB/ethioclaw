@@ -2,8 +2,7 @@ import { authClient } from "~/clients/auth/react";
 import { readFirstMessage } from "~/lib/first-message";
 import type { AccountPanelMode } from "./account-panel-store";
 import type { AccountInput } from "./account-form.schema";
-
-const LIMIT_MS = 20_000;
+import { getRequestOptions, TOO_MANY } from "./request-limits";
 
 export interface AccountError {
   field: "login" | "password" | "root";
@@ -12,13 +11,13 @@ export interface AccountError {
   isTaken?: boolean;
   /** The server may have made the account all the same. */
   isUncertain?: boolean;
+  /** The server knows no such email and password. */
+  isMismatch?: boolean;
 }
 
 export type AccountResult =
   | { type: "done"; userId: string }
   | { type: "error"; error: AccountError };
-
-const TOO_MANY = "Too many tries. Wait a minute, then try again.";
 
 function fail(
   message: string,
@@ -27,12 +26,13 @@ function fail(
   return { type: "error", error: { field: "root", message, ...rest } };
 }
 
-const getOptions = () => ({ signal: AbortSignal.timeout(LIMIT_MS) });
-
 async function signIn({ login, password }: AccountInput) {
   return login.includes("@")
-    ? authClient.signIn.email({ email: login, password }, getOptions())
-    : authClient.signIn.username({ username: login, password }, getOptions());
+    ? authClient.signIn.email({ email: login, password }, getRequestOptions())
+    : authClient.signIn.username(
+        { username: login, password },
+        getRequestOptions(),
+      );
 }
 
 async function requestSignIn(input: AccountInput): Promise<AccountResult> {
@@ -41,7 +41,9 @@ async function requestSignIn(input: AccountInput): Promise<AccountResult> {
   const status = error?.status ?? 0;
   if (status === 429) return fail(TOO_MANY);
   return status >= 400 && status < 500
-    ? fail("That didn't match. Check your email and password.")
+    ? fail("That didn't match. Check your email and password.", {
+        isMismatch: true,
+      })
     : fail("Sign-in failed. Try again.");
 }
 
@@ -52,7 +54,7 @@ async function requestRegister(
   const { login: email, password } = input;
   const { data, error } = await authClient.signUp.email(
     { email, password, name: "" },
-    getOptions(),
+    getRequestOptions(),
   );
   if (data) return { type: "done", userId: data.user.id };
   const { code = "", status = 0 } = error ?? {};

@@ -1,5 +1,6 @@
 import { type Metadata } from "next";
 import { LegalLayout } from "~/app/_components/legal-layout";
+import { isEmailConfigured } from "~/server/email/is-email-configured";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -23,6 +24,12 @@ export default function PrivacyPage() {
         your device. Passwords are hashed using industry-standard cryptographic functions. We do not store
         plaintext passwords.
       </p>
+      {isEmailConfigured() && (
+        <p>
+          If you forget your password, we email you a link to choose a new one. Resend, the service
+          we use to send email, gets your email address and that message.
+        </p>
+      )}
 
       <h3>Conversations and Messages</h3>
       <p>
