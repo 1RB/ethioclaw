@@ -49,15 +49,33 @@ This dashboard uses a **single tRPC backend** running within Next.js. Auth is ha
 └──────────────────────┘    └─────────────────────────────┘
 ```
 
+### The conversation is the app
+
+There is one thread, at `/dashboard`. Everything else (Info and the pages behind it) covers it on phones and stands beside it on wide screens. The thread stays mounted, so a reply goes on while another page is open.
+
+- **`_components/shell/`** holds the thread and the pane, and moves between them. `screens.ts` knows how deep a route is, `use-screen-stack.ts` what Back does. A new page inside Info uses `PageFrame`.
+- **`_components/conversation/store/`** is a plain class outside React (`conversation-engine.ts`) with an outbox, streaming and polling. Components read `useConversation` and call `useConversationActions`; they never fetch messages themselves. `contract.ts` is what the other folders may rely on.
+- **`_components/conversation/{thread,message,actions,composer,search,voice}/`** draw it. A target is a `BubbleTarget`, never a DOM node.
+- **Sending** goes through `POST /api/chat`, the only route that streams. Everything else about messages is tRPC, in `src/server/api/routers/conversation/`. To send something from another page use `useAskAssistant()`. Never put prompts in the URL.
+- **The server** answers everything that waits as one turn. The rules for that are in `src/server/api/routers/trustclaw/agent/CLAUDE.md`. Read them before touching messages, runs or approvals.
+- **Say only what is true.** No "Seen", no typing delays, no claimed feelings. A call without an answer "may have gone through"; it did not fail.
+
 ### Assistant features
 
-- `src/server/api/routers/assistant/` holds the Home, approvals, panels, crew, memory, brief and activity procedures. Every one resolves the caller's instance with `requireInstance` and scopes writes by `instanceId`.
-- **Approval gate:** `agent/approvals/gate-tools.ts` wraps every Composio tool. `classify-tool-call.ts` fails closed: only slugs recognised as read-only run unattended, everything else becomes an `Approval` row whose stored input `decideApproval` later runs verbatim. Any new code path that gives an agent app tools (such as `delegate`) must pass the gated set, never `session.tools()` directly.
+- `src/server/api/routers/assistant/` holds the Info, approvals, panels, crew, memory, brief and activity procedures. Every one resolves the caller's instance with `requireInstance` and scopes writes by `instanceId`.
+- **Approval gate:** `agent/approvals/gate-tools.ts` wraps every Composio tool. `classify-tool-call.ts` fails closed: only slugs recognised as read-only run unattended, everything else becomes an `Approval` row. `decideApproval` runs exactly what was shown: the caller sends the hash of it, and edits are applied on the server. Any new code path that gives an agent app tools (such as `delegate`) must pass the gated set, never `session.tools()` directly.
+- **Composio repeats a request whose answer got lost** unless `composio.getClient().maxRetries = 0` is set after `session.tools()`. Without that, an email can go out three times.
 - **Panels** are validated JSON blocks (`agent/tools/panel-save.schema.ts`), never model-written HTML.
-- **Run state:** `RecordedAgent` and `RunRecorder` write each reply's `runStatus`, steps and calls to its message row, and record a call before it runs. Read the status with `getRunStatus`, never by checking whether the content is empty. Retry relies on this to avoid repeating actions.
+- **Notifications** carry no content. `notifyInstance` can take 20s, so call it in `after()`, never awaited in a request.
 - Don't use React Query's `isFetchedAfterMount` on prefetched queries: hydration resets the count it relies on.
 - Dashboard pages wrap prefetched client content in `HydrationGate` with its skeleton. Streamed queries and browser-timezone dates otherwise cause hydration errors.
-- To send a prompt to chat from another screen use `useAskAssistant()`. Never put prompts in the URL.
+
+### Phone first
+
+- Sheets are `ResponsiveSheet`: a drawer on phones, a side panel on wide screens. Nothing that opens in a Radix portal works inside it on phones, so use a native select or a second step.
+- Deleting something small shows `showUndoToast` instead of asking first. Dialogs are for what can't be undone.
+- Controls are at least 44px to tap, in size or with `after:-inset-*`. Text fields are at least 16px, or iOS zooms in.
+- Animate only `transform`, `translate`, `scale` and `opacity`, with the tokens in `globals.css`, and nothing that a person does by keyboard.
 
 ## Principles
 
