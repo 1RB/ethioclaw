@@ -1,8 +1,8 @@
 import { trpcServer, HydrateClient } from "~/clients/trpc/server";
 import { ErrorBoundary } from "~/components/core/error-boundary";
 import { HydrationGate } from "~/components/core/hydration-gate";
-import { EthioClawChat } from "../_components/chat/trustclaw-chat";
-import { EthioClawChatSkeleton } from "../_components/chat/trustclaw-chat.skeleton";
+import { EthioClawChat } from "../_components/conversation/legacy/trustclaw-chat";
+import { EthioClawChatSkeleton } from "../_components/conversation/legacy/trustclaw-chat.skeleton";
 import { requireInstance } from "../_components/require-instance";
 
 export default async function Page() {

@@ -21,7 +21,7 @@ export function AskBox({ assistantName }: { assistantName: string }) {
   const prompt = value.trim();
 
   const submit = () => {
-    if (prompt) askAssistant(prompt);
+    if (prompt) askAssistant({ text: prompt });
   };
 
   const handleStarter = (text: string) => {

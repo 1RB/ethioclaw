@@ -2,19 +2,18 @@ import { createHash } from "crypto";
 import moment from "moment";
 import type { ToolSet } from "ai";
 import { db } from "~/server/clients/db";
-import type { MessageSource } from "../setup";
 import { toPlainRecordSafe, toPrismaJson } from "../context/build-context";
 import { classifyToolCall } from "./classify-tool-call";
 import { describeSlug } from "./describe-slug";
+import type { GateContext } from "./gate-context";
 import { isTaggedReadOnly } from "./is-tagged-read-only";
 
 const APPROVAL_TTL_HOURS = 72;
 
 interface GateToolsParams {
   tools: ToolSet;
-  instanceId: string;
   composioSessionId: string;
-  source: MessageSource;
+  context: GateContext;
 }
 
 function buildTitle(slugs: string[], input: Record<string, unknown>): string {
@@ -29,9 +28,8 @@ function buildTitle(slugs: string[], input: Record<string, unknown>): string {
  */
 export function gateTools({
   tools,
-  instanceId,
   composioSessionId,
-  source,
+  context: { instanceId, source },
 }: GateToolsParams): ToolSet {
   const gated: ToolSet = {};
 

@@ -1,7 +1,7 @@
 "use client";
 
 import type { RouterInputs, RouterOutputs } from "~/clients/trpc";
-import { formatAgo } from "../home/format-time";
+import { formatAgo } from "../format-time";
 import { PanelBody } from "./panel-body";
 import { PanelMenu } from "./panel-menu";
 import { useUpdatePanel } from "./use-update-panel";

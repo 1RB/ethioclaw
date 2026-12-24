@@ -25,6 +25,10 @@ enum MessageType {
   compaction_summary
   memory_flush
   hidden
+  // Written by the app: in the model's context, not in the thread
+  note
+  // What an approved call returned: in context and Activity, not in the thread
+  action_result
 }
 
 enum MessageRunStatus {
@@ -32,6 +36,24 @@ enum MessageRunStatus {
   complete
   stopped
   failed
+  // Ended early because a newer message arrived. A new reply covers the turn.
+  superseded
+}
+
+enum MessageActor {
+  user
+  assistant
+}
+
+// How much a turn may do unattended, whatever the approval mode. A turn has the
+// highest guard of its messages.
+enum MessageGuard {
+  none
+  // App changes are always held. For reactions and corrections.
+  ask
+  // As ask, without memory_save and with a list-only schedule. For prompts that
+  // something the assistant read may have shaped.
+  strict
 }
 
 enum ApprovalMode {
@@ -45,6 +67,10 @@ enum ApprovalStatus {
   approved
   denied
   failed
+  // The message that asked for it was edited or removed
+  withdrawn
+  // The assistant made a corrected request in its place
+  replaced
 }
 
 enum SuggestionStatus {
@@ -148,6 +174,20 @@ model ComposioClawInstance {
   // "ask" holds every outward-facing tool call until the user approves it
   approvalMode ApprovalMode @default(ask)
 
+  // The conversation run that is alive. Scheduled runs don't claim it.
+  activeRunId           String?
+  activeRunHeartbeatAt  DateTime?
+  // The reply someone asked to stop. Ignored unless that reply is running.
+  stopRequestedReplyId  String?
+  // While in the future, the user is typing and a run doesn't commit to a reply
+  composingUntil        DateTime?
+  lastReadAt            DateTime?
+  // When an open client last asked for changes. Recent means no push is needed.
+  lastPolledAt          DateTime?
+  // What the newest notice is about. Pushes carry nothing, so the service worker
+  // asks for it.
+  lastNotifiedMessageId String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -162,6 +202,9 @@ model ComposioClawInstance {
   suggestions Suggestion[]
   briefs      Brief[]
   crew        CrewMember[]
+
+  reactions         MessageReaction[]
+  pushSubscriptions PushSubscription[]
 
   @@index([userId])
   @@map("composio_claw_instance")
@@ -183,9 +226,17 @@ model Approval {
   decidedAt         DateTime?
   createdAt         DateTime       @default(now())
 
+  // The newest reply that asked for this
+  messageId     String?
+  // What the assistant asked for, set once the user edited the call
+  originalInput Json?
+  // Who or what it went to, such as "sara@example.com"
+  resultNote    String?
+
   instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
 
   @@index([instanceId, status, createdAt])
+  @@index([messageId])
   @@map("composio_claw_approval")
 }
 
@@ -275,13 +326,99 @@ model Message {
   cacheReadTokens  Int?
   cacheWriteTokens Int?
 
+  // Shared by every user message, note and reply of one turn. A reply that was
+  // superseded, continued, retried or corrected leaves the turn as it is.
+  turnId       String?
+  guard        MessageGuard @default(none)
+  // A user message or note no reply has taken yet
+  needsReply   Boolean      @default(false)
+  // The newest reply that took this message
+  answeredById String?
+
+  quotedMessageId  String?
+  quotedBubbleKey  String?
+  // The card they replied to, as a reply can show several
+  quotedApprovalId String?
+  // Copied from the stored message by the server
+  quotedText       String? @db.Text
+  // The full request behind a short label. Written by the server, for the model.
+  contextNote      String? @db.Text
+
+  editedAt            DateTime?
+  deletedAt           DateTime?
+  // When an edit or a retry put another reply in this one's place
+  replacedAt          DateTime?
+  telegramDeliveredAt DateTime?
+
   createdAt DateTime             @default(now())
+  updatedAt DateTime             @default(now()) @updatedAt
   instance  ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
 
+  revisions MessageRevision[]
+  reactions MessageReaction[]
+
   @@index([instanceId, createdAt])
+  @@index([instanceId, updatedAt])
+  @@index([instanceId, needsReply])
+  @@index([instanceId, turnId])
   @@index([replyToId])
+  @@index([answeredById])
   @@index([runId])
   @@map("composio_claw_message")
+}
+
+// An earlier version of an edited message
+model MessageRevision {
+  id              String   @id @default(cuid())
+  messageId       String
+  content         Json
+  // The reply to that version, if the edit replaced it
+  replacedReplyId String?
+  createdAt       DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId, createdAt])
+  @@map("composio_claw_message_revision")
+}
+
+model MessageReaction {
+  id          String       @id @default(cuid())
+  instanceId  String
+  messageId   String
+  // "<segment>.<bubble>" within a reply, "" for the whole message
+  bubbleKey   String       @default("")
+  actor       MessageActor
+  emoji       String
+  // Before this it can still be changed without the model hearing of it. Cleared
+  // once it has passed and the reaction was looked at.
+  effectAfter DateTime?
+  // When the model was told
+  seenAt      DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  message  Message              @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, bubbleKey, actor])
+  @@index([instanceId, seenAt])
+  @@map("composio_claw_message_reaction")
+}
+
+model PushSubscription {
+  id         String   @id @default(cuid())
+  instanceId String
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@index([instanceId])
+  @@map("composio_claw_push_subscription")
 }
 
 model Memory {

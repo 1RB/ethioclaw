@@ -2,8 +2,9 @@ import "~/styles/globals.css";
 
 import { type Metadata, type Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { Toaster } from "sonner";
 import { TRPCReactProvider } from "~/clients/trpc";
+import { AppToaster } from "~/components/core/app-toaster";
+import { ThemeColor } from "~/components/core/theme-color";
 import { ThemeProvider } from "~/components/core/theme-provider";
 
 // Cache-buster: changes on every deploy so Telegram/social crawlers
@@ -73,6 +74,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
     { media: "(prefers-color-scheme: dark)", color: "#0C0D0E" },
@@ -84,11 +86,12 @@ export default async function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
-      <body className="bg-background min-h-screen font-sans antialiased">
+      <body className="bg-background min-h-dvh font-sans antialiased">
         <ThemeProvider>
           <TRPCReactProvider>
             {children}
-            <Toaster />
+            <AppToaster />
+            <ThemeColor />
             <div id="dialog-portal" />
           </TRPCReactProvider>
         </ThemeProvider>

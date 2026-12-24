@@ -1,4 +1,5 @@
 import type { ApprovalStatus } from "~/generated/prisma/enums";
+import type { ApprovalState } from "./approval-state.schema";
 
 /** Longer than any host lets the approving request run. */
 const EXECUTION_LIMIT_MS = 6 * 60 * 1000;
@@ -20,7 +21,7 @@ export function getApprovalState({
   status,
   expiresAt,
   decidedAt,
-}: StoredApproval): ApprovalStatus | "expired" | "interrupted" {
+}: StoredApproval): ApprovalState {
   if (status === "pending" && expiresAt <= new Date()) return "expired";
   if (
     status === "executing" &&

@@ -33,7 +33,7 @@ export function PanelExamples() {
         <li key={title}>
           <button
             type="button"
-            onClick={() => askAssistant(prompt)}
+            onClick={() => askAssistant({ text: prompt })}
             className="group focus-visible:ring-ring flex min-h-14 w-full items-center gap-4 rounded-md py-3 text-left text-sm outline-none focus-visible:ring-2"
           >
             <span className="min-w-0 flex-1">

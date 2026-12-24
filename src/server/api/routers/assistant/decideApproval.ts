@@ -43,6 +43,14 @@ export const decideApproval = protectedProcedure
     const { id: instanceId } = await requireInstance(ctx.session.user.id);
     const approve = input.decision === "approve";
 
+    // Running the request as it was would ignore what the user just changed.
+    if (input.edits?.length) {
+      throw new TRPCError({
+        code: "NOT_IMPLEMENTED",
+        message: "Editing a request is not built yet",
+      });
+    }
+
     // The status check and the write are one statement, so a double tap or a
     // second device can never run the same action twice.
     const { count } = await db.approval.updateMany({
@@ -51,6 +59,7 @@ export const decideApproval = protectedProcedure
         instanceId,
         status: "pending",
         expiresAt: { gt: new Date() },
+        ...(input.expectedHash && { inputHash: input.expectedHash }),
       },
       data: {
         status: approve ? "executing" : "denied",

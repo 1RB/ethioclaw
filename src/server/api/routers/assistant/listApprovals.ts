@@ -1,5 +1,6 @@
 import { protectedProcedure } from "~/server/api/trpc";
 import { db } from "~/server/clients/db";
+import { describeApp } from "../trustclaw/agent/approvals/describe-app";
 import { toPlainRecordSafe } from "../trustclaw/agent/context/build-context";
 import { requireInstance } from "./require-instance";
 
@@ -18,8 +19,15 @@ export const listApprovals = protectedProcedure.query(async ({ ctx }) => {
       input: true,
       source: true,
       createdAt: true,
+      inputHash: true,
+      resultNote: true,
+      messageId: true,
     },
   });
 
-  return rows.map((row) => ({ ...row, input: toPlainRecordSafe(row.input) }));
+  return rows.map((row) => ({
+    ...row,
+    app: describeApp(row.slugs),
+    input: toPlainRecordSafe(row.input),
+  }));
 });

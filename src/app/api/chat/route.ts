@@ -5,7 +5,7 @@ import { db } from "~/server/clients/db";
 import { getActiveRun } from "~/server/api/routers/trustclaw/agent/active-run";
 import { RunConflictError } from "~/server/api/routers/trustclaw/agent/run-conflict-error";
 import { prepareAgentRun } from "~/server/api/routers/trustclaw/agent/setup";
-import type { StoredUserPart } from "~/server/api/routers/trustclaw/agent/types";
+import type { StoredUserPart } from "~/server/api/routers/trustclaw/agent/stored-content.schema";
 import { trackStreamingRun } from "./track-streaming-run";
 import { getStreamContext } from "./stream-store";
 import { TRPCError } from "@trpc/server";

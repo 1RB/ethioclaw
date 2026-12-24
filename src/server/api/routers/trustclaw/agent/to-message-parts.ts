@@ -1,5 +1,10 @@
 import type { StepResult, ToolSet } from "ai";
 import { toPlainRecordSafe } from "./context/build-context";
+import type {
+  StoredPart,
+  StoredTextPart,
+  StoredToolPart,
+} from "./stored-content.schema";
 import { stripToolResultEchoes } from "./strip-tool-echoes";
 
 const NO_REPORT = {
@@ -24,7 +29,7 @@ export function toToolPart({
   input,
   output,
   interrupted = false,
-}: RecordedCall): Record<string, unknown> {
+}: RecordedCall): StoredToolPart {
   const isSettled = output !== null && !interrupted;
   return {
     type: "dynamic-tool",
@@ -36,7 +41,7 @@ export function toToolPart({
   };
 }
 
-export function toTextParts(text: string): Array<Record<string, unknown>> {
+export function toTextParts(text: string): StoredTextPart[] {
   const stripped = stripToolResultEchoes(text);
   return stripped ? [{ type: "text", text: stripped }] : [];
 }
@@ -49,7 +54,7 @@ export function toTextParts(text: string): Array<Record<string, unknown>> {
 export function toMessageParts(
   steps: StepResult<ToolSet>[],
   interrupted = new Map<string, RecordedCall>(),
-): Array<Record<string, unknown>> {
+): StoredPart[] {
   return steps.flatMap((step) => [
     ...step.toolCalls.map((call) => {
       const cutOff = interrupted.get(call.toolCallId);

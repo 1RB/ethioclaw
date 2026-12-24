@@ -64,7 +64,9 @@ export function PanelMenu({ panel, onTogglePin }: PanelMenuProps) {
               variant="ghost"
               className={ITEM}
               onClick={() =>
-                askAssistant(`Refresh the panel "${title}": ${refreshPrompt}`)
+                askAssistant({
+                  text: `Refresh the panel "${title}": ${refreshPrompt}`,
+                })
               }
             >
               <RefreshCw />

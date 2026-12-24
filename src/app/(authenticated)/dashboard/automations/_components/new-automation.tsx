@@ -29,13 +29,13 @@ export function NewAutomation() {
     // Until a timezone is chosen the account's is UTC, which isn't what someone
     // means by "5 PM". The same goes for one that hasn't loaded.
     const timezone = getTimezoneOffer(data?.timezone ?? "UTC", deviceTimezone);
-    ask(
-      `Set up a scheduled task for this: ${trimmed}${
+    ask({
+      text: `Set up a scheduled task for this: ${trimmed}${
         timezone
           ? `\n\nMy timezone is ${timezone}. Schedule it in that one, unless I named another.`
           : ""
       }`,
-    );
+    });
   };
 
   return (

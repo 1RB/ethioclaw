@@ -4,10 +4,14 @@ import type { Prisma } from "~/generated/prisma/client";
 import type {
   ReconstructedMessage,
   JsonValue,
-  StoredUserPart,
   ToolResultOutput,
   UserContentPart,
 } from "../types";
+import {
+  storedContent,
+  type StoredToolPart,
+  type StoredUserPart,
+} from "../stored-content.schema";
 import { getRunStatus, type RunStatus } from "../run-status";
 import {
   shouldCompact,
@@ -45,15 +49,6 @@ function deepSanitize<T>(value: T): T {
   }
   return value;
 }
-
-export const contentPartSchema = z.object({
-  type: z.string(),
-  text: z.string().optional(),
-  image: z.string().optional(),
-  audio: z.string().optional(),
-});
-
-export const contentSchema = z.array(contentPartSchema);
 
 export const plainRecordSchema = z.record(z.unknown());
 
@@ -163,19 +158,11 @@ export function buildContext(
   return aiMessages;
 }
 
-const dynamicToolPartSchema = z.object({
-  type: z.literal("dynamic-tool"),
-  toolCallId: z.string(),
-  toolName: z.string(),
-  state: z.string(),
-  input: z.unknown().optional(),
-  output: z.unknown().optional(),
-});
-
 const RUN_NOTES: Record<Exclude<RunStatus, "complete">, string> = {
   running: "[This reply is still being worked on in another run.]",
   stopped: "[This reply was stopped before it was finished.]",
   failed: "[This reply broke off with an error before it was finished.]",
+  superseded: "[This reply ended early to take in a newer message.]",
 };
 
 /** For a call that was cut off, says so instead of passing on an empty result. */
@@ -183,18 +170,17 @@ function toHistoryOutput({
   toolName,
   state,
   output,
-}: z.infer<typeof dynamicToolPartSchema>): ToolResultOutput {
+}: StoredToolPart): ToolResultOutput {
   if (state === "output-available") {
-    const record = toPlainRecordSafe(output);
-    if (toolName !== "delegate" || "error" in record) {
+    if (toolName !== "delegate" || "error" in output) {
       return toToolResultOutput(output);
     }
     // Kept for Activity only; the crew member's result covers it here.
-    const { calls: _calls, ...result } = record;
+    const { calls: _calls, ...result } = output;
     return toToolResultOutput(result);
   }
   return toToolResultOutput({
-    ...toPlainRecordSafe(output),
+    ...output,
     status: "unknown",
     message:
       "This call was interrupted and may or may not have completed. Before doing it again, check whether it went through, or ask the user.",
@@ -209,9 +195,7 @@ export function reconstructMessages(
   for (const msg of messages) {
     const role = msg.role === "assistant" ? "assistant" : "user";
 
-    const contentArray = Array.isArray(msg.content) ? msg.content : [];
-    const parsed = contentSchema.safeParse(contentArray);
-    const contentParts = parsed.success ? parsed.data : [];
+    const contentParts = storedContent.parse(msg.content);
 
     const status = role === "assistant" ? getRunStatus(msg) : "complete";
     const textContent = [
@@ -241,14 +225,7 @@ export function reconstructMessages(
       continue;
     }
 
-    // Extract dynamic-tool parts from content JSON
-    const toolParts = contentArray
-      .map((item: unknown) => dynamicToolPartSchema.safeParse(item))
-      .filter(
-        (r): r is z.SafeParseSuccess<z.infer<typeof dynamicToolPartSchema>> =>
-          r.success,
-      )
-      .map((r) => r.data);
+    const toolParts = contentParts.filter((p) => p.type === "dynamic-tool");
 
     if (toolParts.length === 0) {
       result.push({ role: "assistant", content: textContent || "(empty)" });
@@ -272,7 +249,7 @@ export function reconstructMessages(
         type: "tool-call",
         toolCallId: tc.toolCallId,
         toolName: tc.toolName,
-        input: toPlainRecordSafe(tc.input),
+        input: tc.input,
       });
     }
     result.push({ role: "assistant", content: assistantContent });

@@ -54,6 +54,7 @@ After first deploy, go to your project in the Vercel dashboard → Settings → 
 - `NEXT_PUBLIC_APP_URL` (set to your deployed URL, e.g. `https://ethioclaw-xyz.vercel.app`)
 - `FIREWORKS_API_KEY` (optional)
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` (optional)
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (optional, for notifications)
 
 Then redeploy:
 
@@ -78,6 +79,20 @@ curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" \
   -d "url=https://your-app.vercel.app/api/telegram-webhook" \
   -d "secret_token=<TELEGRAM_WEBHOOK_SECRET>"
 ```
+
+## If You Want Notifications
+
+Without these, notifications are hidden. People who linked Telegram get the notice there.
+
+1. Make a pair of keys. This needs only Node:
+
+```bash
+node -e 'const j=require("crypto").generateKeyPairSync("ec",{namedCurve:"P-256"}).privateKey.export({format:"jwk"}),b=x=>Buffer.from(x,"base64url");console.log("VAPID_PUBLIC_KEY="+Buffer.concat([Buffer.from([4]),b(j.x),b(j.y)]).toString("base64url")+"\nVAPID_PRIVATE_KEY="+j.d)'
+```
+
+2. Add both lines it prints to your environment variables, along with `VAPID_SUBJECT`, which is `mailto:` and your email address or an `https://` address. Then redeploy.
+
+Keep the same keys from then on. New ones end every existing subscription. On iPhone and iPad, notifications only work once the app is on the Home Screen.
 
 ## Testing
 

@@ -14,12 +14,10 @@ export type ToolResultOutput =
   | { type: "text"; value: string }
   | { type: "json"; value: JsonValue };
 
+/** User content as the model gets it. */
 export type UserContentPart =
   | { type: "text"; text: string }
   | { type: "image"; image: string };
-
-/** User content as it is stored. Audio reaches the model only as a note. */
-export type StoredUserPart = UserContentPart | { type: "audio"; audio: string };
 
 export type ReconstructedMessage =
   | { role: "user"; content: string | UserContentPart[]; providerOptions?: ProviderOptions }

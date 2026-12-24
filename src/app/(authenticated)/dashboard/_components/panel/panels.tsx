@@ -2,8 +2,8 @@
 
 import { trpc } from "~/clients/trpc";
 import { cn } from "~/lib/utils";
-import { HomeSection } from "../home/home-section";
-import { SectionError } from "../home/section-error";
+import { HomeSection } from "../info/home-section";
+import { SectionError } from "../info/section-error";
 import { PanelCard } from "./panel-card";
 import { PanelExamples } from "./panel-examples";
 import { PanelsSkeleton } from "./panels.skeleton";

@@ -39,6 +39,7 @@ User message (web / telegram / cron)
 agent/
 ├── setup.ts                    # prepareAgentRun() - builds agent, tools, context
 ├── index.ts                    # Re-exports prepareAgentRun, types, cron-utils
+├── stored-content.schema.ts   # The parts of Message.content; write and read them through it
 ├── types.ts                    # ReconstructedMessage, JsonValue, ToolResultOutput
 ├── strip-tool-echoes.ts        # Strips echoed tool results from assistant text
 ├── system-prompt.ts            # Builds system prompt from identity + soul + user + memory

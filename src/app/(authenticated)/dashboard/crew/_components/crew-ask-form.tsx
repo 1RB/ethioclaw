@@ -16,7 +16,7 @@ export function CrewAskForm({ name }: { name: string }) {
       className="flex gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (trimmed) ask(`@${name} ${trimmed}`);
+        if (trimmed) ask({ text: `@${name} ${trimmed}` });
       }}
     >
       <Input

@@ -26,8 +26,11 @@ export function createSuggestActionTool(
       if (open.length >= MAX_OPEN) {
         return { saved: false, reason: "The list is full" };
       }
-      await db.suggestion.create({ data: { instanceId, ...input } });
-      return { saved: true, title: input.title };
+      const { id: suggestionId } = await db.suggestion.create({
+        data: { instanceId, ...input },
+        select: { id: true },
+      });
+      return { saved: true, suggestionId, title: input.title };
     },
   };
 }

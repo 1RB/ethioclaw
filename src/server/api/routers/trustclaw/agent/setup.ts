@@ -25,7 +25,8 @@ import {
 import { claimRun, type ClaimedRun } from "./claim-run";
 import { RecordedAgent } from "./recorded-agent";
 import { RunRecorder } from "./run-recorder";
-import type { ReconstructedMessage, StoredUserPart } from "./types";
+import type { StoredUserPart } from "./stored-content.schema";
+import type { ReconstructedMessage } from "./types";
 
 const MAX_STEPS = 100;
 
@@ -115,7 +116,13 @@ export async function prepareAgentRun({
   });
 
   try {
-    const result = await buildRun({ instance, run, recorder, source });
+    const result = await buildRun({
+      instance,
+      run,
+      runId,
+      recorder,
+      source,
+    });
     return { status: "ready", result: { ...result, replyId: run.replyId } };
   } catch (error) {
     await recorder.interrupt();
@@ -135,6 +142,7 @@ function findInstance(id: string) {
 interface BuildRunParams {
   instance: NonNullable<Awaited<ReturnType<typeof findInstance>>>;
   run: ClaimedRun;
+  runId: string;
   recorder: RunRecorder;
   source: MessageSource;
 }
@@ -142,6 +150,7 @@ interface BuildRunParams {
 async function buildRun({
   instance,
   run,
+  runId,
   recorder,
   source,
 }: BuildRunParams): Promise<Omit<PrepareAgentRunResult, "replyId">> {
@@ -215,9 +224,17 @@ async function buildRun({
   const appTools = sanitizeToolResults(
     gateTools({
       tools: composioTools,
-      instanceId,
       composioSessionId: session.sessionId,
-      source,
+      context: {
+        instanceId,
+        replyId: run.replyId,
+        runId,
+        turnId: null,
+        source,
+        guard: "none",
+        shouldSkip: async () => false,
+        recordEffect: () => undefined,
+      },
     }),
   );
 

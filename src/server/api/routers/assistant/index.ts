@@ -1,5 +1,6 @@
 import { router } from "~/server/api/trpc";
 import { getHome } from "./getHome";
+import { getOverview } from "./getOverview";
 import { listApprovals } from "./listApprovals";
 import { getApproval } from "./getApproval";
 import { decideApproval } from "./decideApproval";
@@ -18,6 +19,7 @@ import { getActivity } from "./getActivity";
 
 export const assistantRouter = router({
   getHome,
+  getOverview,
   listApprovals,
   getApproval,
   decideApproval,

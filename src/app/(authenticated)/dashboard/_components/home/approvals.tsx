@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { RouterOutputs } from "~/clients/trpc";
 import { Button } from "~/components/ui/button";
 import { ApprovalCard } from "../approval/approval-card";
-import { HomeSection } from "./home-section";
+import { HomeSection } from "../info/home-section";
 
 type PendingApproval = RouterOutputs["assistant"]["listApprovals"][number];
 type ListedApproval = Pick<PendingApproval, "id" | "createdAt">;

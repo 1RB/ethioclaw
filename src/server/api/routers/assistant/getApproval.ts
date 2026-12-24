@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { protectedProcedure } from "~/server/api/trpc";
 import { db } from "~/server/clients/db";
+import { describeApp } from "../trustclaw/agent/approvals/describe-app";
 import { toPlainRecordSafe } from "../trustclaw/agent/context/build-context";
 import { getApprovalState, INTERRUPTED_MESSAGE } from "./get-approval-state";
 import { getApprovalInput } from "./getApproval.schema";
@@ -25,11 +26,22 @@ export const getApproval = protectedProcedure
         expiresAt: true,
         decidedAt: true,
         createdAt: true,
+        inputHash: true,
+        originalInput: true,
+        resultNote: true,
+        messageId: true,
       },
     });
     if (!approval) throw new TRPCError({ code: "NOT_FOUND" });
 
-    const { expiresAt, decidedAt, status, ...rest } = approval;
+    const { expiresAt, decidedAt, status, originalInput, ...approvalRow } =
+      approval;
+    const rest = {
+      ...approvalRow,
+      app: describeApp(approval.slugs),
+      wasEdited: originalInput !== null,
+      decidedAt,
+    };
     const state = getApprovalState({ status, expiresAt, decidedAt });
     const callInput = toPlainRecordSafe(approval.input);
     if (state === "interrupted") {

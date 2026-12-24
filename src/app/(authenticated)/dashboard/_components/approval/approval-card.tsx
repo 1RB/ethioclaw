@@ -17,6 +17,8 @@ const OUTCOMES = {
   failed: { label: "Approved, but it didn't go through", icon: X },
   expired: { label: "Expired before you decided", icon: Clock },
   executing: { label: "Running now", icon: Clock },
+  withdrawn: { label: "Withdrawn, you changed your message", icon: X },
+  replaced: { label: "Replaced", icon: X },
 } as const;
 
 interface ApprovalCardProps {

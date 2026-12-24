@@ -5,15 +5,15 @@ import { TimezoneOffer } from "../../settings/_components/timezone-offer";
 import { PageFrame } from "../shell/page-frame";
 import { Approvals } from "./approvals";
 import { AskBox } from "./ask-box";
-import { Brief } from "./brief";
-import { formatToday, getGreeting } from "./format-time";
+import { Brief } from "../info/brief";
+import { formatToday, getGreeting } from "./greeting";
 import { HomeSkeleton } from "./home.skeleton";
-import { NextRun } from "./next-run";
+import { NextRun } from "../info/next-run";
 import { Panels } from "../panel/panels";
-import { SectionError } from "./section-error";
-import { ToDoList } from "./to-do-list";
-import { useClock } from "./use-clock";
-import { useDisplayTimezone } from "./use-display-timezone";
+import { SectionError } from "../info/section-error";
+import { ToDoList } from "../info/to-do-list";
+import { useClock } from "../info/use-clock";
+import { useDisplayTimezone } from "../info/use-display-timezone";
 
 // "always" on mount too: coming back from chat has to show what was made there.
 const FRESH = { refetchOnMount: "always", refetchOnWindowFocus: "always" } as const;

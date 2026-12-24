@@ -12,6 +12,7 @@ const OUTCOMES = {
   running: { label: "Running now", className: "text-muted-foreground" },
   interrupted: { label: "Interrupted", className: "text-destructive" },
   skipped: { label: "Skipped", className: "text-muted-foreground" },
+  withdrawn: { label: "Withdrawn", className: "text-muted-foreground" },
   expired: { label: "Expired", className: "text-muted-foreground" },
 } as const;
 

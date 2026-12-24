@@ -12,6 +12,7 @@ type Outcome =
   | "running"
   | "interrupted"
   | "skipped"
+  | "withdrawn"
   | "expired";
 
 /** null when the entry for the approved call's actual run says it instead. */
@@ -30,6 +31,9 @@ function getHeldOutcome(
       return "running";
     case "denied":
       return "skipped";
+    case "withdrawn":
+    case "replaced":
+      return "withdrawn";
     case "expired":
     case "interrupted":
       return state;

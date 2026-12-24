@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { toolEffect } from "../tool-effect.schema";
 
 export const delegateSchema = z.object({
   name: z.string().min(1).max(40).describe("The crew member's name"),
@@ -17,6 +18,7 @@ export const delegateCall = z.object({
   detail: z.string().nullable(),
   outcome: z.enum(["done", "failed"]),
   approvalId: z.string().optional(),
+  effect: toolEffect.optional(),
 });
 
 export type DelegateCall = z.infer<typeof delegateCall>;

@@ -1,11 +1,11 @@
 import moment from "moment";
 import { Prisma } from "~/generated/prisma/client";
 import { db } from "~/server/clients/db";
-import { contentSchema, toPrismaJson } from "./context/build-context";
+import { toPrismaJson } from "./context/build-context";
 import { RunConflictError } from "./run-conflict-error";
 import { getStaleCutoff } from "./run-status";
 import type { MessageSource } from "./setup";
-import type { StoredUserPart } from "./types";
+import { storedContent, type StoredUserPart } from "./stored-content.schema";
 
 const ALREADY_ANSWERED =
   "This is already being answered. Reload the page to see the reply.";
@@ -143,11 +143,7 @@ async function takeOverReply({
 }
 
 function toUserParts(content: Prisma.JsonValue): StoredUserPart[] {
-  const { data = [] } = contentSchema.safeParse(content);
-  return data.flatMap(({ type, text, image, audio }): StoredUserPart[] => {
-    if (type === "text" && text) return [{ type, text }];
-    if (type === "image" && image) return [{ type, image }];
-    if (type === "audio" && audio) return [{ type, audio }];
-    return [];
-  });
+  return storedContent
+    .parse(content)
+    .filter((part) => part.type !== "dynamic-tool");
 }
