@@ -164,14 +164,12 @@ export async function prepareAgentRun(
   const model = resolveModel(instance.anthropicModel);
 
   const appTools = sanitizeToolResults(
-    instance.approvalMode === "ask"
-      ? gateTools({
-          tools: composioTools,
-          instanceId,
-          composioSessionId: session.sessionId,
-          source,
-        })
-      : composioTools,
+    gateTools({
+      tools: composioTools,
+      instanceId,
+      composioSessionId: session.sessionId,
+      source,
+    }),
   );
 
   const allTools: ToolSet = {

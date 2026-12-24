@@ -6,6 +6,7 @@ import type { MessageSource } from "../setup";
 import { toPlainRecordSafe, toPrismaJson } from "../context/build-context";
 import { classifyToolCall } from "./classify-tool-call";
 import { describeSlug } from "./describe-slug";
+import { isTaggedReadOnly } from "./is-tagged-read-only";
 
 const APPROVAL_TTL_HOURS = 72;
 
@@ -46,7 +47,22 @@ export function gateTools({
       execute: async (...args: Parameters<typeof originalExecute>) => {
         const input = toPlainRecordSafe(args[0]);
         const { needsApproval, slugs } = classifyToolCall(toolName, input);
-        if (!needsApproval) {
+        const isRead =
+          !needsApproval &&
+          (await Promise.all(slugs.map(isTaggedReadOnly))).every(Boolean);
+
+        // The mode is read per call so that switching back to "ask" also stops
+        // a run that is already going.
+        const isAuto =
+          !isRead &&
+          (
+            await db.composioClawInstance.findUnique({
+              where: { id: instanceId },
+              select: { approvalMode: true },
+            })
+          )?.approvalMode === "auto";
+
+        if (isRead || isAuto) {
           // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- passthrough of the provider's untyped result
           return originalExecute(...args);
         }

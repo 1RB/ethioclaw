@@ -13,7 +13,32 @@ const WRITE_WORDS = new Set([
   "CHARGE", "REFUND", "TRANSFER", "BUY", "ORDER", "BOOK", "CANCEL", "MERGE",
   "CLOSE", "EXECUTE", "RUN", "WRITE", "UPLOAD", "SUBSCRIBE", "UNSUBSCRIBE",
   "ENABLE", "DISABLE", "GRANT", "REVOKE", "APPROVE", "SUBMIT", "TRIGGER",
+  "REPLACE", "EDIT", "MODIFY", "RENAME", "COPY", "DUPLICATE", "IMPORT", "SYNC",
+  "RESET", "RESTORE", "START", "STOP", "PAUSE", "RESUME", "RESTART", "ASSIGN",
+  "UNASSIGN", "ACCEPT", "DECLINE", "REJECT", "SAVE", "GENERATE", "INVOKE",
+  "CALL", "DEPLOY", "INSTALL", "UNINSTALL", "PURCHASE", "CHECKOUT", "SCHEDULE",
+  "RESCHEDULE", "SIGN", "LOCK", "UNLOCK", "BLOCK", "UNBLOCK", "FOLLOW",
+  "UNFOLLOW", "LIKE", "UNLIKE", "PIN", "UNPIN", "JOIN", "LEAVE", "ATTACH",
+  "DETACH", "CONVERT", "APPEND", "FORMAT", "SORT", "PURGE", "DROP", "ROTATE",
 ]);
+
+// A caller-supplied address can carry private data out, so opening one is held.
+const OUTBOUND_WORDS = new Set([
+  "URL", "URLS", "SCRAPE", "CRAWL", "WEBPAGE", "WEBSITE", "WEBHOOK", "HTTP",
+]);
+
+// Every slug here starts with the word SEARCH, so the verb proves nothing.
+const SEARCH_TOOLKIT_PREFIX = "COMPOSIO_SEARCH_";
+const SAFE_SEARCH_SLUGS = new Set(
+  [
+    "WEB", "SEARCH", "DUCK_DUCK_GO", "DUCK_DUCK_GO_SEARCH", "NEWS",
+    "NEWS_SEARCH", "IMAGE", "IMAGE_SEARCH", "EVENT", "EVENT_SEARCH", "FINANCE",
+    "FINANCE_SEARCH", "SCHOLAR", "SCHOLAR_SEARCH", "SHOPPING",
+    "SHOPPING_SEARCH", "TRENDS", "TRENDS_SEARCH", "GOOGLE_MAPS",
+    "GOOGLE_MAPS_SEARCH", "FLIGHTS", "HOTELS", "TRIP_ADVISOR", "AMAZON",
+    "WALMART", "TAVILY", "TAVILY_SEARCH", "EXA_ANSWER", "EXA_SIMILARLINK",
+  ].map((name) => SEARCH_TOOLKIT_PREFIX + name),
+);
 
 const TWO_WORD_TOOLKITS = new Set([
   "MICROSOFT_TEAMS", "ONE_DRIVE", "GOOGLE_MAPS", "GOOGLE_ANALYTICS",
@@ -38,10 +63,16 @@ const multiExecuteInput = z.object({
   tools: z.array(z.object({ tool_slug: z.string().min(1) })).min(1),
 });
 
-/** Fails closed: a slug counts as read-only only when we positively recognise it. */
+/**
+ * First of two checks: the name must look like a plain read. `isTaggedReadOnly`
+ * then has to agree before a call runs unattended.
+ */
 export function isReadOnlySlug(slug: string): boolean {
   const upper = slug.toUpperCase();
   if (KNOWN_READ_SLUGS.has(upper)) return true;
+  if (upper.startsWith(SEARCH_TOOLKIT_PREFIX)) {
+    return SAFE_SEARCH_SLUGS.has(upper);
+  }
 
   const words = upper.split("_");
   const toolkitLength = TWO_WORD_TOOLKITS.has(words.slice(0, 2).join("_"))
@@ -49,7 +80,9 @@ export function isReadOnlySlug(slug: string): boolean {
     : 1;
   const verb = words[toolkitLength];
   if (!verb || !READ_VERBS.has(verb)) return false;
-  return !words.slice(toolkitLength).some((word) => WRITE_WORDS.has(word));
+  return !words
+    .slice(toolkitLength)
+    .some((word) => WRITE_WORDS.has(word) || OUTBOUND_WORDS.has(word));
 }
 
 export interface ToolCallClassification {
