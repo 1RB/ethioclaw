@@ -5,6 +5,7 @@ import { env } from "~/env";
 import { db } from "~/server/clients/db";
 import { prepareAgentRun } from "~/server/api/routers/trustclaw/agent/setup";
 import { computeNextRunSafe } from "~/server/api/routers/trustclaw/agent/tools/cron-utils";
+import { getApprovalNotice } from "~/server/api/routers/trustclaw/agent/approvals/get-approval-notice";
 import { stripToolResultEchoes } from "~/server/api/routers/trustclaw/agent/strip-tool-echoes";
 import { sendTelegramMessage } from "~/server/clients/telegram";
 import { executeJobInput, cronJobRow, type CronJobRow } from "./route.schema";
@@ -87,7 +88,15 @@ async function executeJobs(
 
     // Forward to Telegram if linked
     if (telegramChatId) {
-      const cleanedText = stripToolResultEchoes(result.text);
+      const notices = result.steps.flatMap((step) =>
+        step.toolResults.flatMap((r) => getApprovalNotice(r.output) ?? []),
+      );
+      const cleanedText = [
+        stripToolResultEchoes(result.text),
+        ...new Set(notices),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
       if (cleanedText) {
         const truncated =
           cleanedText.length > 32768

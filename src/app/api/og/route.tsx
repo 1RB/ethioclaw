@@ -6,221 +6,88 @@ export const runtime = "edge";
 const CRAWLER_UA =
   /bot|crawler|spider|twitterbot|facebookexternalhit|linkedinbot|discordbot|slackbot|whatsapp|pinterest|googlebot|bingbot|yandex|applebot|telegrambot|embedly|quora|outbrain/i;
 
-export async function GET(request: NextRequest) {
+const NO_STORE = {
+  "Cache-Control": "no-store, max-age=0, must-revalidate",
+  "CDN-Cache-Control": "no-store",
+  "Vercel-CDN-Cache-Control": "no-store",
+};
+
+const DEFAULT_TITLE = "An assistant that does the work and checks with you first";
+const MARK_STROKES = ["M24 86 40 14", "M48 86 59 30", "M71 86 77 46"];
+
+const INK = "#0D0E10";
+const MUTED = "#62666D";
+const SURFACE = "#FFFFFF";
+
+export function GET(request: NextRequest) {
   const ua = request.headers.get("user-agent") ?? "";
   if (!CRAWLER_UA.test(ua)) {
-    return new Response("Not Found", {
-      status: 404,
-      headers: {
-        "Cache-Control": "no-store, max-age=0, must-revalidate",
-        "CDN-Cache-Control": "no-store",
-        "Vercel-CDN-Cache-Control": "no-store",
-      },
-    });
+    return new Response("Not Found", { status: 404, headers: NO_STORE });
   }
 
   const { searchParams } = new URL(request.url);
-  const title = searchParams.get("title") ?? "EthioClaw";
-  const description = searchParams.get("description") ?? "";
-
-  // Fetch Playfair Display bold from a reliable CDN
-  let fontData: ArrayBuffer | null = null;
-  try {
-    const fontRes = await fetch(
-      "https://cdn.jsdelivr.net/fontsource/fonts/playfair-display@latest/latin-700-normal.ttf",
-      { cache: "no-store" },
-    );
-    if (fontRes.ok) {
-      fontData = await fontRes.arrayBuffer();
-    }
-  } catch {
-    // fallback below
-  }
-
-  // If jsdelivr fails, try google fonts CSS API
-  if (!fontData) {
-    try {
-      const cssRes = await fetch(
-        "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&display=swap",
-        { cache: "no-store" },
-      );
-      const css = await cssRes.text();
-      const match = /src:\s*url\(([^)]+)\)/.exec(css);
-      if (match?.[1]) {
-        const fontRes = await fetch(match[1], { cache: "no-store" });
-        if (fontRes.ok) {
-          fontData = await fontRes.arrayBuffer();
-        }
-      }
-    } catch {
-      // will use fallback
-    }
-  }
-
-  const fonts: { name: string; data: ArrayBuffer; weight: 700; style: "normal" }[] = [];
-  if (fontData) {
-    fonts.push({
-      name: "Playfair Display",
-      data: fontData,
-      weight: 700,
-      style: "normal",
-    });
-  }
-
-  const isDefault = title === "EthioClaw" && !description;
-
-  if (isDefault) {
-    try {
-      const imageRes = await fetch(new URL("/og-default.jpg", request.url));
-      if (imageRes.ok) {
-        const buffer = await imageRes.arrayBuffer();
-        return new Response(buffer, {
-          headers: {
-            "Content-Type": "image/jpeg",
-            "Cache-Control": "no-store, max-age=0, must-revalidate",
-            "CDN-Cache-Control": "no-store",
-            "Vercel-CDN-Cache-Control": "no-store",
-          },
-        });
-      }
-    } catch {
-      // fall through to dynamic fallback
-    }
-  }
-
-  // Custom title variant
-  const titleSize =
-    title.length > 40 ? "56px" : title.length > 20 ? "72px" : "88px";
+  const title = (searchParams.get("title") ?? DEFAULT_TITLE).slice(0, 100);
+  const description = (searchParams.get("description") ?? "").slice(0, 160);
 
   return new ImageResponse(
     (
       <div
         style={{
-          width: "1200px",
-          height: "630px",
-          backgroundColor: "#161412",
+          width: "100%",
+          height: "100%",
           display: "flex",
           flexDirection: "column",
-          justifyContent: "center",
-          padding: "0 100px",
-          position: "relative",
+          justifyContent: "space-between",
+          padding: "72px 80px",
+          backgroundColor: SURFACE,
+          color: INK,
         }}
       >
-        {/* Brand mark top-left */}
-        <div
-          style={{
-            position: "absolute",
-            top: "52px",
-            left: "100px",
-            display: "flex",
-            alignItems: "center",
-            gap: "10px",
-          }}
-        >
-          <div
-            style={{
-              width: "14px",
-              height: "14px",
-              borderTop: "2px solid #D97B58",
-              borderLeft: "2px solid #D97B58",
-              transform: "rotate(12deg)",
-            }}
-          />
-          <span
-            style={{
-              fontSize: "13px",
-              fontWeight: 700,
-              color: "#E8E4DF",
-              letterSpacing: "0.15em",
-              textTransform: "uppercase",
-            }}
+        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+          <svg
+            width="48"
+            height="48"
+            viewBox="0 0 100 100"
+            fill="none"
+            stroke={INK}
+            strokeWidth={9}
+            strokeLinecap="round"
           >
+            {MARK_STROKES.map((d) => (
+              <path key={d} d={d} />
+            ))}
+          </svg>
+          <div style={{ fontSize: "36px", letterSpacing: "-0.02em" }}>
             EthioClaw
-          </span>
+          </div>
         </div>
-
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            maxWidth: "900px",
-            marginTop: "24px",
-          }}
-        >
+        <div style={{ display: "flex", flexDirection: "column" }}>
           <div
             style={{
-              fontSize: titleSize,
-              fontWeight: 700,
-              color: "#E8E4DF",
-              letterSpacing: "-0.02em",
-              lineHeight: 1.05,
-              fontFamily: fontData ? "Playfair Display" : "serif",
+              fontSize: title.length > 60 ? "64px" : "80px",
+              lineHeight: 1.1,
+              letterSpacing: "-0.035em",
+              maxWidth: "860px",
             }}
           >
             {title}
           </div>
-          <div
-            style={{
-              width: "120px",
-              height: "2px",
-              backgroundColor: "#D97B58",
-              marginTop: "28px",
-            }}
-          />
           {description && (
             <div
               style={{
-                fontSize: "20px",
-                color: "#6B6560",
+                marginTop: "28px",
+                fontSize: "30px",
                 lineHeight: 1.4,
-                marginTop: "16px",
-                maxWidth: "680px",
+                color: MUTED,
+                maxWidth: "900px",
               }}
             >
               {description}
             </div>
           )}
         </div>
-
-        {/* Right: halftone dot fade — explicit SVG circles */}
-        <svg
-          width="540"
-          height="630"
-          style={{
-            position: "absolute",
-            right: "0px",
-            top: "0px",
-          }}
-        >
-          {Array.from({ length: 45 }).map((_, row) =>
-            Array.from({ length: 39 }).map((_, col) => {
-              const x = col * 14 + 7;
-              const y = row * 14 + 7;
-              const fade = Math.max(0, Math.min(1, (x / 540 - 0.35) / 0.65));
-              return fade > 0.05 ? (
-                <circle
-                  key={`${row}-${col}`}
-                  cx={x}
-                  cy={y}
-                  r="1.3"
-                  fill="#D97B58"
-                  opacity={fade * 0.45}
-                />
-              ) : null;
-            })
-          )}
-        </svg>
       </div>
     ),
-    {
-      width: 1200,
-      height: 630,
-      fonts,
-      headers: {
-        "Cache-Control": "no-store, max-age=0, must-revalidate",
-        "CDN-Cache-Control": "no-store",
-        "Vercel-CDN-Cache-Control": "no-store",
-      },
-    },
+    { width: 1200, height: 630, headers: NO_STORE },
   );
 }

@@ -12,6 +12,7 @@ export const getInstance = protectedProcedure.query(async ({ ctx }) => {
         id: true,
         userId: true,
         anthropicModel: true,
+        approvalMode: true,
         telegramChatId: true,
         telegramLinkToken: true,
         telegramLinkTokenExpiresAt: true,

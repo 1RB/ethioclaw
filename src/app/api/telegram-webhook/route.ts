@@ -4,6 +4,7 @@ import { env } from "~/env";
 import { db } from "~/server/clients/db";
 import { sendTelegramMessage, sendChatAction } from "~/server/clients/telegram";
 import { prepareAgentRun } from "~/server/api/routers/trustclaw/agent/setup";
+import { getApprovalNotice } from "~/server/api/routers/trustclaw/agent/approvals/get-approval-notice";
 import { stripToolResultEchoes } from "~/server/api/routers/trustclaw/agent/strip-tool-echoes";
 import { toPlainRecordSafe } from "~/server/api/routers/trustclaw/agent/context/build-context";
 import { parseManageConnectionsResult } from "~/app/(authenticated)/dashboard/_components/tool-results/connections/schema";
@@ -20,6 +21,9 @@ function describeToolCall(tc: {
   result?: { output: unknown };
 }): string | null {
   const name = tc.toolName;
+
+  const approvalNotice = getApprovalNotice(tc.result?.output);
+  if (approvalNotice) return approvalNotice;
 
   if (name.endsWith("WAIT_FOR_CONNECTIONS")) return null;
   if (name.endsWith("SEARCH_TOOLS")) return "Searching for tools...";
@@ -195,9 +199,10 @@ async function handleRegularMessage(
           }
 
           // Send tool call descriptions (with results for connection URLs)
-          for (let i = 0; i < step.toolCalls.length; i++) {
-            const tc = step.toolCalls[i]!;
-            const tr = step.toolResults[i];
+          for (const tc of step.toolCalls) {
+            const tr = step.toolResults.find(
+              (r) => r.toolCallId === tc.toolCallId,
+            );
             const tcInput = toPlainRecordSafe(tc.input);
             const desc = describeToolCall({
               toolName: tc.toolName,

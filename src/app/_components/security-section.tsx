@@ -1,69 +1,58 @@
-import { AlertTriangle } from "lucide-react";
-import { AnimateOnView } from "~/components/core/animate-on-view";
-
-const RISKS = [
+const POINTS = [
   {
-    label: "Untrusted Skills",
+    title: "Your app passwords stay with the app",
     description:
-      "Community skill registries with thousands of unvetted scripts. Malicious ones were found within weeks.",
-    answer: "EthioClaw runs on a managed, audited tool surface instead.",
+      "Most apps connect through OAuth, handled by Composio. You sign in on the app's own page, so EthioClaw doesn't receive that password.",
   },
   {
-    label: "Exposed Credentials",
+    title: "What you approve is what runs",
     description:
-      "API keys stored in plaintext on your machine. Hundreds of instances found leaking tokens.",
-    answer: "EthioClaw never gives the agent a raw key.",
+      "The card shows the full request. That stored request is what gets executed, and it expires after 72 hours if you don't answer.",
   },
   {
-    label: "Unsafe Code Execution",
+    title: "If it isn't sure, it asks",
     description:
-      "Scripts run locally with your permissions. One prompt injection from an email can trigger destructive commands.",
-    answer: "EthioClaw sandboxes all execution remotely.",
+      "Only actions recognised as read-only skip approval. Unknown actions, and any code it wants to run, are held for you.",
+  },
+  {
+    title: "Code runs in a remote sandbox",
+    description:
+      "When a task needs code, it runs in a separate Composio environment, not on your device.",
+  },
+  {
+    title: "You can remove your data",
+    description:
+      "Delete single memories at any time. Deleting your assistant in Settings also removes its conversations, memories and schedules.",
+  },
+  {
+    title: "It can still be wrong",
+    description:
+      "EthioClaw is built on AI models, which make mistakes. Read each request before you approve it, above all when it pays or deletes.",
   },
 ] as const;
 
 export function SecuritySection() {
   return (
-    <section className="px-6 py-20 md:px-8 md:py-28 lg:py-36">
-      <div className="mx-auto max-w-4xl">
-        <AnimateOnView className="mb-12 md:mb-20">
-          <p className="mb-4 text-xs font-medium uppercase tracking-widest text-muted-foreground">
-            Why not vanilla OpenClaw?
-          </p>
-          <h2 className="font-serif-display text-3xl font-normal leading-[1.1] tracking-tight text-foreground md:text-4xl lg:text-[2.75rem]">
-            OpenClaw is powerful.
-            <br />
-            Its default setup is a security liability.
-          </h2>
-        </AnimateOnView>
-
-        <div className="space-y-8">
-          {RISKS.map((risk, index) => (
-            <AnimateOnView
-              key={risk.label}
-              className="flex flex-col gap-4 rounded-xl border border-border/40 bg-card p-5 md:flex-row md:gap-8 md:p-6"
-              delay={index * 0.1}
-              margin="-50px"
-            >
-              <div className="flex shrink-0 items-center gap-3 md:w-56">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-destructive/10">
-                  <AlertTriangle className="h-4 w-4 text-destructive" />
-                </div>
-                <span className="text-sm font-semibold text-foreground">
-                  {risk.label}
-                </span>
-              </div>
-              <div className="flex flex-col gap-2">
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {risk.description}
-                </p>
-                <p className="text-sm font-medium leading-relaxed text-primary">
-                  {risk.answer}
-                </p>
-              </div>
-            </AnimateOnView>
+    <section
+      id="security"
+      className="border-border bg-muted scroll-mt-16 border-t"
+    >
+      <div className="mx-auto max-w-6xl px-5 py-20 md:px-8 md:py-28">
+        <h2 className="text-3xl md:text-4xl">Security</h2>
+        <p className="text-muted-foreground mt-4 max-w-2xl leading-relaxed">
+          Giving an assistant access to your accounts is a real decision. This
+          is how access is limited.
+        </p>
+        <dl className="mt-12 grid gap-x-16 gap-y-10 md:grid-cols-2">
+          {POINTS.map(({ title, description }) => (
+            <div key={title}>
+              <dt className="font-semibold">{title}</dt>
+              <dd className="text-muted-foreground mt-2 leading-relaxed">
+                {description}
+              </dd>
+            </div>
           ))}
-        </div>
+        </dl>
       </div>
     </section>
   );

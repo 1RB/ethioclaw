@@ -1,12 +1,13 @@
+import moment from "moment";
 import { trpcServer, HydrateClient } from "~/clients/trpc/server";
 import { ErrorBoundary } from "~/components/core/error-boundary";
-import { EthioClawChat } from "./_components/chat/trustclaw-chat";
+import { HydrationGate } from "~/components/core/hydration-gate";
+import { Home } from "./_components/home/home";
+import { HomeSkeleton } from "./_components/home/home.skeleton";
 import { OnboardingClient } from "./_components/onboarding/onboarding-client";
+import { OnboardingSkeleton } from "./_components/onboarding/onboarding.skeleton";
 
 export default async function Page() {
-  void trpcServer.api.trustclaw.getHistory.prefetchInfinite({ limit: 10 });
-  void trpcServer.api.trustclaw.getStreamingMessage.prefetch();
-
   const status = await trpcServer.api.trustclaw.getStatus();
 
   if (!status.hasInstance) {
@@ -15,19 +16,25 @@ export default async function Page() {
     return (
       <HydrateClient>
         <ErrorBoundary>
-          <OnboardingClient
-            hasExistingInstance={status.hasInstance}
-            hasOnboardingState={status.hasOnboardingState}
-          />
+          <HydrationGate fallback={<OnboardingSkeleton />}>
+            <OnboardingClient
+              hasExistingInstance={status.hasInstance}
+              hasOnboardingState={status.hasOnboardingState}
+            />
+          </HydrationGate>
         </ErrorBoundary>
       </HydrateClient>
     );
   }
 
+  void trpcServer.api.assistant.getHome.prefetch();
+  void trpcServer.api.assistant.listApprovals.prefetch();
+  void trpcServer.api.assistant.listPanels.prefetch();
+
   return (
     <HydrateClient>
       <ErrorBoundary>
-        <EthioClawChat />
+        <HydrationGate fallback={<HomeSkeleton />}><Home initialNow={moment().valueOf()} /></HydrationGate>
       </ErrorBoundary>
     </HydrateClient>
   );

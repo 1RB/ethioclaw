@@ -27,6 +27,25 @@ enum MessageType {
   hidden
 }
 
+enum ApprovalMode {
+  ask
+  auto
+}
+
+enum ApprovalStatus {
+  pending
+  executing
+  approved
+  denied
+  failed
+}
+
+enum SuggestionStatus {
+  open
+  done
+  dismissed
+}
+
 model User {
   id              String                 @id
   name            String
@@ -119,6 +138,9 @@ model ComposioClawInstance {
   tokensAtCompaction    Int?
   memoryFlushCount      Int       @default(0)
 
+  // "ask" holds every outward-facing tool call until the user approves it
+  approvalMode ApprovalMode @default(ask)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -128,8 +150,100 @@ model ComposioClawInstance {
   memories Memory[]
   cronJobs CronJob[]
 
+  approvals   Approval[]
+  panels      Panel[]
+  suggestions Suggestion[]
+  briefs      Brief[]
+  crew        CrewMember[]
+
   @@index([userId])
   @@map("composio_claw_instance")
+}
+
+model Approval {
+  id                String         @id @default(cuid())
+  instanceId        String
+  toolName          String
+  input             Json
+  inputHash         String
+  title             String
+  slugs             String[]
+  composioSessionId String
+  source            MessageSource  @default(web)
+  status            ApprovalStatus @default(pending)
+  error             String?
+  expiresAt         DateTime
+  decidedAt         DateTime?
+  createdAt         DateTime       @default(now())
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@index([instanceId, status, createdAt])
+  @@map("composio_claw_approval")
+}
+
+model Panel {
+  id            String   @id @default(cuid())
+  instanceId    String
+  key           String
+  title         String
+  emoji         String?
+  blocks        Json
+  refreshPrompt String?
+  pinned        Boolean  @default(true)
+  refreshedAt   DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@unique([instanceId, key])
+  @@map("composio_claw_panel")
+}
+
+model Suggestion {
+  id          String           @id @default(cuid())
+  instanceId  String
+  title       String
+  detail      String?
+  actionLabel String
+  prompt      String
+  status      SuggestionStatus @default(open)
+  createdAt   DateTime         @default(now())
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@index([instanceId, status, createdAt])
+  @@map("composio_claw_suggestion")
+}
+
+model Brief {
+  id         String   @id @default(cuid())
+  instanceId String
+  headline   String
+  sections   Json
+  createdAt  DateTime @default(now())
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@index([instanceId, createdAt])
+  @@map("composio_claw_brief")
+}
+
+model CrewMember {
+  id           String   @id @default(cuid())
+  instanceId   String
+  name         String
+  emoji        String
+  role         String
+  instructions String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@unique([instanceId, name])
+  @@map("composio_claw_crew_member")
 }
 
 model Message {
@@ -172,6 +286,7 @@ model CronJob {
   prompt     String
   timezone   String    @default("UTC")
   enabled    Boolean   @default(true)
+  kind       String    @default("task")
   lastRunAt  DateTime?
   nextRunAt  DateTime?
 

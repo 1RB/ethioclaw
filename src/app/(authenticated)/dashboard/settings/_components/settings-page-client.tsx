@@ -1,81 +1,66 @@
 "use client";
 
-import { Settings } from "lucide-react";
-import { trpc } from "~/clients/trpc";
 import Link from "next/link";
-import { ErrorDisplay } from "~/components/core/error-display";
+import { trpc } from "~/clients/trpc";
 import { ErrorBoundary } from "~/components/core/error-boundary";
-import { ModelSettings } from "./model-settings";
-import { TelegramSettings } from "./telegram-settings";
-import { CronJobsSettings } from "./cron-jobs-settings";
-import { MemorySettings } from "./memory-settings";
+import { ErrorDisplay } from "~/components/core/error-display";
+import { ApprovalSettings } from "./approval-settings";
 import { DangerZone } from "./danger-zone";
-import { UsageSettings } from "./usage-settings";
+import { ModelSettings } from "./model-settings";
 import { SettingsPageSkeleton } from "./settings-page.skeleton";
+import { TelegramSettings } from "./telegram-settings";
+import { TimezoneSettings } from "./timezone-settings";
+import { UsageSettings } from "./usage-settings";
 
 export function SettingsPageClient() {
-  const { data, isLoading, error } = trpc.trustclaw.getInstance.useQuery();
-  const instance = data?.instance ?? null;
+  const { data, isLoading, error, refetch } =
+    trpc.trustclaw.getInstance.useQuery();
 
-  if (isLoading) {
-    return <SettingsPageSkeleton />;
-  }
-
-  if (error) {
+  if (isLoading) return <SettingsPageSkeleton />;
+  if (error && !data) {
     return (
       <ErrorDisplay
-        message={error.message}
+        message="Your settings couldn't be loaded."
         retryText="Try again"
-        onRetry={() => window.location.reload()}
+        onRetry={() => void refetch()}
       />
     );
   }
 
-  if (!instance) {
+  const instance = data?.instance;
+  if (!data || !instance) {
     return (
-      <div className="mx-auto w-full max-w-2xl p-4 md:p-6">
-        <div className="text-center">
-          <p className="text-muted-foreground">No EthioClaw instance found.</p>
-          <Link
-            href="/dashboard"
-            className="text-primary mt-2 inline-block hover:underline"
-          >
-            Go to EthioClaw
-          </Link>
-        </div>
-      </div>
+      <p className="text-muted-foreground text-sm">
+        You don&apos;t have an assistant yet.{" "}
+        <Link
+          href="/dashboard"
+          className="text-foreground underline underline-offset-4"
+        >
+          Set one up
+        </Link>
+      </p>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6 p-4 md:p-6">
-      <div className="flex items-center gap-2">
-        <Settings className="text-muted-foreground h-5 w-5" />
-        <h1 className="text-xl font-semibold md:text-2xl">Settings</h1>
-      </div>
-
+    <div className="divide-border divide-y">
       <ErrorBoundary>
-        <UsageSettings />
+        <ApprovalSettings currentMode={instance.approvalMode} />
       </ErrorBoundary>
-
       <ErrorBoundary>
         <ModelSettings currentModel={instance.anthropicModel} />
       </ErrorBoundary>
-
-      {data?.telegramConfigured && (
+      <ErrorBoundary>
+        <TimezoneSettings currentTimezone={data.timezone} />
+      </ErrorBoundary>
+      {data.telegramConfigured && (
         <ErrorBoundary>
           <TelegramSettings />
         </ErrorBoundary>
       )}
-
       <ErrorBoundary>
-        <CronJobsSettings />
+        <UsageSettings />
       </ErrorBoundary>
-
-      <ErrorBoundary>
-        <MemorySettings />
-      </ErrorBoundary>
-
       <ErrorBoundary>
         <DangerZone />
       </ErrorBoundary>

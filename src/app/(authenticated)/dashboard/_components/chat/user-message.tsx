@@ -1,106 +1,69 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { Copy, Check, Mic } from "lucide-react";
+import Image from "next/image";
+import { Mic } from "lucide-react";
 import type { UIMessage } from "@ai-sdk/react";
+import { z } from "zod";
+import { CopyButton } from "./copy-button";
 
-interface UserMessageProps {
-  message: UIMessage;
-}
+const imagePart = z.object({
+  type: z.literal("image"),
+  image: z.string().regex(/^(https?:|data:image\/)/i),
+});
+const audioPart = z.object({ type: z.literal("audio") });
 
-interface ImagePart {
-  type: "image";
-  image: string;
-}
-
-function isImagePart(part: unknown): part is ImagePart {
-  return (
-    typeof part === "object" &&
-    part !== null &&
-    "type" in part &&
-    (part as { type: string }).type === "image" &&
-    "image" in part &&
-    typeof (part as { image: string }).image === "string"
+export function UserMessage({ message }: { message: UIMessage }) {
+  const text = message.parts
+    .flatMap((part) => (part.type === "text" ? [part.text] : []))
+    .join("\n");
+  const images = message.parts.flatMap((part) => {
+    const parsed = imagePart.safeParse(part);
+    return parsed.success ? [parsed.data.image] : [];
+  });
+  const hasAudio = message.parts.some(
+    (part) => audioPart.safeParse(part).success,
   );
-}
-
-export function UserMessage({ message }: UserMessageProps) {
-  const [copied, setCopied] = useState(false);
-  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
-    };
-  }, []);
-
-  const textParts = message.parts.filter(
-    (p): p is { type: "text"; text: string } => p.type === "text",
-  );
-
-  const unknownParts = message.parts.map((p) => p as unknown);
-  const imageParts = unknownParts.filter(isImagePart);
-  const hasAudio = unknownParts.some(
-    (p): boolean =>
-      typeof p === "object" &&
-      p !== null &&
-      "type" in p &&
-      (p as { type: string }).type === "audio",
-  );
-
-  const textContent = textParts.map((p) => p.text).join("\n");
-
-  const handleCopy = () => {
-    void navigator.clipboard.writeText(textContent);
-    setCopied(true);
-    if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
-    copyTimeoutRef.current = setTimeout(() => setCopied(false), 2000);
-  };
-
-  const hasImages = imageParts.length > 0;
 
   return (
-    <div className="flex flex-col items-end">
-      <div className="relative max-w-[80%]">
-        <div className="rounded-2xl bg-muted px-3 py-2 text-sm text-foreground">
-          {/* Images */}
-          {hasImages && (
-            <div className="mb-2 flex flex-wrap gap-1.5">
-              {imageParts.map((part, i) => (
-                <img
-                  key={i}
-                  src={part.image}
-                  alt="Uploaded image"
-                  className="max-h-48 max-w-full rounded-lg object-cover"
-                />
-              ))}
-            </div>
-          )}
-
-          {/* Text */}
-          {textContent && <p className="whitespace-pre-wrap">{textContent}</p>}
-
-          {/* Voice indicator */}
-          {hasAudio && (
-            <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Mic className="h-3 w-3" />
-              <span>Voice message</span>
-            </div>
+    <div className="group flex flex-col items-end gap-1">
+      {images.length > 0 && (
+        <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
+          {images.map((src, i) => (
+            <Image
+              key={i}
+              src={src}
+              alt="Image you sent"
+              width={512}
+              height={512}
+              unoptimized
+              className="h-auto max-h-64 w-auto max-w-full rounded-xl"
+            />
+          ))}
+        </div>
+      )}
+      {(text || hasAudio) && (
+        <div className="flex w-full flex-col items-end gap-1 md:flex-row-reverse">
+          <div className="bg-secondary max-w-[85%] rounded-2xl px-4 py-2.5 text-base leading-relaxed">
+            {text && (
+              <p className="[overflow-wrap:anywhere] whitespace-pre-wrap">
+                {text}
+              </p>
+            )}
+            {hasAudio && (
+              <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
+                <Mic className="size-4" />
+                Voice message
+              </p>
+            )}
+          </div>
+          {text && (
+            <CopyButton
+              text={text}
+              label="Copy your message"
+              className="transition-opacity focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+            />
           )}
         </div>
-      </div>
-
-      {textContent && (
-        <button
-          onClick={handleCopy}
-          className="mt-1 mr-1 text-muted-foreground/50 transition-colors hover:text-muted-foreground"
-        >
-          {copied ? (
-            <Check className="size-3.5" />
-          ) : (
-            <Copy className="size-3.5" />
-          )}
-        </button>
       )}
     </div>
   );

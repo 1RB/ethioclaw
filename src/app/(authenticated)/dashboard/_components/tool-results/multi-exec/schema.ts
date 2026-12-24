@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { toolExecuteResponseSchema } from "../envelope";
-import type { TerminalLogEntryData } from "../../terminal/types";
+import type { ToolLogEntry } from "../tool-log-entry";
 
 // ─── MULTI_EXECUTE_TOOL ─────────────────────────────────────────────────────
 
@@ -120,7 +120,7 @@ export function parseMultiExecArgs(
 }
 
 export function getMultiExecInfo(
-  log: TerminalLogEntryData,
+  log: ToolLogEntry,
 ): { thought?: string; tools: MultiExecTool[] } | null {
   if (!log.toolName.endsWith("MULTI_EXECUTE_TOOL")) return null;
   return parseMultiExecResult(log.result, log.args);

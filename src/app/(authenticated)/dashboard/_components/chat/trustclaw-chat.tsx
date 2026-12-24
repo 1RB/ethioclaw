@@ -1,49 +1,66 @@
 "use client";
 
-import type { UIMessage } from "@ai-sdk/react";
+import { useCallback, useMemo } from "react";
 import { trpc } from "~/clients/trpc";
-import { EthioClawChatSkeleton } from "./trustclaw-chat.skeleton";
+import { ErrorDisplay } from "~/components/core/error-display";
 import { ChatView } from "./chat-view";
+import { toUIMessage } from "./to-ui-message";
+import { EthioClawChatSkeleton } from "./trustclaw-chat.skeleton";
 
 export function EthioClawChat() {
-  const historyQuery = trpc.trustclaw.getHistory.useInfiniteQuery(
+  const {
+    data,
+    refetch,
+    error,
+    hasNextPage,
+    isFetchedAfterMount,
+    isFetchingNextPage,
+    isFetching,
+    fetchNextPage,
+  } = trpc.trustclaw.getHistory.useInfiniteQuery(
     { limit: 10 },
     {
       getNextPageParam: (lastPage) => lastPage.nextCursor,
+      refetchOnMount: "always",
     },
   );
+  const streaming = trpc.trustclaw.getStreamingMessage.useQuery(undefined, {
+    refetchOnMount: "always",
+  });
 
-  const streamingQuery = trpc.trustclaw.getStreamingMessage.useQuery(
-    undefined,
-    {
-      refetchOnWindowFocus: "always",
-    },
+  const history = useMemo(
+    () =>
+      [...(data?.pages ?? [])]
+        .reverse()
+        .flatMap((page) => page.messages.map(toUIMessage))
+        // A reply that is still running, or was stopped, is stored empty.
+        .filter((message) => message.parts.length > 0),
+    [data],
   );
 
-  if (!historyQuery.data || streamingQuery.isLoading) {
-    return <EthioClawChatSkeleton />;
+  const handleLoadOlder = useCallback(() => {
+    if (hasNextPage && !isFetching) void fetchNextPage();
+  }, [hasNextPage, isFetching, fetchNextPage]);
+
+  if (!data) {
+    return error ? (
+      <ErrorDisplay
+        message="Your conversation couldn't be loaded."
+        retryText="Try again"
+        onRetry={() => void refetch()}
+      />
+    ) : (
+      <EthioClawChatSkeleton />
+    );
   }
-
-  const pages = historyQuery.data.pages;
-  const allHistoryMessages = [...pages].reverse().flatMap((p) => p.messages);
-
-  // Direct mapping - DB content is already UIMessage parts format
-  const initialMessages: UIMessage[] = allHistoryMessages.map((msg) => ({
-    id: msg.id,
-    role: msg.role,
-    parts: msg.content as UIMessage["parts"],
-  }));
-
-  const streamId = streamingQuery.data?.messageId ?? null;
 
   return (
     <ChatView
-      initialMessages={initialMessages}
-      streamId={streamId}
-      historyPageCount={pages.length}
-      fetchOlderMessages={() => void historyQuery.fetchNextPage()}
-      hasOlderMessages={historyQuery.hasNextPage ?? false}
-      isFetchingOlderMessages={historyQuery.isFetchingNextPage}
+      history={history}
+      streamId={streaming.data?.messageId ?? null}
+      isSynced={isFetchedAfterMount && streaming.isFetchedAfterMount}
+      onLoadOlder={handleLoadOlder}
+      isLoadingOlder={isFetchingNextPage}
     />
   );
 }

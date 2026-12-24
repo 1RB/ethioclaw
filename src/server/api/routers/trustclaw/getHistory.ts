@@ -37,8 +37,8 @@ export const getHistory = protectedProcedure
 
     let nextCursor: string | undefined;
     if (messages.length > input.limit) {
-      const lastItem = messages.pop()!;
-      nextCursor = lastItem.createdAt.toISOString();
+      messages.pop();
+      nextCursor = messages[messages.length - 1]?.createdAt.toISOString();
     }
 
     return {

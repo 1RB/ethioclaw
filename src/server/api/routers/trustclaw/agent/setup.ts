@@ -1,5 +1,5 @@
 import { ToolLoopAgent, stepCountIs } from "ai";
-import type { ToolSet, SystemModelMessage } from "ai";
+import type { StepResult, SystemModelMessage, ToolSet } from "ai";
 import { db } from "~/server/clients/db";
 import { resolveModel } from "~/server/clients/ai-model";
 import { createComposioClient } from "~/server/clients/composio";
@@ -8,12 +8,12 @@ import {
   createCustomTools,
   searchMemoriesForContext,
 } from "./tools";
+import { gateTools } from "./approvals/gate-tools";
 import { getContextWindow } from "./context/context-window";
 import { pruneContext } from "./context/context-pruning";
 import {
   loadContextMessages,
   buildContext,
-  toPlainRecordSafe,
   toPrismaJson,
   runPostResponseTasks,
   sanitizeString,
@@ -23,7 +23,7 @@ import {
   DEFAULT_COMPACTION_SETTINGS,
   type CompactionSettings,
 } from "./context/token-estimation";
-import { stripToolResultEchoes } from "./strip-tool-echoes";
+import { toMessageParts } from "./to-message-parts";
 import { clearStreamingMessage } from "~/server/clients/redis";
 import type { ReconstructedMessage } from "./types";
 
@@ -81,6 +81,9 @@ export async function prepareAgentRun(
 
   const instance = await db.composioClawInstance.findUnique({
     where: { id: instanceId },
+    include: {
+      crew: { select: { name: true, role: true }, orderBy: { createdAt: "asc" } },
+    },
   });
 
   if (!instance) {
@@ -105,6 +108,8 @@ export async function prepareAgentRun(
       hasCompactionSummary: !!instance.lastCompactionSummary,
       userTimezone,
       source,
+      crew: instance.crew,
+      asksForApproval: instance.approvalMode === "ask",
     }),
   );
 
@@ -156,13 +161,31 @@ export async function prepareAgentRun(
     },
   });
   const composioTools = await session.tools();
+  const model = resolveModel(instance.anthropicModel);
 
-  const customTools = createCustomTools(instanceId, userTimezone);
+  const appTools = sanitizeToolResults(
+    instance.approvalMode === "ask"
+      ? gateTools({
+          tools: composioTools,
+          instanceId,
+          composioSessionId: session.sessionId,
+          source,
+        })
+      : composioTools,
+  );
 
-  const allTools: ToolSet = sanitizeToolResults({
-    ...composioTools,
-    ...customTools,
-  });
+  const allTools: ToolSet = {
+    ...appTools,
+    ...sanitizeToolResults(
+      createCustomTools({
+        instanceId,
+        userTimezone,
+        model,
+        appTools,
+        hasCrew: instance.crew.length > 0,
+      }),
+    ),
+  };
 
   // Pre-create assistant message row so we can update it in onFinish
   const assistantMessageRow = await db.message.create({
@@ -178,7 +201,7 @@ export async function prepareAgentRun(
     },
   });
 
-  const model = resolveModel(instance.anthropicModel);
+  const finishedSteps: StepResult<ToolSet>[] = [];
 
   const agent = new ToolLoopAgent({
     model,
@@ -191,6 +214,19 @@ export async function prepareAgentRun(
     } satisfies SystemModelMessage,
     tools: allTools,
     stopWhen: stepCountIs(100),
+    // Saved after every step so a stopped, failed or timed-out run still leaves
+    // a record of the actions it already took.
+    onStepFinish: async (step) => {
+      finishedSteps.push(step);
+      try {
+        await db.message.update({
+          where: { id: assistantMessageRow.id },
+          data: { content: toPrismaJson(toMessageParts(finishedSteps)) },
+        });
+      } catch (error) {
+        console.error("[agent/onStepFinish] saving progress failed:", error);
+      }
+    },
     onFinish: async (result) => {
       try {
         const { totalUsage, steps } = result;
@@ -201,37 +237,11 @@ export async function prepareAgentRun(
         const cacheWriteTokens =
           totalUsage.inputTokenDetails?.cacheWriteTokens ?? 0;
 
-        // Build assistant content from steps (UIMessage parts format)
-        const assistantParts: Array<Record<string, unknown>> = [];
-
-        for (const step of steps) {
-          for (let i = 0; i < step.toolCalls.length; i++) {
-            const tc = step.toolCalls[i]!;
-            const tr = step.toolResults[i];
-            const tcInput = toPlainRecordSafe(tc.input);
-            const tcResult = tr ? toPlainRecordSafe(tr.output) : null;
-
-            assistantParts.push({
-              type: "dynamic-tool" as const,
-              toolCallId: tc.toolCallId,
-              toolName: tc.toolName,
-              state: tcResult ? "output-available" : "input-available",
-              input: tcInput,
-              output: tcResult ?? {},
-            });
-          }
-
-          const stepText = stripToolResultEchoes(step.text);
-          if (stepText) {
-            assistantParts.push({ type: "text" as const, text: stepText });
-          }
-        }
-
         // Update the pre-created assistant message with final content + totals
         await db.message.update({
           where: { id: assistantMessageRow.id },
           data: {
-            content: toPrismaJson(assistantParts),
+            content: toPrismaJson(toMessageParts(steps)),
             inputTokens,
             outputTokens,
             cacheReadTokens,

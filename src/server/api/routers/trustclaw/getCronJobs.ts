@@ -21,6 +21,7 @@ export const getCronJobs = protectedProcedure
       select: {
         id: true,
         expression: true,
+        kind: true,
         prompt: true,
         timezone: true,
         enabled: true,
@@ -29,15 +30,15 @@ export const getCronJobs = protectedProcedure
         lockedAt: true,
         lastError: true,
       },
-      orderBy: { nextRunAt: "asc" },
+      orderBy: [{ nextRunAt: "asc" }, { id: "asc" }],
       take: input.limit + 1,
       ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
     });
 
     let nextCursor: string | undefined;
     if (jobs.length > input.limit) {
-      const nextItem = jobs.pop();
-      nextCursor = nextItem?.id;
+      jobs.pop();
+      nextCursor = jobs[jobs.length - 1]?.id;
     }
 
     return {

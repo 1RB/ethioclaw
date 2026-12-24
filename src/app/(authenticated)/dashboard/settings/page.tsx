@@ -1,17 +1,23 @@
 import { trpcServer, HydrateClient } from "~/clients/trpc/server";
+import { ErrorBoundary } from "~/components/core/error-boundary";
+import { HydrationGate } from "~/components/core/hydration-gate";
+import { requireInstance } from "../_components/require-instance";
+import { PageFrame } from "../_components/shell/page-frame";
 import { SettingsPageClient } from "./_components/settings-page-client";
+import { SettingsPageSkeleton } from "./_components/settings-page.skeleton";
 
 export default async function Page() {
-
+  await requireInstance();
+  void trpcServer.api.trustclaw.getUsage.prefetch({ days: 30 });
   await trpcServer.api.trustclaw.getInstance.prefetch();
-  void trpcServer.api.trustclaw.getCronJobs.prefetchInfinite({
-    limit: 20,
-  });
-  void trpcServer.api.trustclaw.getMemories.prefetch({ limit: 50 });
 
   return (
     <HydrateClient>
-      <SettingsPageClient />
+      <PageFrame title="Settings">
+        <ErrorBoundary>
+          <HydrationGate fallback={<SettingsPageSkeleton />}><SettingsPageClient /></HydrationGate>
+        </ErrorBoundary>
+      </PageFrame>
     </HydrateClient>
   );
 }

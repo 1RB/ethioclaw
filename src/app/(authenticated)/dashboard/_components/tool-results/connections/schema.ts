@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { toolExecuteResponseSchema } from "../envelope";
-import type { TerminalLogEntryData } from "../../terminal/types";
+import type { ToolLogEntry } from "../tool-log-entry";
 
 // ─── MANAGE_CONNECTIONS ─────────────────────────────────────────────────────
 
@@ -71,7 +71,7 @@ export function parseManageConnectionsArgs(
 }
 
 export function getConnectionData(
-  log: TerminalLogEntryData,
+  log: ToolLogEntry,
 ): ConnectionToolResultData | null {
   if (!log.toolName.endsWith("MANAGE_CONNECTIONS")) return null;
   if (log.status !== "complete" || !log.result) return null;

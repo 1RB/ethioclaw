@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { toolExecuteResponseSchema } from "../envelope";
-import type { TerminalLogEntryData } from "../../terminal/types";
+import type { ToolLogEntry } from "../tool-log-entry";
 
 // ─── REMOTE_WORKBENCH / REMOTE_BASH_TOOL ────────────────────────────────────
 
@@ -66,7 +66,7 @@ export function parseWorkbenchResult(
 }
 
 export function getWorkbenchData(
-  log: TerminalLogEntryData,
+  log: ToolLogEntry,
 ): WorkbenchToolResultData | null {
   if (
     !log.toolName.endsWith("REMOTE_WORKBENCH") &&

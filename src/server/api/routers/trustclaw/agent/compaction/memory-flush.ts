@@ -1,7 +1,8 @@
 import { generateText, stepCountIs } from "ai";
 import { db } from "~/server/clients/db";
 import { resolveModel } from "~/server/clients/ai-model";
-import { createCustomTools } from "../tools";
+import { createMemorySaveTool } from "../tools/memory-save";
+import { createMemorySearchTool } from "../tools/memory-search";
 import { serializeMessages } from "./prompts";
 import type { ReconstructedMessage } from "../types";
 
@@ -53,10 +54,9 @@ export async function runMemoryFlush(
 
     const model = resolveModel(modelId);
 
-    const allCustomTools = createCustomTools(instanceId);
     const memoryTools = {
-      memory_save: allCustomTools.memory_save,
-      memory_search: allCustomTools.memory_search,
+      memory_save: createMemorySaveTool(instanceId),
+      memory_search: createMemorySearchTool(instanceId),
     };
 
     const contextSummary = serializeMessages(messages);

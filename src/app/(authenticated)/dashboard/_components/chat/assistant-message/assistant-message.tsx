@@ -1,139 +1,106 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { Copy, Check } from "lucide-react";
 import type { UIMessage } from "@ai-sdk/react";
-import type { ChatStatus, DynamicToolUIPart, ToolUIPart } from "ai";
 import { isToolUIPart } from "ai";
+import { ArrowRight } from "lucide-react";
+import { Button } from "~/components/ui/button";
+import { toLogEntry } from "../../tool-results/tool-log-entry";
+import { CopyButton } from "../copy-button";
+import { getMessageText } from "../get-message-text";
+import type { ThreadActions } from "../thread/thread-context";
+import { ActivityGroup } from "./activity-group";
+import { MarkdownText } from "./markdown-text";
+import { segmentParts } from "./segment-parts";
 import { ThinkingIndicator } from "./thinking-indicator";
-import { ToolCallSegment } from "./tool-call-segment";
-import { stripToolResultEchoes } from "~/server/api/routers/trustclaw/agent/strip-tool-echoes";
-import { PROSE_CLASSES } from "./prose-classes";
+import { ToolAttachment } from "./tool-attachment";
 
-type TextUIPart = { type: "text"; text: string };
+/** decideApproval records the approved call under this id prefix. */
+const APPROVED_CALL_PREFIX = "approval-";
 
-type MessageSegment =
-  | { kind: "text"; parts: TextUIPart[] }
-  | { kind: "tool-call"; part: DynamicToolUIPart | ToolUIPart };
-
-function segmentParts(parts: UIMessage["parts"]): MessageSegment[] {
-  const segments: MessageSegment[] = [];
-  let textAccum: TextUIPart[] = [];
-
-  for (const part of parts) {
-    if (part.type === "text") {
-      textAccum.push(part);
-    } else if (isToolUIPart(part)) {
-      if (textAccum.length > 0) {
-        segments.push({ kind: "text", parts: textAccum });
-        textAccum = [];
-      }
-      segments.push({ kind: "tool-call", part });
-    }
-  }
-  if (textAccum.length > 0) {
-    segments.push({ kind: "text", parts: textAccum });
-  }
-  return segments;
+function isApprovedOutcome(message: UIMessage): boolean {
+  return message.parts.some(
+    (part) =>
+      isToolUIPart(part) &&
+      part.toolCallId.startsWith(APPROVED_CALL_PREFIX) &&
+      toLogEntry(part, false).status === "complete",
+  );
 }
 
-interface AssistantMessageProps {
+interface AssistantMessageProps extends ThreadActions {
   message: UIMessage;
-  status: ChatStatus;
-  onOpenTerminal: () => void;
+  isLive: boolean;
+  isLast: boolean;
+  hiddenApprovals: string;
 }
 
 export function AssistantMessage({
   message,
-  status,
-  onOpenTerminal,
+  isLive,
+  isLast,
+  hiddenApprovals,
+  onDecided,
+  onKeepGoing,
+  onOpenDetails,
 }: AssistantMessageProps) {
-  const [copied, setCopied] = useState(false);
-  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
-    };
-  }, []);
-
   const segments = segmentParts(message.parts);
+  const hidden = hiddenApprovals.split(",");
+  const text = getMessageText(message);
 
-  const getFullTextContent = () =>
-    segments
-      .filter(
-        (s): s is Extract<MessageSegment, { kind: "text" }> =>
-          s.kind === "text",
-      )
-      .map((s) => stripToolResultEchoes(s.parts.map((p) => p.text).join("")))
-      .filter(Boolean)
-      .join("\n");
-
-  const hasTextContent = segments.some((s) => s.kind === "text");
-
-  const handleCopy = () => {
-    void navigator.clipboard.writeText(getFullTextContent());
-    setCopied(true);
-    if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
-    copyTimeoutRef.current = setTimeout(() => setCopied(false), 2000);
-  };
-
-  if (segments.length === 0) {
-    if (status === "error") {
-      return (
-        <div className="text-destructive flex items-center gap-2 py-2 text-sm">
-          <span>Something went wrong</span>
-        </div>
-      );
-    }
-
-    if (status === "streaming" || status === "submitted") {
-      return <ThinkingIndicator />;
-    }
-
-    return null;
-  }
+  const last = segments[segments.length - 1];
+  const isBetweenSteps =
+    isLive &&
+    (last === undefined ||
+      (last.kind === "tools" &&
+        last.parts.every((p) => toLogEntry(p, true).status !== "executing")));
 
   return (
-    <div className="space-y-1">
-      {segments.map((segment, idx) => {
-        if (segment.kind === "text") {
-          const textContent = stripToolResultEchoes(
-            segment.parts.map((p) => p.text).join(""),
-          );
-          if (!textContent) return null;
+    <div className="group space-y-3">
+      {segments.map((segment, i) =>
+        segment.kind === "text" ? (
+          <MarkdownText key={i} text={segment.text} />
+        ) : (
+          <div key={i} className="space-y-3">
+            <ActivityGroup
+              entries={segment.parts.map((part) => toLogEntry(part, isLive))}
+              onOpenDetails={onOpenDetails}
+            />
+            {segment.parts.map((part) => (
+              <ToolAttachment
+                key={part.toolCallId}
+                part={part}
+                hiddenApprovals={hidden}
+                onDecided={onDecided}
+              />
+            ))}
+          </div>
+        ),
+      )}
 
-          return (
-            <div key={`text-${idx}`}>
-              <div className={`min-w-0 flex-1 ${PROSE_CLASSES}`}>
-                <Markdown remarkPlugins={[remarkGfm]}>{textContent}</Markdown>
-              </div>
-            </div>
-          );
-        }
+      {isBetweenSteps && <ThinkingIndicator />}
 
-        return (
-          <ToolCallSegment
-            key={segment.part.toolCallId}
-            toolCall={segment.part}
-            onOpenTerminal={onOpenTerminal}
-          />
-        );
-      })}
-
-      {hasTextContent && (
-        <button
-          onClick={handleCopy}
-          className="text-muted-foreground/50 hover:text-muted-foreground transition-colors"
+      {!isLive && isLast && isApprovedOutcome(message) && (
+        <Button
+          type="button"
+          variant="outline"
+          className="flex h-11 md:h-9"
+          onClick={onKeepGoing}
         >
-          {copied ? (
-            <Check className="size-3.5" />
-          ) : (
-            <Copy className="size-3.5" />
-          )}
-        </button>
+          Keep going
+          <ArrowRight />
+        </Button>
+      )}
+
+      {/* Holds its space while streaming so the thread doesn't jump at the end */}
+      {text && (
+        <CopyButton
+          text={text}
+          label="Copy reply"
+          className={
+            isLive
+              ? "invisible -ml-2"
+              : "-ml-2 transition-opacity focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+          }
+        />
       )}
     </div>
   );

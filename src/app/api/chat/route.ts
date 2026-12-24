@@ -4,6 +4,7 @@ import { auth } from "~/server/auth";
 import { db } from "~/server/clients/db";
 import { prepareAgentRun } from "~/server/api/routers/trustclaw/agent/setup";
 import {
+  clearStreamingMessage,
   setStreamingMessage,
   getStreamingMessage,
 } from "~/server/clients/redis";
@@ -103,6 +104,13 @@ export async function POST(request: Request) {
 
   const streamId = crypto.randomUUID();
   await setStreamingMessage(instanceId, streamId);
+
+  // onFinish does not run for a stopped reply, so release the stream here.
+  request.signal.addEventListener("abort", () => {
+    void clearStreamingMessage(instanceId).catch((error) =>
+      console.error("[chat] clearStreamingMessage failed:", error),
+    );
+  });
 
   // agent.stream() returns streamText() result - supports toUIMessageStreamResponse
   // Pass request.signal so the agent stops when the client disconnects (stop button)

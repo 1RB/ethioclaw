@@ -1,0 +1,70 @@
+"use client";
+
+import { Check } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { trpc } from "~/clients/trpc";
+import type { RouterOutputs } from "~/clients/trpc";
+import {
+  showErrorToast,
+  trpcToastOnError,
+} from "~/components/core/toast-notifications";
+import { Button } from "~/components/ui/button";
+import { Spinner } from "~/components/ui/spinner";
+import { ToolkitLogo } from "./toolkit-logo";
+
+type Toolkit = RouterOutputs["toolkits"]["getToolkits"]["items"][number];
+
+export function ToolkitRow({ toolkit }: { toolkit: Toolkit }) {
+  const router = useRouter();
+  const getAuthLink = trpc.toolkits.getAuthLink.useMutation({
+    onError: trpcToastOnError,
+  });
+
+  const handleConnect = async () => {
+    try {
+      const { redirectUrl } = await getAuthLink.mutateAsync({
+        toolkit: toolkit.slug,
+      });
+      if (!/^https?:\/\//i.test(redirectUrl)) {
+        showErrorToast("That sign-in link isn't valid");
+        return;
+      }
+      router.push(redirectUrl);
+    } catch {
+      // trpcToastOnError already told the user
+    }
+  };
+
+  // Stays busy after success, because the browser is leaving for the sign-in.
+  const isConnecting = getAuthLink.isPending || getAuthLink.isSuccess;
+
+  return (
+    <li className="border-border flex min-h-17 items-center gap-3 border-b py-3">
+      <ToolkitLogo name={toolkit.name} logo={toolkit.logo} />
+      <p className="min-w-0 flex-1 truncate text-sm font-medium">
+        {toolkit.name}
+      </p>
+      {toolkit.connected ? (
+        <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-sm">
+          <Check className="size-4" />
+          Connected
+        </span>
+      ) : toolkit.noAuth ? (
+        <span className="text-muted-foreground shrink-0 text-sm">
+          Ready to use
+        </span>
+      ) : (
+        <Button
+          variant="outline"
+          className="h-11 sm:h-9"
+          aria-label={`Connect ${toolkit.name}`}
+          disabled={isConnecting}
+          onClick={() => void handleConnect()}
+        >
+          {isConnecting && <Spinner />}
+          Connect
+        </Button>
+      )}
+    </li>
+  );
+}

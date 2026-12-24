@@ -49,6 +49,14 @@ This dashboard uses a **single tRPC backend** running within Next.js. Auth is ha
 └──────────────────────┘    └─────────────────────────────┘
 ```
 
+### Assistant features
+
+- `src/server/api/routers/assistant/` holds the Home, approvals, panels, crew, memory, brief and activity procedures. Every one resolves the caller's instance with `requireInstance` and scopes writes by `instanceId`.
+- **Approval gate:** `agent/approvals/gate-tools.ts` wraps every Composio tool. `classify-tool-call.ts` fails closed: only slugs recognised as read-only run unattended, everything else becomes an `Approval` row whose stored input `decideApproval` later runs verbatim. Any new code path that gives an agent app tools (such as `delegate`) must pass the gated set, never `session.tools()` directly.
+- **Panels** are validated JSON blocks (`agent/tools/panel-save.schema.ts`), never model-written HTML.
+- Dashboard pages wrap prefetched client content in `HydrationGate` with its skeleton. Streamed queries and browser-timezone dates otherwise cause hydration errors.
+- To send a prompt to chat from another screen use `useAskAssistant()`. Never put prompts in the URL.
+
 ## Principles
 
 - **Co-location:** Related files live together. Skeletons with components (`.skeleton.tsx`), schemas with procedures (`.schema.ts`). Find everything in one place.

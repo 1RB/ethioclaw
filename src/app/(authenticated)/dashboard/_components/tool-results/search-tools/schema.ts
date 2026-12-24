@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { toolExecuteResponseSchema } from "../envelope";
-import type { TerminalLogEntryData } from "../../terminal/types";
+import type { ToolLogEntry } from "../tool-log-entry";
 
 // ─── SEARCH_TOOLS ───────────────────────────────────────────────────────────
 
@@ -71,7 +71,7 @@ export function parseSearchToolsResult(
 }
 
 export function getSearchToolData(
-  log: TerminalLogEntryData,
+  log: ToolLogEntry,
 ): SearchToolResultData | null {
   if (!log.toolName.endsWith("SEARCH_TOOLS")) return null;
   if (log.status !== "complete" || log.result === undefined) return null;

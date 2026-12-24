@@ -6,7 +6,6 @@
 
 @theme {
   --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-serif), ui-serif, Georgia, serif;
   --font-mono: var(--font-mono), ui-monospace, "IBM Plex Mono", monospace;
 }
 
@@ -49,75 +48,86 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-signal: var(--signal);
+  --color-signal-foreground: var(--signal-foreground);
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: #F7F5F2;
-  --foreground: #1C1917;
+  --radius: 0.75rem;
+  --background: #FFFFFF;
+  --foreground: #0D0E10;
   --card: #FFFFFF;
-  --card-foreground: #1C1917;
+  --card-foreground: #0D0E10;
   --popover: #FFFFFF;
-  --popover-foreground: #1C1917;
-  --primary: #B85C38;
+  --popover-foreground: #0D0E10;
+  --primary: #0D0E10;
   --primary-foreground: #FFFFFF;
-  --secondary: #EDE9E4;
-  --secondary-foreground: #1C1917;
-  --muted: #EDE9E4;
-  --muted-foreground: #6B6560;
-  --accent: #EDE9E4;
-  --accent-foreground: #1C1917;
-  --destructive: #C9372D;
-  --border: #E0DCD7;
-  --input: #E0DCD7;
-  --ring: #B85C38;
-  --chart-1: #B85C38;
-  --chart-2: #2A6F68;
-  --chart-3: #6B6560;
-  --chart-4: #E0DCD7;
-  --chart-5: #C9372D;
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #1C1917;
-  --sidebar-primary: #B85C38;
+  --secondary: #F3F4F5;
+  --secondary-foreground: #0D0E10;
+  --muted: #F6F6F7;
+  --muted-foreground: #62666D;
+  --accent: #F0F1F2;
+  --accent-foreground: #0D0E10;
+  --destructive: #C8281E;
+  --border: #E6E7E9;
+  --input: #D9DBDE;
+  --ring: #2563EB;
+  --chart-1: #2563EB;
+  --chart-2: #15803D;
+  --chart-3: #62666D;
+  --chart-4: #A15C07;
+  --chart-5: #C8281E;
+  --sidebar: #F9F9FA;
+  --sidebar-foreground: #0D0E10;
+  --sidebar-primary: #0D0E10;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #EDE9E4;
-  --sidebar-accent-foreground: #1C1917;
-  --sidebar-border: #E0DCD7;
-  --sidebar-ring: #B85C38;
+  --sidebar-accent: #F0F1F2;
+  --sidebar-accent-foreground: #0D0E10;
+  --sidebar-border: #E6E7E9;
+  --sidebar-ring: #2563EB;
+  --signal: #2563EB;
+  --signal-foreground: #FFFFFF;
 }
 
 .dark {
-  --background: #161412;
-  --foreground: #E8E4DF;
-  --card: #1E1C1A;
-  --card-foreground: #E8E4DF;
-  --popover: #1E1C1A;
-  --popover-foreground: #E8E4DF;
-  --primary: #D97B58;
-  --primary-foreground: #161412;
-  --secondary: #2A2623;
-  --secondary-foreground: #E8E4DF;
-  --muted: #2A2623;
-  --muted-foreground: #A8A29E;
-  --accent: #2A2623;
-  --accent-foreground: #E8E4DF;
-  --destructive: #E07A73;
-  --border: #2A2623;
-  --input: #2A2623;
-  --ring: #D97B58;
-  --chart-1: #D97B58;
-  --chart-2: #4FA89E;
-  --chart-3: #A8A29E;
-  --chart-4: #2A2623;
-  --chart-5: #E07A73;
-  --sidebar: #1E1C1A;
-  --sidebar-foreground: #E8E4DF;
-  --sidebar-primary: #D97B58;
-  --sidebar-primary-foreground: #161412;
-  --sidebar-accent: #2A2623;
-  --sidebar-accent-foreground: #E8E4DF;
-  --sidebar-border: #2A2623;
-  --sidebar-ring: #D97B58;
+  --background: #0C0D0E;
+  --foreground: #EDEEF0;
+  --card: #141517;
+  --card-foreground: #EDEEF0;
+  --popover: #191A1D;
+  --popover-foreground: #EDEEF0;
+  --primary: #EDEEF0;
+  --primary-foreground: #0C0D0E;
+  --secondary: #1D1F22;
+  --secondary-foreground: #EDEEF0;
+  --muted: #18191C;
+  --muted-foreground: #9A9EA6;
+  --accent: #212327;
+  --accent-foreground: #EDEEF0;
+  --destructive: #F2766C;
+  --border: #26282C;
+  --input: #34373C;
+  --ring: #6B9BFF;
+  --chart-1: #6B9BFF;
+  --chart-2: #5BC58A;
+  --chart-3: #9A9EA6;
+  --chart-4: #E0A44A;
+  --chart-5: #F2766C;
+  --sidebar: #101113;
+  --sidebar-foreground: #EDEEF0;
+  --sidebar-primary: #EDEEF0;
+  --sidebar-primary-foreground: #0C0D0E;
+  --sidebar-accent: #212327;
+  --sidebar-accent-foreground: #EDEEF0;
+  --sidebar-border: #26282C;
+  --sidebar-ring: #6B9BFF;
+  --signal: #6B9BFF;
+  --signal-foreground: #0C0D0E;
+}
+
+@keyframes agent-stroke {
+  0%, 60%, 100% { opacity: 1; }
+  30% { opacity: 0.2; }
 }
 
 @keyframes fade-in-up {
@@ -199,10 +209,10 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-serif), ui-serif, Georgia, serif;
-    font-weight: 400;
-    letter-spacing: -0.02em;
-    line-height: 1.1;
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.022em;
+    line-height: 1.12;
   }
 
   ::-webkit-scrollbar {
@@ -232,9 +242,6 @@
 }
 
 @layer utilities {
-  .font-serif-display {
-    font-family: var(--font-serif), ui-serif, Georgia, "Times New Roman", serif;
-  }
   .text-balance {
     text-wrap: balance;
   }
@@ -244,9 +251,9 @@
     color: var(--foreground);
   }
   .prose-custom h2 {
-    font-family: var(--font-serif), ui-serif, Georgia, serif;
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
     font-size: 1.5rem;
-    font-weight: 400;
+    font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1.2;
     margin-top: 2.5rem;
@@ -335,5 +342,16 @@
     background: transparent;
     padding: 0;
     font-size: 0.8rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

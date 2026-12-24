@@ -1,0 +1,36 @@
+import { router } from "~/server/api/trpc";
+import { getHome } from "./getHome";
+import { listApprovals } from "./listApprovals";
+import { getApproval } from "./getApproval";
+import { decideApproval } from "./decideApproval";
+import { listPanels } from "./listPanels";
+import { updatePanel } from "./updatePanel";
+import { deletePanel } from "./deletePanel";
+import { resolveSuggestion } from "./resolveSuggestion";
+import { listCrew } from "./listCrew";
+import { saveCrewMember } from "./saveCrewMember";
+import { deleteCrewMember } from "./deleteCrewMember";
+import { addMemory } from "./addMemory";
+import { deleteMemory } from "./deleteMemory";
+import { getBriefSchedule } from "./getBriefSchedule";
+import { setBriefSchedule } from "./setBriefSchedule";
+import { getActivity } from "./getActivity";
+
+export const assistantRouter = router({
+  getHome,
+  listApprovals,
+  getApproval,
+  decideApproval,
+  listPanels,
+  updatePanel,
+  deletePanel,
+  resolveSuggestion,
+  listCrew,
+  saveCrewMember,
+  deleteCrewMember,
+  addMemory,
+  deleteMemory,
+  getBriefSchedule,
+  setBriefSchedule,
+  getActivity,
+});

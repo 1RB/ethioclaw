@@ -5,7 +5,6 @@ const CODE_DESCRIPTIONS: Record<string, string> = {
   UNAUTHORIZED: "Please log in again",
   FORBIDDEN: "You don't have permission to do this",
   NOT_FOUND: "The requested resource was not found",
-  CONFLICT: "This resource already exists",
   TOO_MANY_REQUESTS: "Please wait a moment and try again",
   TIMEOUT: "The request timed out - please try again",
   INTERNAL_SERVER_ERROR: "Something went wrong on our end",
@@ -29,7 +28,10 @@ export function parseTrpcError(error: unknown): {
       | string
       | undefined;
     const friendlyTitle =
-      (code ? CODE_DESCRIPTIONS[code] : undefined) ?? defaultMessage;
+      // Every CONFLICT is thrown with a message written for the user.
+      code === "CONFLICT"
+        ? error.message
+        : ((code ? CODE_DESCRIPTIONS[code] : undefined) ?? defaultMessage);
 
     return { title: friendlyTitle };
   }

@@ -1,0 +1,16 @@
+import type { RouterOutputs } from "~/clients/trpc";
+import { ToolkitRow } from "./toolkit-row";
+
+interface ToolkitGridProps {
+  toolkits: RouterOutputs["toolkits"]["getToolkits"]["items"];
+}
+
+export function ToolkitGrid({ toolkits }: ToolkitGridProps) {
+  return (
+    <ul className="grid sm:grid-cols-2 sm:gap-x-10">
+      {toolkits.map((toolkit) => (
+        <ToolkitRow key={toolkit.slug} toolkit={toolkit} />
+      ))}
+    </ul>
+  );
+}

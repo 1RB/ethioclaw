@@ -47,6 +47,12 @@ LLM and embedding calls route through Vercel AI Gateway - **no Anthropic or Open
 
 ### What it can do
 
+- **Home:** your brief, anything waiting for your OK, one-tap to-dos and live panels on one screen
+- **Approvals:** sending, deleting, booking, paying and running code are held on the server until you approve the exact action (on by default; you can switch it off in Settings)
+- **Panels:** ask for a tracker, dashboard or checklist and it appears on Home
+- **Crew:** specialists your assistant delegates to, or that you `@mention`
+- **Voice:** dictation and hands-free conversation in browsers with speech recognition
+- **Activity:** a plain-language log of everything it did
 - Chat with Claude in a Next.js dashboard or via a Telegram bot
 - Long-term memory backed by Postgres + pgvector
 - 3-layer context management (pruning, memory flush, summarization compaction) so conversations can run indefinitely
