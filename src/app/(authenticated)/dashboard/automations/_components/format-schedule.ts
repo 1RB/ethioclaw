@@ -99,9 +99,7 @@ function formatTimes(minute: string, hour: string): string | null {
     if (parsedHour === null) return null;
     // UTC, so a daylight saving gap can't shift the clock time.
     times.push(
-      moment
-        .utc({ hour: parsedHour, minute: parsedMinute })
-        .format("h:mm A"),
+      moment.utc({ hour: parsedHour, minute: parsedMinute }).format("h:mm A"),
     );
   }
   return joinWords(times);

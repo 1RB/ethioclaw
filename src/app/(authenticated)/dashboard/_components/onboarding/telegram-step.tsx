@@ -24,7 +24,7 @@ export function TelegramStep({
     <>
       <div className="border-border border-y py-5" aria-live="polite">
         {isLinked ? (
-          <p className="flex items-center gap-2 text-sm font-medium">
+          <p className="text-row flex items-center gap-2 font-medium">
             <Check className="size-4" />
             Telegram is linked
           </p>
@@ -33,7 +33,7 @@ export function TelegramStep({
         ) : (
           <>
             {isExpired && (
-              <p className="mb-3 text-sm">
+              <p className="text-row mb-3">
                 That link expired before it was used.
               </p>
             )}

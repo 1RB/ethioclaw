@@ -1,12 +1,9 @@
 "use client";
 
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "~/components/ui/sheet";
+import { useId, useState } from "react";
+import { Button } from "~/components/ui/button";
+import { ResponsiveSheet } from "~/components/ui/responsive-sheet";
+import { Spinner } from "~/components/ui/spinner";
 import type { SaveCrewMemberInput } from "~/server/api/routers/assistant/saveCrewMember.schema";
 import { CrewEditorForm } from "./crew-editor-form";
 
@@ -17,23 +14,46 @@ interface CrewEditorProps {
 }
 
 export function CrewEditor({ open, onOpenChange, draft }: CrewEditorProps) {
+  const formId = useId();
+  const [isSaving, setIsSaving] = useState(false);
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        showCloseButton={false}
-        className="w-full gap-0 overflow-y-auto data-[state=closed]:duration-150 data-[state=open]:duration-200 sm:max-w-md"
-      >
-        <SheetHeader className="p-4 md:p-6">
-          <SheetTitle>
-            {draft.id ? `Edit ${draft.name}` : "New crew member"}
-          </SheetTitle>
-          <SheetDescription>
-            Your assistant hands them work that fits their role. You can also
-            mention them with @ in chat.
-          </SheetDescription>
-        </SheetHeader>
-        <CrewEditorForm draft={draft} onClose={() => onOpenChange(false)} />
-      </SheetContent>
-    </Sheet>
+    <ResponsiveSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      size="full"
+      title={draft.id ? `Edit ${draft.name}` : "New crew member"}
+      description="Your assistant hands them work that fits their role. You can also mention them with @."
+      footer={
+        <div className="flex w-full gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="touch"
+            onClick={() => onOpenChange(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            size="touch"
+            className="flex-1"
+            disabled={isSaving}
+          >
+            {isSaving && <Spinner />}
+            {draft.id ? "Save changes" : "Add to crew"}
+          </Button>
+        </div>
+      }
+    >
+      <CrewEditorForm
+        key={draft.id ?? draft.name}
+        formId={formId}
+        draft={draft}
+        onSavingChange={setIsSaving}
+        onClose={() => onOpenChange(false)}
+      />
+    </ResponsiveSheet>
   );
 }

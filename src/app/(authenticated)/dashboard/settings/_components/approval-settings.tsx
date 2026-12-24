@@ -79,8 +79,8 @@ export function ApprovalSettings({
           >
             <RadioGroupItem value={mode.value} className="mt-0.5" />
             <span>
-              <span className="block text-sm font-medium">{mode.label}</span>
-              <span className="text-muted-foreground mt-0.5 block text-sm font-normal">
+              <span className="text-row block font-medium">{mode.label}</span>
+              <span className="text-muted-foreground text-row mt-0.5 block font-normal">
                 {mode.description}
               </span>
             </span>

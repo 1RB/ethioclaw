@@ -19,15 +19,8 @@ import {
   FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
 import { Spinner } from "~/components/ui/spinner";
-import { DEFAULT_NAME, MODELS } from "./onboarding.consts";
+import { DEFAULT_MODEL, DEFAULT_NAME } from "./onboarding.consts";
 import { setupStepInput, type SetupStepInput } from "./setup-step.schema";
 import { ToneField } from "./tone-field";
 
@@ -65,6 +58,7 @@ export function SetupStep({ defaultValues, onCreated }: SetupStepProps) {
       // createInstance builds the assistant from the saved state, so this comes first.
       await saveState.mutateAsync({
         ...values,
+        anthropicModel: DEFAULT_MODEL,
         name: values.name.trim() || DEFAULT_NAME,
         currentStep: "apps",
         // An earlier setup asked for these. Nothing shows them anymore, so an old
@@ -73,9 +67,7 @@ export function SetupStep({ defaultValues, onCreated }: SetupStepProps) {
         emoji: "",
         lore: "",
       });
-      await createInstance.mutateAsync({
-        anthropicModel: values.anthropicModel,
-      });
+      await createInstance.mutateAsync({ anthropicModel: DEFAULT_MODEL });
     } catch {
       return;
     }
@@ -123,30 +115,6 @@ export function SetupStep({ defaultValues, onCreated }: SetupStepProps) {
           name="writingStyle"
           render={({ field }) => (
             <ToneField value={field.value} onChange={field.onChange} />
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="anthropicModel"
-          render={({ field }) => (
-            <FormItem className="flex flex-wrap items-center justify-between gap-3">
-              <FormLabel>Model</FormLabel>
-              <Select value={field.value} onValueChange={field.onChange}>
-                <FormControl>
-                  <SelectTrigger className="w-56 max-w-full data-[size=default]:h-11">
-                    <SelectValue />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {MODELS.map(({ value, label }) => (
-                    <SelectItem key={value} value={value} className="min-h-11 md:min-h-9">
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FormMessage className="w-full" />
-            </FormItem>
           )}
         />
         <Button type="submit" className="h-11 w-full" disabled={isSubmitting}>

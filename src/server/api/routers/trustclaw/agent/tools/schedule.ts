@@ -7,19 +7,27 @@ import { scheduleSchema, type ScheduleInput } from "./schedule.schema";
 export function createScheduleTool(
   instanceId: string,
   defaultTimezone: string,
+  { isListOnly = false }: { isListOnly?: boolean } = {},
 ): Tool<ScheduleInput, Record<string, unknown>> {
   return {
-    description: "Create, list, or delete scheduled tasks",
+    description: isListOnly
+      ? "List scheduled tasks. In this turn they can't be created or deleted"
+      : "Create, list, or delete scheduled tasks",
     inputSchema: zodSchema(scheduleSchema),
     execute: async ({ action, expression, prompt, timezone, jobId }) => {
+      if (isListOnly && action !== "list") {
+        return {
+          error:
+            "Not done. This request came from a to-do, so tell the user what you would schedule and let them ask for it themselves.",
+        };
+      }
       const tz = timezone ?? defaultTimezone;
 
       switch (action) {
         case "create": {
           if (!expression || !prompt) {
             return {
-              error:
-                "Both 'expression' and 'prompt' are required for create",
+              error: "Both 'expression' and 'prompt' are required for create",
             };
           }
 

@@ -1,17 +1,9 @@
 import type { MessageGuard } from "~/generated/prisma/client";
+import { addMessage } from "./add-message";
+import { parseNoteReason, type NoteReason } from "./note-reason.schema";
 import type { Tx } from "./with-instance-lock";
 
-export type NoteReason =
-  /** Every approval of a reply was decided. */
-  | { type: "approvals_decided"; replyId: string; round: number }
-  /** An approval that no reply is known for was decided. */
-  | { type: "approval_decided"; approvalId: string }
-  /** "Keep going" on a reply that ended early. */
-  | { type: "keep_going"; replyId: string }
-  /** `previousText` as it was. What had been done is worked out when the note is read. */
-  | { type: "edited"; messageId: string; previousText: string }
-  | { type: "unsent"; messageId: string }
-  | { type: "reaction"; messageId: string; bubbleKey: string; emoji: string };
+export type { NoteReason };
 
 export interface QueueNoteParams {
   instanceId: string;
@@ -26,16 +18,75 @@ export interface QueueNoteParams {
   guard: MessageGuard;
 }
 
+function getNoteId(reason: NoteReason): string {
+  switch (reason.type) {
+    case "approvals_decided":
+      return `cont-${reason.replyId}-${reason.round}`;
+    case "approval_decided":
+      return `cont-${reason.approvalId}`;
+    case "keep_going":
+      return `keep-${reason.replyId}`;
+    case "edited":
+      return `edit-${reason.messageId}-${Date.now()}`;
+    case "unsent":
+      return `unsent-${reason.messageId}`;
+    case "reaction":
+      return `react-${reason.messageId}-${reason.bubbleKey}-${reason.emoji}`;
+  }
+}
+
+/**
+ * A second edit before the first was answered needs no note of its own: the one
+ * that waits has the older text, and the new text is read when it is answered.
+ */
+async function findWaitingEdit(
+  tx: Tx,
+  instanceId: string,
+  messageId: string,
+): Promise<string | null> {
+  const waiting = await tx.message.findMany({
+    where: { instanceId, messageType: "note", needsReply: true },
+    select: { id: true, contextNote: true },
+  });
+  const found = waiting.find(({ contextNote }) => {
+    const reason = parseNoteReason(contextNote);
+    return reason?.type === "edited" && reason.messageId === messageId;
+  });
+  return found?.id ?? null;
+}
+
 /**
  * Queues something for the model to answer that the user didn't type. The id
  * comes from the reason: `cont-<replyId>-<round>`, `cont-<approvalId>`,
  * `keep-<replyId>`, `edit-<messageId>-<time>`, `unsent-<messageId>`,
- * `react-<messageId>-<emoji>`.
+ * `react-<messageId>-<bubbleKey>-<emoji>`.
  * So the same thing is queued once, however often it is asked for.
  */
-export function queueNote(
-  _tx: Tx,
-  _params: QueueNoteParams,
+export async function queueNote(
+  tx: Tx,
+  { instanceId, turnId, reason, guard }: QueueNoteParams,
 ): Promise<{ id: string; isNew: boolean }> {
-  throw new Error("queueNote is not built yet");
+  if (reason.type === "edited") {
+    const waitingId = await findWaitingEdit(tx, instanceId, reason.messageId);
+    if (waitingId) return { id: waitingId, isNew: false };
+  }
+
+  const isFromTelegram =
+    turnId !== null &&
+    (await tx.message.count({
+      where: { instanceId, turnId, role: "user", source: "telegram" },
+    })) > 0;
+  const { id, isNew } = await addMessage(tx, {
+    id: getNoteId(reason),
+    instanceId,
+    role: "user",
+    messageType: "note",
+    source: isFromTelegram ? "telegram" : "web",
+    content: [],
+    contextNote: JSON.stringify(reason),
+    ...(turnId !== null && { turnId }),
+    guard,
+    needsReply: true,
+  });
+  return { id, isNew };
 }

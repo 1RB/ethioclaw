@@ -1,5 +1,6 @@
 // Token estimation heuristic (chars/4) from pi-mono: packages/coding-agent/src/core/compaction/compaction.ts:225-283
 import type { ReconstructedMessage } from "../types";
+import { estimateUserChars } from "./estimate-user-content";
 
 export interface CompactionSettings {
   contextWindow: number;
@@ -17,7 +18,7 @@ export const DEFAULT_COMPACTION_SETTINGS: Omit<
 
 export function estimateMessageTokens(msg: ReconstructedMessage): number {
   if (msg.role === "user") {
-    return Math.ceil(msg.content.length / 4);
+    return Math.ceil(estimateUserChars(msg.content) / 4);
   }
 
   if (msg.role === "assistant") {
@@ -91,4 +92,3 @@ export function shouldFlushMemory(
     settings.contextWindow - settings.reserveTokens - FLUSH_SOFT_TOKENS;
   return contextTokens >= flushThreshold && memoryFlushCount <= compactionCount;
 }
-

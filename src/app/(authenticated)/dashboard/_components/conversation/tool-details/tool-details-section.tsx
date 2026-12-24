@@ -1,4 +1,4 @@
-import { CopyButton } from "../message/copy-button";
+import { CopyButton } from "./copy-button";
 
 /** Tool output can run to megabytes. Copy still takes all of it. */
 const MAX_SHOWN = 20_000;

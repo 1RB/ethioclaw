@@ -6,6 +6,7 @@ import type {
   StoredToolPart,
 } from "./stored-content.schema";
 import { stripToolResultEchoes } from "./strip-tool-echoes";
+import type { ToolEffect } from "./tool-effect.schema";
 
 const NO_REPORT = {
   successful: false,
@@ -20,6 +21,8 @@ export interface RecordedCall {
   output: Record<string, unknown> | null;
   /** The run ended during the call, so an output it gave can't be relied on. */
   interrupted?: boolean;
+  /** Unknown until the call was looked at, which counts as a change. */
+  effect?: ToolEffect;
 }
 
 /** An unsettled call keeps the state "input-available". */
@@ -29,6 +32,7 @@ export function toToolPart({
   input,
   output,
   interrupted = false,
+  effect,
 }: RecordedCall): StoredToolPart {
   const isSettled = output !== null && !interrupted;
   return {
@@ -38,6 +42,7 @@ export function toToolPart({
     state: isSettled ? "output-available" : "input-available",
     input,
     output: isSettled ? output : { ...NO_REPORT, ...output },
+    ...(effect && { effect }),
   };
 }
 
@@ -47,37 +52,30 @@ export function toTextParts(text: string): StoredTextPart[] {
 }
 
 /**
- * Converts finished steps to the UIMessage parts stored on the message row.
- * `interrupted` holds calls that were cut off, by id. They take precedence over
- * the error the step reports for them, which would say they didn't happen.
+ * Converts finished steps to the parts stored on the message row, in the order
+ * they were streamed. `recorded` holds the calls that ran, by id. A call without
+ * an entry never got that far, for example because its input was invalid.
  */
 export function toMessageParts(
   steps: StepResult<ToolSet>[],
-  interrupted = new Map<string, RecordedCall>(),
+  recorded: Map<string, RecordedCall>,
 ): StoredPart[] {
-  return steps.flatMap((step) => [
-    ...step.toolCalls.map((call) => {
-      const cutOff = interrupted.get(call.toolCallId);
-      if (cutOff) return toToolPart(cutOff);
-      // Matched by id: calls that threw have no entry in toolResults.
-      const result = step.toolResults.find(
-        (r) => r.toolCallId === call.toolCallId,
-      );
-      const failure = step.content.find(
-        (part) =>
-          part.type === "tool-error" && part.toolCallId === call.toolCallId,
-      );
-      return toToolPart({
-        toolCallId: call.toolCallId,
-        toolName: call.toolName,
-        input: toPlainRecordSafe(call.input),
-        output: result
-          ? toPlainRecordSafe(result.output)
-          : failure
-            ? { successful: false, error: "The tool failed to run" }
-            : null,
-      });
+  return steps.flatMap((step) =>
+    step.content.flatMap((part): StoredPart[] => {
+      if (part.type === "text") return toTextParts(part.text);
+      if (part.type !== "tool-call") return [];
+      const call = recorded.get(part.toolCallId);
+      return [
+        toToolPart(
+          call ?? {
+            toolCallId: part.toolCallId,
+            toolName: part.toolName,
+            input: toPlainRecordSafe(part.input),
+            output: { successful: false, error: "This call wasn't valid" },
+            effect: "read",
+          },
+        ),
+      ];
     }),
-    ...toTextParts(step.text),
-  ]);
+  );
 }

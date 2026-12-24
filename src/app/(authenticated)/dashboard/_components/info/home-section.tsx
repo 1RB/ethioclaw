@@ -30,7 +30,9 @@ export function HomeSection({
             )}
           </h2>
           {description && (
-            <p className="text-muted-foreground mt-1.5 text-sm">{description}</p>
+            <p className="text-muted-foreground mt-1.5 text-sm">
+              {description}
+            </p>
           )}
         </div>
         {action}

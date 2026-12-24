@@ -5,7 +5,7 @@ export default function Loading() {
   return (
     <PageFrame
       title="Crew"
-      description="Specialists your assistant can hand work to. Give one a task here, or mention them with @ in chat."
+      description="Specialists your assistant can hand work to. Give one a task here, or mention them with @ in the conversation."
     >
       <CrewListSkeleton />
     </PageFrame>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
 import moment from "moment";
 import Link from "next/link";
 import { trpc } from "~/clients/trpc";
@@ -11,13 +10,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { ActivityDays } from "./activity-days";
 import { ActivityListSkeleton } from "./activity-list.skeleton";
 import { LoadMore } from "./load-more";
-import { PendingApprovals } from "./pending-approvals";
+import { WaitingLink } from "./waiting-link";
 
-type Filter = "all" | "attention";
+type Filter = "all" | "failed";
 
 export function ActivityList() {
   const [filter, setFilter] = useState<Filter>("all");
-  const { data: approvals } = trpc.assistant.listApprovals.useQuery();
   const {
     data,
     isLoading,
@@ -48,7 +46,6 @@ export function ActivityList() {
     ({ outcome }) => outcome === "failed" || outcome === "interrupted",
   );
   const oldest = items[items.length - 1];
-  const waiting = approvals?.length ?? 0;
   const loadMoreProps = {
     hasNextPage,
     isFetchingNextPage,
@@ -60,41 +57,34 @@ export function ActivityList() {
     <Tabs
       value={filter}
       onValueChange={(value) => {
-        if (value === "all" || value === "attention") setFilter(value);
+        if (value === "all" || value === "failed") setFilter(value);
       }}
       className="gap-6"
     >
-      <TabsList className="h-11! sm:h-9!">
+      <WaitingLink />
+      <TabsList className="h-12.5! p-0.5! pointer-fine:h-9!">
         <TabsTrigger value="all" className="px-4">
           All
         </TabsTrigger>
-        <TabsTrigger value="attention" className="px-4">
-          Waiting or failed
+        <TabsTrigger value="failed" className="px-4">
+          Failed
         </TabsTrigger>
       </TabsList>
 
       <TabsContent value="all">
-        {waiting > 0 && (
-          <Button
-            variant="ghost"
-            className="text-signal hover:text-signal -mx-3 mb-4 h-11 px-3"
-            onClick={() => setFilter("attention")}
-          >
-            {waiting === 1
-              ? "1 request is waiting for you"
-              : `${waiting} requests are waiting for you`}
-            <ChevronRight />
-          </Button>
-        )}
         {items.length === 0 && !hasNextPage ? (
           <div className="border-border border-t py-10">
-            <h2 className="text-base">No activity yet</h2>
-            <p className="text-muted-foreground mt-1 max-w-prose text-sm">
+            <h2 className="text-section">No activity yet</h2>
+            <p className="text-muted-foreground text-row mt-1 max-w-prose">
               When your assistant uses an app, saves a memory or runs a
               scheduled task, it shows up here.
             </p>
-            <Button asChild variant="outline" className="mt-4 h-11 sm:h-9">
-              <Link href="/dashboard/chat">Ask for something</Link>
+            <Button
+              asChild
+              variant="outline"
+              className="mt-4 h-11 pointer-fine:h-9"
+            >
+              <Link href="/dashboard">Ask for something</Link>
             </Button>
           </div>
         ) : (
@@ -103,28 +93,19 @@ export function ActivityList() {
         <LoadMore {...loadMoreProps} />
       </TabsContent>
 
-      <TabsContent value="attention" className="space-y-10">
-        <section>
-          <h2 className="mb-3 text-base">Waiting for you</h2>
-          <PendingApprovals />
-        </section>
-        <section>
-          <h2 className="text-base">Failed</h2>
-          {failed.length === 0 ? (
-            <p className="text-muted-foreground mt-3 text-sm">
-              {hasNextPage && oldest
-                ? `Nothing has failed since ${moment(oldest.at).format("MMMM D")}.`
-                : hasNextPage
-                  ? "Nothing failed in your recent activity."
-                  : "Nothing has failed."}
-            </p>
-          ) : (
-            <div className="mt-4">
-              <ActivityDays items={failed} />
-            </div>
-          )}
-          <LoadMore {...loadMoreProps} auto={false} />
-        </section>
+      <TabsContent value="failed">
+        {failed.length === 0 ? (
+          <p className="text-muted-foreground text-row">
+            {hasNextPage && oldest
+              ? `Nothing has failed since ${moment(oldest.at).format("MMMM D")}.`
+              : hasNextPage
+                ? "Nothing failed in your recent activity."
+                : "Nothing has failed."}
+          </p>
+        ) : (
+          <ActivityDays items={failed} />
+        )}
+        <LoadMore {...loadMoreProps} auto={false} />
       </TabsContent>
     </Tabs>
   );

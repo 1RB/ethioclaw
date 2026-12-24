@@ -4,6 +4,11 @@ import { createComposioClient } from "~/server/clients/composio";
 import { env } from "~/env";
 import { getAuthLinkInput } from "./getAuthLink.schema";
 
+const RETURN_PATHS = {
+  apps: "/dashboard/toolkits",
+  thread: "/dashboard",
+} as const;
+
 export const getAuthLink = protectedProcedure
   .input(getAuthLinkInput)
   .mutation(async ({ ctx, input }) => {
@@ -13,7 +18,7 @@ export const getAuthLink = protectedProcedure
 
     try {
       const connectionRequest = await session.authorize(input.toolkit, {
-        callbackUrl: `${env.NEXT_PUBLIC_APP_URL}/dashboard/toolkits`,
+        callbackUrl: `${env.NEXT_PUBLIC_APP_URL}${RETURN_PATHS[input.returnTo]}`,
       });
       const redirectUrl = connectionRequest.redirectUrl;
 

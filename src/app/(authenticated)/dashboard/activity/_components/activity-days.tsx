@@ -26,7 +26,7 @@ export function ActivityDays({ items }: { items: ActivityItem[] }) {
     <div className="space-y-8">
       {[...days].map(([day, dayItems]) => (
         <section key={day}>
-          <h2 className="text-base">{formatDay(day)}</h2>
+          <h2 className="text-section">{formatDay(day)}</h2>
           <ul className="divide-border border-border mt-2 divide-y border-t">
             {dayItems.map((item, index) => (
               // Some models reuse tool call ids, so the id alone isn't unique.

@@ -25,10 +25,10 @@ export function PanelCard({ panel, now }: PanelCardProps) {
   };
 
   return (
-    <article className="border-border bg-card rounded-xl border p-4">
+    <article className="border-border bg-card rounded-panel @container w-full min-w-0 border p-4">
       <header className="mb-4 flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm leading-snug break-words">
+          <h3 className="text-card-title tracking-normal text-pretty break-words">
             {panel.emoji && (
               <span aria-hidden className="mr-1.5">
                 {panel.emoji}
@@ -36,7 +36,7 @@ export function PanelCard({ panel, now }: PanelCardProps) {
             )}
             {panel.title}
           </h3>
-          <p className="text-muted-foreground mt-1 text-xs">
+          <p className="text-muted-foreground text-detail mt-0.5">
             Updated {formatAgo(panel.refreshedAt, now)}
           </p>
         </div>

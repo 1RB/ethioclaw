@@ -16,7 +16,11 @@ export function CrewAskForm({ name }: { name: string }) {
       className="flex gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (trimmed) ask({ text: `@${name} ${trimmed}` });
+        if (trimmed)
+          ask({
+            text: `@${name} ${trimmed}`,
+            action: { type: "crew", name },
+          });
       }}
     >
       <Input
@@ -32,7 +36,7 @@ export function CrewAskForm({ name }: { name: string }) {
         size="icon"
         className="size-11"
         disabled={!trimmed}
-        aria-label={`Send to ${name} in chat`}
+        aria-label={`Send to ${name}`}
       >
         <ArrowUp />
       </Button>

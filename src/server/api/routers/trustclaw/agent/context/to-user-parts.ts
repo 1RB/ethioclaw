@@ -1,0 +1,77 @@
+import type { StoredPart } from "../stored-content.schema";
+import type { UserContentPart } from "../types";
+import { appNote, escapeAppNote } from "./app-note";
+import type { ContextRow } from "./load-context-rows";
+import type { Approvals } from "./to-history-output";
+import { describeRequestState } from "./describe-request-state";
+
+export interface UserRowFacts {
+  approvals: Approvals;
+  /** Messages with a note further down that says what an edit changed. */
+  correctedIds: Set<string>;
+}
+
+function describeQuote(
+  row: Pick<ContextRow, "quotedMessageId" | "quotedApprovalId" | "quotedText">,
+  approvals: Approvals,
+): string | null {
+  if (!row.quotedMessageId) return null;
+  const approval = row.quotedApprovalId && approvals.get(row.quotedApprovalId);
+  if (approval) {
+    const { title, status } = describeRequestState(approval);
+    return `They are replying to the card "${title}" (approvalId: ${approval.id}). Its state now: ${status}`;
+  }
+  return row.quotedText
+    ? `They are replying to this message: "${row.quotedText}"`
+    : "They are replying to a message that was deleted since.";
+}
+
+/** One stored user message as the model reads it. */
+export function toUserParts(
+  row: ContextRow,
+  parts: StoredPart[],
+  { approvals, correctedIds }: UserRowFacts,
+): UserContentPart[] {
+  if (row.deletedAt) {
+    return [{ type: "text", text: appNote("They unsent this message.") }];
+  }
+
+  const quote = describeQuote(row, approvals);
+  const content = parts.flatMap((part): UserContentPart[] => {
+    switch (part.type) {
+      case "text":
+        return part.text
+          ? [{ type: "text", text: escapeAppNote(part.text) }]
+          : [];
+      case "image":
+        return [{ type: "image", image: part.image }];
+      case "audio":
+        return [{ type: "text", text: "[Voice message]" }];
+      case "dynamic-tool":
+        return [];
+    }
+  });
+  const isCancelled = row.runStatus === "stopped" && !row.needsReply;
+  const notes = [
+    ...(row.contextNote
+      ? [`What this asks for in full:\n${row.contextNote}`]
+      : []),
+    ...(correctedIds.has(row.id)
+      ? [
+          "They edited this later. What was done right after it followed the earlier text.",
+        ]
+      : []),
+    ...(isCancelled
+      ? [
+          "They stopped this before you answered. Don't act on it unless they ask again.",
+        ]
+      : []),
+  ];
+  return [
+    ...(quote ? [{ type: "text" as const, text: appNote(quote) }] : []),
+    ...(content.length > 0
+      ? content
+      : [{ type: "text" as const, text: "(empty)" }]),
+    ...notes.map((note) => ({ type: "text" as const, text: appNote(note) })),
+  ];
+}

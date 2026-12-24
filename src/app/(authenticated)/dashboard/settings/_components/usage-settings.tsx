@@ -24,11 +24,10 @@ const PERIODS = [
 
 export function UsageSettings() {
   const [days, setDays] = useState("30");
-  const { data, isLoading, error, refetch } =
-    trpc.trustclaw.getUsage.useQuery(
-      { days: Number(days) },
-      { placeholderData: keepPreviousData },
-    );
+  const { data, isLoading, error, refetch } = trpc.trustclaw.getUsage.useQuery(
+    { days: Number(days) },
+    { placeholderData: keepPreviousData },
+  );
 
   const stats = data
     ? [
@@ -44,10 +43,13 @@ export function UsageSettings() {
   return (
     <SettingsSection
       title="Usage"
-      description="What your assistant has used. Tokens are what model providers bill by."
+      description="What your assistant has used. Models are billed by tokens."
     >
       <Select value={days} onValueChange={setDays}>
-        <SelectTrigger aria-label="Period" className="h-11! w-40 sm:h-9!">
+        <SelectTrigger
+          aria-label="Period"
+          className="h-11! w-40 pointer-fine:h-9!"
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -67,16 +69,16 @@ export function UsageSettings() {
           onRetry={() => void refetch()}
         />
       ) : data.daily.length === 0 ? (
-        <p className="text-muted-foreground mt-5 text-sm">
+        <p className="text-muted-foreground text-row mt-5">
           Nothing used in this period. Numbers appear after your first
           conversation.
         </p>
       ) : (
         <>
-          <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3">
+          <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 @xl:grid-cols-3">
             {stats.map((stat) => (
               <div key={stat.label}>
-                <dt className="text-muted-foreground text-sm">{stat.label}</dt>
+                <dt className="text-muted-foreground text-row">{stat.label}</dt>
                 <dd className="mt-0.5 text-xl font-semibold tabular-nums">
                   {formatCount(stat.value)}
                 </dd>

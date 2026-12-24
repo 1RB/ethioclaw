@@ -18,7 +18,7 @@ export function TimezoneOffer({ savedTimezone }: { savedTimezone: string }) {
     onError: trpcToastOnError,
     onSuccess: async () => {
       await Promise.all([
-        utils.assistant.getHome.invalidate(),
+        utils.assistant.getOverview.invalidate(),
         utils.trustclaw.getInstance.invalidate(),
       ]);
     },
@@ -31,7 +31,7 @@ export function TimezoneOffer({ savedTimezone }: { savedTimezone: string }) {
     try {
       await updateSettings.mutateAsync({ timezone });
       showSuccessToast(
-        `Timezone set to ${timezone === CHOSEN_UTC ? "UTC" : place}`,
+        `Time zone set to ${timezone === CHOSEN_UTC ? "UTC" : place}`,
       );
     } catch {
       // trpcToastOnError already told the user
@@ -39,16 +39,16 @@ export function TimezoneOffer({ savedTimezone }: { savedTimezone: string }) {
   };
 
   return (
-    <div className="border-border bg-card rounded-xl border p-4 text-sm">
-      <p className="font-medium">Which timezone should your assistant use?</p>
+    <div className="border-border bg-card rounded-panel text-row border p-4">
+      <p className="font-medium">Which time zone should your assistant use?</p>
       <p className="text-muted-foreground mt-1 max-w-prose">
-        Your account is on UTC, but this device is on {place}. New scheduled
-        tasks follow the account. Ones you already have keep their own timezone.
+        Your account is on UTC, but this device is on {place}. Tasks you already
+        have don&apos;t change.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           type="button"
-          className="h-11 max-w-full sm:h-9"
+          className="h-11 max-w-full pointer-fine:h-9"
           disabled={updateSettings.isPending}
           onClick={() => void handleChoose(offer)}
         >
@@ -58,7 +58,7 @@ export function TimezoneOffer({ savedTimezone }: { savedTimezone: string }) {
         <Button
           type="button"
           variant="ghost"
-          className="h-11 sm:h-9"
+          className="h-11 pointer-fine:h-9"
           disabled={updateSettings.isPending}
           onClick={() => void handleChoose(CHOSEN_UTC)}
         >

@@ -4,8 +4,10 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { formatTimezone, TIMEZONE_GROUPS } from "./timezone-options";
 
-interface TimezoneSelectProps
-  extends Omit<React.ComponentProps<"select">, "value" | "children"> {
+interface TimezoneSelectProps extends Omit<
+  React.ComponentProps<"select">,
+  "value" | "children"
+> {
   value: string;
 }
 
@@ -27,7 +29,7 @@ export function TimezoneSelect({
       <select
         value={value}
         className={cn(
-          "border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 h-11 w-full min-w-0 appearance-none truncate rounded-md border pr-9 pl-3 text-base transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:opacity-50 md:text-sm",
+          "border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 h-11 w-full min-w-0 appearance-none truncate rounded-md border pr-9 pl-3 text-base transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:opacity-50 pointer-fine:text-sm",
           className,
         )}
         {...props}

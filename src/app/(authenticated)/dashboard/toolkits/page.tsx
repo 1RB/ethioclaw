@@ -21,7 +21,9 @@ export default async function Page() {
         description="Connect the apps you want your assistant to work with."
       >
         <ErrorBoundary>
-          <HydrationGate fallback={<ToolkitsClientSkeleton />}><ToolkitsClient /></HydrationGate>
+          <HydrationGate fallback={<ToolkitsClientSkeleton />}>
+            <ToolkitsClient />
+          </HydrationGate>
         </ErrorBoundary>
       </PageFrame>
     </HydrateClient>

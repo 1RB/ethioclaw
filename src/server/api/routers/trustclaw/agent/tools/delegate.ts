@@ -1,64 +1,88 @@
 import { generateText, stepCountIs, zodSchema } from "ai";
-import type { LanguageModel, StepResult, Tool, ToolSet } from "ai";
+import type { LanguageModel, Tool, ToolSet } from "ai";
 import moment from "moment-timezone";
 import { db } from "~/server/clients/db";
+import type { GateContext } from "../approvals/gate-context";
 import { getHeldCalls } from "../approvals/get-held-calls";
 import { toJsonValue } from "../context/build-context";
+import type { RunRecorder } from "../run-recorder";
+import { createCrewRecorder } from "./create-crew-recorder";
 import { getDelegateCalls } from "./delegate-calls";
-import { createDelegateJournal } from "./delegate-journal";
 import { delegateSchema, type DelegateInput } from "./delegate.schema";
 
 const MAX_STEPS = 20;
+/** How long to wait, after a stop, for a call that can't be taken back. */
+const SETTLE_LIMIT_MS = 10_000;
 
 interface DelegateToolParams {
-  instanceId: string;
+  context: GateContext;
   model: LanguageModel;
-  tools: ToolSet;
+  /** The tools for one crew member, gated, reporting to their own recorder. */
+  createTools: (recordEffect: GateContext["recordEffect"]) => ToolSet;
+  /** Of the reply they work for. */
+  recorder: RunRecorder;
   userTimezone: string;
+  /** Whether to stop early, to read a newer message or for lack of time. */
+  shouldPause: () => Promise<boolean>;
 }
 
-/** Runs a crew member as a sub-agent. `tools` must already be approval-gated. */
+/** Runs a crew member as a sub-agent. */
 export function createDelegateTool({
-  instanceId,
+  context,
   model,
-  tools,
+  createTools,
+  recorder,
   userTimezone,
+  shouldPause,
 }: DelegateToolParams): Tool<DelegateInput, Record<string, unknown>> {
+  const { instanceId, replyId, runId, source } = context;
   return {
-    description: "Hand a task to one of the user's crew members and get their result",
+    description:
+      "Hand a task to one of the user's crew members and get their result",
     inputSchema: zodSchema(delegateSchema),
     // `calls` is for Activity. The model needs it only when the work was cut
     // short, so it doesn't repeat what already went through.
     toModelOutput: ({ output }) => {
-      if ("error" in output) {
+      if ("error" in output || "note" in output) {
         return { type: "json", value: toJsonValue(output) };
       }
       const { calls: _calls, ...rest } = output;
       return { type: "json", value: toJsonValue(rest) };
     },
-    execute: async ({ name, task }, { abortSignal }) => {
+    execute: async ({ name, task }, { abortSignal, toolCallId }) => {
       const crew = await db.crewMember.findMany({ where: { instanceId } });
       const member = crew.find(
         (m) => m.name.toLowerCase() === name.trim().toLowerCase(),
       );
       if (!member) {
-        return { error: "No crew member by that name", crew: crew.map((m) => m.name) };
+        return {
+          error: "No crew member by that name",
+          crew: crew.map((m) => m.name),
+        };
       }
 
-      const steps: StepResult<ToolSet>[] = [];
-      const journal = createDelegateJournal(instanceId);
-      let outcome: { result: string } | { error: string; note: string };
+      const journal = await createCrewRecorder({
+        instanceId,
+        replyId,
+        runId,
+        source,
+      });
+      const crewRecorder = journal.recorder;
+      let hasPaused = false;
+      let outcome: Record<string, string>;
 
       try {
         const result = await generateText({
           model,
-          tools,
+          tools: crewRecorder.recordTools(
+            createTools(crewRecorder.recordEffect),
+          ),
           abortSignal,
-          stopWhen: stepCountIs(MAX_STEPS),
-          onStepFinish: async (step) => {
-            steps.push(step);
-            await journal.save(steps);
-          },
+          stopWhen: [
+            stepCountIs(MAX_STEPS),
+            async () => (hasPaused = await shouldPause()),
+          ],
+          onStepFinish: (step) => crewRecorder.finishStep(step),
           system: [
             `You are ${member.name}, ${member.role}. You work for the user's main assistant.`,
             member.instructions,
@@ -67,7 +91,12 @@ export function createDelegateTool({
           ].join("\n\n"),
           prompt: task,
         });
-        outcome = { result: result.text || "Finished without a written result." };
+        outcome = hasPaused
+          ? {
+              ...(result.text && { result: result.text }),
+              note: `${member.name} stopped early to let you read a newer message, or because time ran out. The task is NOT finished. \`calls\` lists what they had already done. Don't repeat those.`,
+            }
+          : { result: result.text || "Finished without a written result." };
       } catch (error) {
         const reason = error instanceof Error ? error.message : "unknown error";
         outcome = {
@@ -76,15 +105,18 @@ export function createDelegateTool({
         };
       }
 
-      // RunRecorder stores this output, and its calls, even after a stop.
-      await journal.clear();
+      await crewRecorder.settleCalls(SETTLE_LIMIT_MS);
+      // A call that still runs goes on being recorded on the row of its own.
+      if (!crewRecorder.isRunningCalls) {
+        recorder.onceRecorded(toolCallId, journal.discard);
+      }
 
-      const held = getHeldCalls(steps);
+      const held = getHeldCalls(crewRecorder.steps);
       return {
         member: member.name,
         ...outcome,
         ...(held.length > 0 && { waitingForApproval: held }),
-        calls: getDelegateCalls(steps),
+        calls: getDelegateCalls(crewRecorder.getParts()),
       };
     },
   };

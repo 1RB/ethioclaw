@@ -4,29 +4,30 @@ import { Trash2 } from "lucide-react";
 import moment from "moment-timezone";
 import { trpc } from "~/clients/trpc";
 import type { RouterOutputs } from "~/clients/trpc";
-import { AlertDialog } from "~/components/core/confirm-dialog";
-import {
-  showSuccessToast,
-  trpcToastOnError,
-} from "~/components/core/toast-notifications";
+import { trpcToastOnError } from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
+import { lastingClient } from "../../_components/undo/lasting-client";
+import { removeWithUndo } from "../../_components/undo/remove-with-undo";
 import { formatSchedule } from "./format-schedule";
+import { getRunTime } from "./get-run-time";
 
 type Task = RouterOutputs["trustclaw"]["getCronJobs"]["items"][number];
 
-export function TaskRow({ task }: { task: Task }) {
+interface TaskRowProps {
+  task: Task;
+  /** See `getDailyCheck`. */
+  dailyCheck: string | null;
+}
+
+export function TaskRow({ task, dailyCheck }: TaskRowProps) {
   const utils = trpc.useUtils();
   const handleSettled = async () => {
     void utils.assistant.getBriefSchedule.invalidate();
-    void utils.assistant.getHome.invalidate();
+    void utils.assistant.getOverview.invalidate();
     await utils.trustclaw.getCronJobs.invalidate();
   };
   const toggleTask = trpc.trustclaw.toggleCronJob.useMutation({
-    onError: trpcToastOnError,
-    onSuccess: handleSettled,
-  });
-  const deleteTask = trpc.trustclaw.deleteCronJob.useMutation({
     onError: trpcToastOnError,
     onSuccess: handleSettled,
   });
@@ -46,35 +47,38 @@ export function TaskRow({ task }: { task: Task }) {
     }
   };
 
-  const handleDelete = async () => {
-    try {
-      await deleteTask.mutateAsync({ jobId: task.id });
-      showSuccessToast("Task deleted");
-    } catch {
-      // trpcToastOnError already told the user
-    }
-  };
+  const handleDelete = () =>
+    removeWithUndo({
+      id: task.id,
+      message: "Task deleted",
+      commit: () =>
+        lastingClient.trustclaw.deleteCronJob.mutate({ jobId: task.id }),
+      onCommitted: () => void handleSettled(),
+    });
 
   return (
     <li className="flex items-start justify-between gap-3 py-4">
       <div className="min-w-0">
-        <p className="line-clamp-3 text-sm font-medium break-words">{name}</p>
-        <p className="text-muted-foreground mt-1 text-sm">
+        <p className="text-row line-clamp-3 font-medium break-words">{name}</p>
+        <p className="text-muted-foreground text-row mt-1">
           {formatSchedule(task.expression)}
           {isElsewhere && ` (${task.timezone.replace(/_/g, " ")})`}
         </p>
         {!enabled ? (
-          <p className="text-muted-foreground mt-0.5 text-sm">Paused</p>
+          <p className="text-muted-foreground text-row mt-0.5">Paused</p>
         ) : task.lockedAt ? (
-          <p className="text-signal mt-0.5 text-sm">Running now</p>
+          <p className="text-signal text-row mt-0.5">Running now</p>
         ) : task.nextRunAt ? (
-          <p className="text-muted-foreground mt-0.5 text-sm">
-            Next: {moment(task.nextRunAt).format("ddd, MMM D, h:mm A")}
+          <p className="text-muted-foreground text-row mt-0.5">
+            Next: {dailyCheck && "around "}
+            {moment(getRunTime(task.nextRunAt, dailyCheck)).format(
+              "ddd, MMM D, h:mm A",
+            )}
             {isElsewhere && " your time"}
           </p>
         ) : null}
         {task.lastError && (
-          <p className="text-destructive mt-1 line-clamp-3 text-sm break-words">
+          <p className="text-destructive text-row mt-1 line-clamp-3 break-words">
             Last run failed: {task.lastError}
           </p>
         )}
@@ -82,28 +86,20 @@ export function TaskRow({ task }: { task: Task }) {
       <div className="flex shrink-0 items-center gap-3">
         <Switch
           aria-label={`Run: ${shortName}`}
-          className="relative after:absolute after:-inset-3"
+          className="relative after:absolute after:-inset-3.5"
           checked={enabled}
           disabled={toggleTask.isPending}
           onCheckedChange={(next) => void handleToggle(next)}
         />
-        <AlertDialog
-          trigger={
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-muted-foreground size-11 sm:size-9"
-              aria-label={`Delete: ${shortName}`}
-            >
-              <Trash2 />
-            </Button>
-          }
-          title="Delete this task?"
-          description={`"${shortName}" will stop running. This can't be undone.`}
-          confirmLabel="Delete"
-          onConfirm={handleDelete}
-          isPending={deleteTask.isPending}
-        />
+        <Button
+          variant="ghost"
+          size="icon-touch"
+          className="text-muted-foreground -mr-2"
+          aria-label={`Delete: ${shortName}`}
+          onClick={handleDelete}
+        >
+          <Trash2 className="size-4.5" />
+        </Button>
       </div>
     </li>
   );

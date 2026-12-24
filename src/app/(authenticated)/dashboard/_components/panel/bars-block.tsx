@@ -19,7 +19,10 @@ export function BarsBlock({ items, unit }: BarsBlockProps) {
               {formatNumber(value, unit)}
             </span>
           </div>
-          <div aria-hidden className="bg-secondary mt-1.5 h-1.5 overflow-hidden rounded-full">
+          <div
+            aria-hidden
+            className="bg-secondary mt-1.5 h-1.5 overflow-hidden rounded-full"
+          >
             <div
               className="bg-foreground h-full rounded-full"
               style={{ width: `${max > 0 ? (value / max) * 100 : 0}%` }}

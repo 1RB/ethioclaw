@@ -11,13 +11,21 @@ export function createPanelSaveTool(
 ): Tool<PanelSaveInput, Record<string, unknown>> {
   return {
     description:
-      "Create or update a live panel (mini dashboard, tracker, checklist or table) on the user's Home screen",
+      "Create or update a live panel (mini dashboard, tracker, checklist or table) that appears as a card in the thread",
     inputSchema: zodSchema(panelSaveSchema),
     execute: async ({ key, title, emoji, blocks, refreshPrompt }) => {
       const where = { instanceId_key: { instanceId, key } };
-      const existing = await db.panel.findUnique({ where, select: { id: true } });
-      if (!existing && (await db.panel.count({ where: { instanceId } })) >= MAX_PANELS) {
-        return { error: "Panel limit reached. Ask the user which one to delete." };
+      const existing = await db.panel.findUnique({
+        where,
+        select: { id: true },
+      });
+      if (
+        !existing &&
+        (await db.panel.count({ where: { instanceId } })) >= MAX_PANELS
+      ) {
+        return {
+          error: "Panel limit reached. Ask the user which one to delete.",
+        };
       }
 
       const data = {

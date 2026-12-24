@@ -65,15 +65,15 @@ export function ToolkitsClient() {
 
   return (
     <div>
-      <div className="bg-background sticky top-0 z-10 -mx-4 px-4 py-3 md:mx-0 md:px-0">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="bg-background sticky top-0 z-10 -mx-4 px-4 py-3 @xl:mx-0 @xl:px-0">
+        <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
           <Tabs
             value={filter}
             onValueChange={(value) => {
               if (value === "all" || value === "connected") setFilter(value);
             }}
           >
-            <TabsList className="h-11! sm:h-9!">
+            <TabsList className="h-12.5! p-0.5! pointer-fine:h-9!">
               <TabsTrigger value="all" className="px-4">
                 All
               </TabsTrigger>
@@ -88,7 +88,7 @@ export function ToolkitsClient() {
           />
         </div>
         {term && !search && (
-          <p className="text-muted-foreground mt-2 text-sm" role="status">
+          <p className="text-muted-foreground text-row mt-2" role="status">
             Type at least {MIN_SEARCH_LENGTH} letters to search.
           </p>
         )}
@@ -112,7 +112,7 @@ export function ToolkitsClient() {
         >
           {connectedItems.length > 0 && (
             <section className="mt-3 mb-10">
-              <h2 className="text-base">Connected</h2>
+              <h2 className="text-section">Connected</h2>
               <div className="mt-1">
                 <ToolkitGrid toolkits={connectedItems} />
               </div>
@@ -128,27 +128,27 @@ export function ToolkitsClient() {
             </section>
           )}
           {connectedItems.length > 0 && items.length > 0 && (
-            <h2 className="mb-1 text-base">More apps</h2>
+            <h2 className="text-section mb-1">More apps</h2>
           )}
           {items.length > 0 ? (
             <ToolkitGrid toolkits={items} />
           ) : isFetching ||
             hasNextPage ||
             connectedItems.length > 0 ? null : search ? (
-            <p className="text-muted-foreground py-10 text-sm break-words">
+            <p className="text-muted-foreground text-row py-10 break-words">
               No app matches &ldquo;{search}&rdquo;. Check the spelling, or try
               the company&apos;s name.
             </p>
           ) : filter === "connected" ? (
             <div className="py-10">
-              <h2 className="text-base">No apps connected yet</h2>
-              <p className="text-muted-foreground mt-1 max-w-prose text-sm">
-                Email and calendar are good first choices. They&apos;re what
-                the morning brief reads.
+              <h2 className="text-section">No apps connected yet</h2>
+              <p className="text-muted-foreground text-row mt-1 max-w-prose">
+                Email and calendar are good first choices. They&apos;re what the
+                morning brief reads.
               </p>
               <Button
                 variant="outline"
-                className="mt-4 h-11 sm:h-9"
+                className="mt-4 h-11 pointer-fine:h-9"
                 onClick={() => setFilter("all")}
               >
                 Browse apps

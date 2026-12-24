@@ -1,4 +1,7 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useEffect, useRef, type ReactNode } from "react";
+import { followKeyboard } from "./follow-keyboard";
 
 /**
  * The fixed frame of the app. Where the browser doesn't resize the page for the
@@ -6,5 +9,13 @@ import type { ReactNode } from "react";
  * share what is visible. It has `data-keyboard="open"` while the keyboard is up.
  */
 export function KeyboardShell({ children }: { children: ReactNode }) {
-  return <div className="h-dvh">{children}</div>;
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => (ref.current ? followKeyboard(ref.current) : undefined), []);
+
+  return (
+    <div ref={ref} className="group/shell fixed inset-x-0 top-0 h-dvh">
+      {children}
+    </div>
+  );
 }

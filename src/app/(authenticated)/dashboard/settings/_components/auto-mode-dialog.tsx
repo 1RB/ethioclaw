@@ -38,12 +38,15 @@ export function AutoModeDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="h-11 sm:h-9" disabled={isPending}>
+          <AlertDialogCancel
+            className="h-11 pointer-fine:h-9"
+            disabled={isPending}
+          >
             Keep asking me
           </AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
-            className="h-11 sm:h-9"
+            className="h-11 pointer-fine:h-9"
             disabled={isPending}
             onClick={(event) => {
               event.preventDefault();

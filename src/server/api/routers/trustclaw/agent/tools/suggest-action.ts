@@ -13,7 +13,7 @@ export function createSuggestActionTool(
 ): Tool<SuggestActionInput, Record<string, unknown>> {
   return {
     description:
-      "Put a one-tap to-do on the user's Home screen for something you noticed that needs them",
+      "Add a one-tap to-do to the thread for something you noticed that needs the user",
     inputSchema: zodSchema(suggestActionSchema),
     execute: async (input) => {
       const open = await db.suggestion.findMany({

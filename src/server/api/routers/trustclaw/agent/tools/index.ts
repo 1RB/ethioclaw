@@ -1,47 +1,78 @@
 import type { LanguageModel, ToolSet } from "ai";
+import type { GateContext } from "../approvals/gate-context";
+import type { RunRecorder } from "../run-recorder";
+import { createAcknowledgeTool } from "./acknowledge";
 import { createBriefPublishTool } from "./brief-publish";
 import { createDelegateTool } from "./delegate";
+import { guardOwnTools } from "./guard-own-tools";
 import { createMemorySaveTool } from "./memory-save";
 import { createMemorySearchTool } from "./memory-search";
 import { createPanelListTool } from "./panel-list";
 import { createPanelSaveTool } from "./panel-save";
 import { createScheduleTool } from "./schedule";
 import { createSuggestActionTool } from "./suggest-action";
+import { createWithdrawRequestTool } from "./withdraw-request";
 export { searchMemoriesForContext } from "./memory-search";
 
 interface CustomToolsParams {
-  instanceId: string;
+  context: GateContext;
+  recorder: RunRecorder;
   userTimezone: string;
   model: LanguageModel;
-  /** App tools shared with crew members. Must already be approval-gated. */
-  appTools: ToolSet;
+  /** Approval-gated app tools that report what they do to the given recorder. */
+  createAppTools: (recordEffect: GateContext["recordEffect"]) => ToolSet;
+  shouldPause: () => Promise<boolean>;
   hasCrew: boolean;
 }
 
+/**
+ * Our own tools. Under a strict guard, the request may have been shaped by an
+ * email, so nothing that lasts can come from it: no memories, no schedules.
+ */
 export function createCustomTools({
-  instanceId,
+  context,
+  recorder,
   userTimezone,
   model,
-  appTools,
+  createAppTools,
+  shouldPause,
   hasCrew,
 }: CustomToolsParams): ToolSet {
+  const { instanceId, source } = context;
+  const isStrict = context.guard === "strict";
   const memorySearch = createMemorySearchTool(instanceId);
 
-  return {
-    memory_save: createMemorySaveTool(instanceId),
-    memory_search: memorySearch,
-    schedule: createScheduleTool(instanceId, userTimezone),
-    panel_save: createPanelSaveTool(instanceId),
-    panel_list: createPanelListTool(instanceId),
-    suggest_action: createSuggestActionTool(instanceId),
-    brief_publish: createBriefPublishTool(instanceId),
-    ...(hasCrew && {
-      delegate: createDelegateTool({
-        instanceId,
-        model,
-        userTimezone,
-        tools: { ...appTools, memory_search: memorySearch },
+  return guardOwnTools(
+    {
+      ...(!isStrict && { memory_save: createMemorySaveTool(instanceId) }),
+      memory_search: memorySearch,
+      schedule: createScheduleTool(instanceId, userTimezone, {
+        isListOnly: isStrict,
       }),
-    }),
-  };
+      panel_save: createPanelSaveTool(instanceId),
+      panel_list: createPanelListTool(instanceId),
+      suggest_action: createSuggestActionTool(instanceId),
+      brief_publish: createBriefPublishTool(instanceId),
+      withdraw_request: createWithdrawRequestTool(instanceId),
+      // A scheduled run has no message to react to, and has to report.
+      ...(source !== "cron" && { acknowledge: createAcknowledgeTool() }),
+      ...(hasCrew && {
+        delegate: createDelegateTool({
+          context,
+          model,
+          recorder,
+          userTimezone,
+          shouldPause,
+          createTools: (recordEffect) => ({
+            ...createAppTools(recordEffect),
+            ...guardOwnTools(
+              { memory_search: memorySearch },
+              { shouldSkip: context.shouldSkip, recordEffect },
+            ),
+          }),
+        }),
+      }),
+    },
+    context,
+  );
 }

@@ -46,7 +46,7 @@ export function TelegramLinkSteps({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm">
+      <p className="text-row">
         Send this command to{" "}
         <Link
           href={`https://t.me/${botUsername}`}
@@ -61,7 +61,7 @@ export function TelegramLinkSteps({
         {minutesLeft === 1 ? "minute" : "minutes"}.
       </p>
       <div className="bg-muted flex items-center gap-2 rounded-md py-1 pr-1 pl-3">
-        <code className="min-w-0 flex-1 text-sm break-all">{command}</code>
+        <code className="text-row min-w-0 flex-1 break-all">{command}</code>
         <Button
           variant="ghost"
           size="icon"
@@ -72,7 +72,7 @@ export function TelegramLinkSteps({
           {copied ? <Check /> : <Copy />}
         </Button>
       </div>
-      <p className="text-muted-foreground flex items-center gap-2 text-sm">
+      <p className="text-muted-foreground text-row flex items-center gap-2">
         <Spinner />
         Waiting for your message
       </p>

@@ -25,11 +25,15 @@ const telegramMessage = z.object({
   date: z.number().int(),
   chat: telegramChat,
   text: z.string().optional(),
+  /** When it was last edited, in seconds. */
+  edit_date: z.number().int().optional(),
 });
+export type TelegramMessage = z.infer<typeof telegramMessage>;
 
 export const telegramUpdateInput = z.object({
   update_id: z.number().int(),
   message: telegramMessage.optional(),
+  edited_message: telegramMessage.optional(),
 });
 
 export type TelegramUpdate = z.infer<typeof telegramUpdateInput>;

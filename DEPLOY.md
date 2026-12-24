@@ -66,7 +66,7 @@ Done. Give your dad the URL, he signs up with username/password, goes through on
 
 ## Limits (Hobby Tier)
 
-- Cron jobs: once per day max (already set to daily in `vercel.json`)
+- Cron jobs: once per day max (already set to daily in `vercel.json`). The same cron answers messages whose run was killed. Until it comes, opening the app or sending a message does too
 - Function timeout: 5 minutes per agent turn
 - If you need faster crons or longer timeouts later: Vercel Pro is $20/mo
 
@@ -79,6 +79,10 @@ curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" \
   -d "url=https://your-app.vercel.app/api/telegram-webhook" \
   -d "secret_token=<TELEGRAM_WEBHOOK_SECRET>"
 ```
+
+Edited messages arrive by default. If you ever set `allowed_updates`, include both `message` and `edited_message`.
+
+`NEXT_PUBLIC_APP_URL` has to be the address the app can reach itself at: when a reply runs into the time limit, the app calls itself there to go on.
 
 ## If You Want Notifications
 

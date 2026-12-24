@@ -4,9 +4,9 @@ import { TaskListSkeleton } from "./task-list.skeleton";
 
 export function AutomationsSkeleton() {
   return (
-    <div className="space-y-12">
+    <div className="space-y-9">
       <BriefCardSkeleton />
-      <Skeleton className="h-64 w-full" />
+      <Skeleton className="rounded-panel h-64 w-full" />
       <TaskListSkeleton />
     </div>
   );

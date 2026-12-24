@@ -15,7 +15,9 @@ export default async function Page() {
     <HydrateClient>
       <PageFrame title="Settings">
         <ErrorBoundary>
-          <HydrationGate fallback={<SettingsPageSkeleton />}><SettingsPageClient /></HydrationGate>
+          <HydrationGate fallback={<SettingsPageSkeleton />}>
+            <SettingsPageClient />
+          </HydrationGate>
         </ErrorBoundary>
       </PageFrame>
     </HydrateClient>

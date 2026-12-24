@@ -9,16 +9,16 @@ export function PendingApprovals() {
   const { data, isLoading, error, refetch } =
     trpc.assistant.listApprovals.useQuery();
 
-  if (isLoading) return <Skeleton className="h-40 w-full rounded-xl" />;
+  if (isLoading) return <Skeleton className="rounded-panel h-40 w-full" />;
   if (error && !data) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p role="alert" className="text-muted-foreground text-sm">
+        <p role="alert" className="text-muted-foreground text-row">
           Requests waiting for you couldn&apos;t be loaded.
         </p>
         <Button
           variant="outline"
-          className="h-11 sm:h-9"
+          className="h-11 pointer-fine:h-9"
           onClick={() => void refetch()}
         >
           Try again
@@ -28,7 +28,7 @@ export function PendingApprovals() {
   }
   if (!data || data.length === 0) {
     return (
-      <p className="text-muted-foreground text-sm">
+      <p className="text-muted-foreground text-row">
         Nothing is waiting for you.
       </p>
     );

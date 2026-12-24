@@ -20,7 +20,9 @@ export default async function Page() {
         <ErrorBoundary>
           <div className="space-y-10">
             <AddMemoryForm />
-            <HydrationGate fallback={<MemoryListSkeleton />}><MemoryList /></HydrationGate>
+            <HydrationGate fallback={<MemoryListSkeleton />}>
+              <MemoryList />
+            </HydrationGate>
           </div>
         </ErrorBoundary>
       </PageFrame>

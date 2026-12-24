@@ -4,7 +4,7 @@ const CAPABILITIES = [
   {
     title: "Approvals",
     description:
-      "Anything that sends, changes, deletes, books or pays through a connected app is held on a card until you decide. This is on by default, and you can turn it off in Settings.",
+      "Anything that sends, changes, deletes, books or pays through a connected app is held on a card until you decide. You can edit the text first. This is on by default, and you can turn it off in Settings.",
   },
   {
     title: "Daily brief",
@@ -14,7 +14,7 @@ const CAPABILITIES = [
   {
     title: "Panels",
     description:
-      "Ask for a tracker, checklist, table or chart and it appears on Home. The assistant updates it when you ask.",
+      "Ask for a tracker, checklist, table or chart and it appears in the conversation. Tick items there, and it updates when you ask.",
   },
   {
     title: "Scheduled work",

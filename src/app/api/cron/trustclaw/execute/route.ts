@@ -1,13 +1,13 @@
 import { after, NextResponse } from "next/server";
 import { Prisma } from "~/generated/prisma/client";
 import { z } from "zod";
-import { env } from "~/env";
 import { db } from "~/server/clients/db";
-import { prepareAgentRun } from "~/server/api/routers/trustclaw/agent/setup";
 import { computeNextRunSafe } from "~/server/api/routers/trustclaw/agent/tools/cron-utils";
-import { getApprovalNotice } from "~/server/api/routers/trustclaw/agent/approvals/get-approval-notice";
-import { stripToolResultEchoes } from "~/server/api/routers/trustclaw/agent/strip-tool-echoes";
-import { sendTelegramMessage } from "~/server/clients/telegram";
+import { hasPendingApproval } from "~/server/api/routers/trustclaw/agent/conversation/has-pending-approval";
+import { runScheduled } from "~/server/api/routers/trustclaw/agent/conversation/run-scheduled";
+import { deliverReply } from "~/server/api/routers/trustclaw/agent/telegram/deliver-reply";
+import { notifyInstance } from "~/server/push/notify-instance";
+import { authorizeCron } from "../authorize";
 import { executeJobInput, cronJobRow, type CronJobRow } from "./route.schema";
 
 async function loadJobsFromDb(jobIds: string[]) {
@@ -72,42 +72,27 @@ async function executeJobs(
       .map((j) => `<scheduled-task>\n${j.prompt}\n</scheduled-task>`)
       .join("\n\n");
 
-    const prepareResult = await prepareAgentRun({
+    const { replyId, status } = await runScheduled({
       instanceId,
-      userMessage: combinedMessage,
-      source: "cron",
-      userMessageType: "hidden",
+      prompt: combinedMessage,
     });
 
-    const { agent, messages } = prepareResult.result;
-
-    const result = await agent.generate({ prompt: messages });
-
     // Release all job locks in a single query (each gets its own nextRunAt)
-    await releaseJobLocks(jobs, invocationId, now);
+    await releaseJobLocks(
+      jobs,
+      invocationId,
+      now,
+      status === "complete" ? undefined : "It broke off before it was finished",
+    );
 
-    // Forward to Telegram if linked
-    if (telegramChatId) {
-      const notices = result.steps.flatMap((step) =>
-        step.toolResults.flatMap((r) => getApprovalNotice(r.output) ?? []),
-      );
-      const cleanedText = [
-        stripToolResultEchoes(result.text),
-        ...new Set(notices),
-      ]
-        .filter(Boolean)
-        .join("\n\n");
-      if (cleanedText) {
-        const truncated =
-          cleanedText.length > 32768
-            ? cleanedText.slice(0, 32765) + "..."
-            : cleanedText;
-        try {
-          await sendTelegramMessage(telegramChatId, truncated);
-        } catch (error) {
-          console.error("[cron/execute] telegram delivery failed:", error);
-        }
-      }
+    // Linked chats get the reply itself, with a link to what waits.
+    if (telegramChatId) await deliverReply({ instanceId, replyId });
+    else if (await hasPendingApproval(instanceId, replyId)) {
+      await notifyInstance({
+        instanceId,
+        reason: "approval",
+        messageId: replyId,
+      });
     }
   } catch (error) {
     console.error("[cron/execute] job execution failed:", error);
@@ -125,27 +110,11 @@ async function executeJobs(
   }
 }
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
-  // Bearer-auth via CRON_SECRET (auto-injected by Vercel for cron-triggered
-  // routes; the dispatcher /api/cron/trustclaw forwards it on internal fetch).
-  // Dev mode allows unauthenticated calls so the local trigger script works.
-  if (env.NODE_ENV !== "development") {
-    // Fail closed before the bearer comparison: if CRON_SECRET is missing
-    // (e.g. env validation was bypassed and the var was never set), the
-    // expected header would interpolate to `Bearer undefined` and accept
-    // anyone sending that literal string. Reject the request outright.
-    if (typeof env.CRON_SECRET !== "string" || env.CRON_SECRET.length === 0) {
-      return new Response("Server misconfigured: CRON_SECRET missing", {
-        status: 503,
-      });
-    }
-    const auth = request.headers.get("authorization") ?? "";
-    if (auth !== `Bearer ${env.CRON_SECRET}`) {
-      return new Response("Unauthorized", { status: 401 });
-    }
-  }
+  const refusal = authorizeCron(request);
+  if (refusal) return refusal;
 
   const body: unknown = await request.json();
   const parsed = executeJobInput.safeParse(body);

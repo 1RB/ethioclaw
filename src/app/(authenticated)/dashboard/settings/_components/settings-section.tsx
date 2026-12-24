@@ -10,12 +10,12 @@ export function SettingsSection({
   children,
 }: SettingsSectionProps) {
   return (
-    <section className="grid gap-4 py-8 first:pt-0 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-10">
-      <div>
-        <h2 className="text-base">{title}</h2>
-        <p className="text-muted-foreground mt-1.5 text-sm">{description}</p>
-      </div>
-      <div className="min-w-0">{children}</div>
+    <section className="py-6 first:pt-0">
+      <h2 className="text-section">{title}</h2>
+      <p className="text-muted-foreground text-detail mt-0.5 mb-3 max-w-prose">
+        {description}
+      </p>
+      {children}
     </section>
   );
 }

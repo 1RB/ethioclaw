@@ -12,7 +12,7 @@ interface ToneFieldProps {
 export function ToneField({ value, onChange }: ToneFieldProps) {
   return (
     <fieldset>
-      <legend className="text-sm font-medium">Writing style</legend>
+      <legend className="text-row font-medium">Writing style</legend>
       <RadioGroup
         value={value}
         onValueChange={onChange}
@@ -25,8 +25,12 @@ export function ToneField({ value, onChange }: ToneFieldProps) {
             htmlFor={`tone-${tone}`}
             className="flex cursor-pointer items-start gap-3 py-3.5"
           >
-            <RadioGroupItem id={`tone-${tone}`} value={tone} className="mt-0.5" />
-            <span className="min-w-0 text-sm">
+            <RadioGroupItem
+              id={`tone-${tone}`}
+              value={tone}
+              className="mt-0.5"
+            />
+            <span className="text-row min-w-0">
               <span className="font-medium">{label}</span>
               <span className="text-muted-foreground mt-1 block leading-relaxed">
                 {example}

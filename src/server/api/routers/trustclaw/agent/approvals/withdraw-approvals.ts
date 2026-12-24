@@ -1,4 +1,5 @@
 import type { Tx } from "../conversation/with-instance-lock";
+import { touchMessages } from "./touch-messages";
 
 export interface WithdrawApprovalsParams {
   instanceId: string;
@@ -12,9 +13,26 @@ export interface WithdrawApprovalsParams {
  * one conditional statement, so one that is being approved right now is either
  * withdrawn or runs, never both.
  */
-export function withdrawApprovals(
-  _tx: Tx,
-  _params: WithdrawApprovalsParams,
+export async function withdrawApprovals(
+  tx: Tx,
+  { instanceId, as, target }: WithdrawApprovalsParams,
 ): Promise<string[]> {
-  throw new Error("withdrawApprovals is not built yet");
+  const now = new Date();
+  const caught = await tx.approval.updateManyAndReturn({
+    where: {
+      instanceId,
+      status: "pending",
+      expiresAt: { gt: now },
+      ...("replyIds" in target
+        ? { messageId: { in: target.replyIds } }
+        : { id: target.approvalId }),
+    },
+    data: { status: as, decidedAt: now },
+    select: { id: true, messageId: true },
+  });
+  await touchMessages(tx, {
+    instanceId,
+    ids: caught.flatMap(({ messageId }) => messageId ?? []),
+  });
+  return caught.map(({ id }) => id);
 }

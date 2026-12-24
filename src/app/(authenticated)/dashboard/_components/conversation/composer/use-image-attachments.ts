@@ -1,9 +1,12 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import {
+  MAX_MESSAGE_IMAGES,
+  type OutgoingImage,
+} from "~/server/api/routers/conversation/send-message.schema";
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
-const MAX_IMAGES = 5;
+const MAX_FILE_SIZE = 25 * 1024 * 1024;
 export const IMAGE_TYPES = [
   "image/png",
   "image/jpeg",
@@ -11,9 +14,8 @@ export const IMAGE_TYPES = [
   "image/gif",
 ];
 
-export interface ImageAttachment {
+export interface ImageAttachment extends OutgoingImage {
   id: number;
-  url: string;
   name: string;
 }
 
@@ -21,22 +23,30 @@ export interface ImageAttachment {
 const SHRINK_ABOVE = 600 * 1024;
 const MAX_EDGE = 1600;
 
-async function toDataUrl(file: File): Promise<string> {
-  if (file.size <= SHRINK_ABOVE) return readAsDataUrl(file);
-
+async function toOutgoingImage(file: File): Promise<OutgoingImage> {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+  const { width, height } = bitmap;
+  if (file.size <= SHRINK_ABOVE) {
+    bitmap.close();
+    return { data: await readAsDataUrl(file), width, height };
+  }
+
+  const scale = Math.min(1, MAX_EDGE / Math.max(width, height));
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
   const context = canvas.getContext("2d");
-  if (!context) return readAsDataUrl(file);
+  if (!context) throw new Error("No canvas");
   // JPEG has no transparency, which would otherwise turn black.
   context.fillStyle = "white";
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  return canvas.toDataURL("image/jpeg", 0.82);
+  return {
+    data: canvas.toDataURL("image/jpeg", 0.82),
+    width: canvas.width,
+    height: canvas.height,
+  };
 }
 
 function readAsDataUrl(file: File): Promise<string> {
@@ -53,7 +63,7 @@ function getProblem(file: File): string | null {
     return `${file.name} can't be attached. Use a PNG, JPEG, WebP or GIF image.`;
   }
   if (file.size > MAX_FILE_SIZE) {
-    return `${file.name} is over the 5 MB limit.`;
+    return `${file.name} is over the 25 MB limit.`;
   }
   return null;
 }
@@ -76,15 +86,17 @@ export function useImageAttachments(): ImageAttachments {
   const addFiles = useCallback(async (files: File[]) => {
     const problems = files.map(getProblem).filter((p) => p !== null);
     const accepted = files.filter((file) => getProblem(file) === null);
-    const room = Math.max(0, MAX_IMAGES - countRef.current);
+    const room = Math.max(0, MAX_MESSAGE_IMAGES - countRef.current);
     if (accepted.length > room) {
-      problems.push(`You can attach up to ${MAX_IMAGES} images at a time.`);
+      problems.push(
+        `You can attach up to ${MAX_MESSAGE_IMAGES} images at a time.`,
+      );
     }
 
     const results = await Promise.allSettled(
       accepted.slice(0, room).map(async (file) => ({
         id: nextIdRef.current++,
-        url: await toDataUrl(file),
+        ...(await toOutgoingImage(file)),
         name: file.name,
       })),
     );
@@ -94,7 +106,7 @@ export function useImageAttachments(): ImageAttachments {
     const added = results.flatMap((r) =>
       r.status === "fulfilled" ? [r.value] : [],
     );
-    setImages((prev) => [...prev, ...added].slice(0, MAX_IMAGES));
+    setImages((prev) => [...prev, ...added].slice(0, MAX_MESSAGE_IMAGES));
     setProblem(problems.length > 0 ? problems.join(" ") : null);
   }, []);
 

@@ -30,6 +30,7 @@ export function NewAutomation() {
     // means by "5 PM". The same goes for one that hasn't loaded.
     const timezone = getTimezoneOffer(data?.timezone ?? "UTC", deviceTimezone);
     ask({
+      action: { type: "schedule" },
       text: `Set up a scheduled task for this: ${trimmed}${
         timezone
           ? `\n\nMy timezone is ${timezone}. Schedule it in that one, unless I named another.`
@@ -40,13 +41,14 @@ export function NewAutomation() {
 
   return (
     <section>
-      <h2 className="text-base">
-        <Label htmlFor="new-automation" className="text-base font-semibold">
+      <h2 className="text-section">
+        <Label htmlFor="new-automation" className="text-section">
           New automation
         </Label>
       </h2>
-      <p className="text-muted-foreground mt-1 max-w-prose text-sm">
-        Say what should happen and when. Your assistant sets it up in chat.
+      <p className="text-muted-foreground text-row mt-1 max-w-prose">
+        Say what should happen and when. Your assistant sets it up in the
+        conversation.
       </p>
       {data && (
         <div className="mt-4 empty:hidden">
@@ -73,7 +75,7 @@ export function NewAutomation() {
               <Button
                 type="button"
                 variant="ghost"
-                className="text-muted-foreground -mx-3 h-auto min-h-11 max-w-[calc(100%+1.5rem)] justify-start px-3 text-left font-normal whitespace-normal sm:min-h-9"
+                className="text-muted-foreground -mx-3 h-auto min-h-11 max-w-[calc(100%+1.5rem)] justify-start px-3 text-left font-normal whitespace-normal pointer-fine:min-h-9"
                 onClick={() => {
                   setText(example);
                   inputRef.current?.focus();
@@ -84,8 +86,12 @@ export function NewAutomation() {
             </li>
           ))}
         </ul>
-        <Button type="submit" className="mt-3 h-11 sm:h-9" disabled={!trimmed}>
-          Set up in chat
+        <Button
+          type="submit"
+          className="mt-3 h-11 pointer-fine:h-9"
+          disabled={!trimmed}
+        >
+          Set it up
         </Button>
       </form>
     </section>

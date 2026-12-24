@@ -9,11 +9,11 @@ const STEPS = [
   {
     title: "Prepares the calendar change and the email to Priya",
     detail: "You see the exact time, recipient and wording.",
-    status: "Needs your OK",
+    status: "You decide",
   },
   {
     title: "Moves the meeting and sends the email",
-    detail: "What you approved is what runs, unchanged.",
+    detail: "What you approved is what runs, with your edits in it.",
     status: "After approval",
   },
   {
@@ -50,7 +50,7 @@ export function ExampleSection() {
               <p
                 className={cn(
                   "shrink-0 text-sm",
-                  status === "Needs your OK"
+                  status === "You decide"
                     ? "text-signal font-medium"
                     : "text-muted-foreground",
                 )}

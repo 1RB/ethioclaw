@@ -4,13 +4,14 @@ import Link from "next/link";
 import { trpc } from "~/clients/trpc";
 import { ErrorBoundary } from "~/components/core/error-boundary";
 import { ErrorDisplay } from "~/components/core/error-display";
+import { NotificationSettings } from "../../_components/notifications/notification-settings";
+import { LogOutButton } from "../../_components/shell/log-out-button";
+import { AdvancedSettings } from "./advanced-settings";
+import { AppearanceSettings } from "./appearance-settings";
 import { ApprovalSettings } from "./approval-settings";
-import { DangerZone } from "./danger-zone";
-import { ModelSettings } from "./model-settings";
 import { SettingsPageSkeleton } from "./settings-page.skeleton";
 import { TelegramSettings } from "./telegram-settings";
 import { TimezoneSettings } from "./timezone-settings";
-import { UsageSettings } from "./usage-settings";
 
 export function SettingsPageClient() {
   const { data, isLoading, error, refetch } =
@@ -30,7 +31,7 @@ export function SettingsPageClient() {
   const instance = data?.instance;
   if (!data || !instance) {
     return (
-      <p className="text-muted-foreground text-sm">
+      <p className="text-muted-foreground text-row">
         You don&apos;t have an assistant yet.{" "}
         <Link
           href="/dashboard"
@@ -43,27 +44,30 @@ export function SettingsPageClient() {
   }
 
   return (
-    <div className="divide-border divide-y">
-      <ErrorBoundary>
-        <ApprovalSettings currentMode={instance.approvalMode} />
-      </ErrorBoundary>
-      <ErrorBoundary>
-        <ModelSettings currentModel={instance.anthropicModel} />
-      </ErrorBoundary>
-      <ErrorBoundary>
-        <TimezoneSettings currentTimezone={data.timezone} />
-      </ErrorBoundary>
-      {data.telegramConfigured && (
+    <>
+      <div className="divide-border divide-y">
         <ErrorBoundary>
-          <TelegramSettings />
+          <ApprovalSettings currentMode={instance.approvalMode} />
         </ErrorBoundary>
-      )}
-      <ErrorBoundary>
-        <UsageSettings />
-      </ErrorBoundary>
-      <ErrorBoundary>
-        <DangerZone />
-      </ErrorBoundary>
-    </div>
+        <ErrorBoundary>
+          <NotificationSettings />
+        </ErrorBoundary>
+        {data.telegramConfigured && (
+          <ErrorBoundary>
+            <TelegramSettings />
+          </ErrorBoundary>
+        )}
+        <ErrorBoundary>
+          <TimezoneSettings currentTimezone={data.timezone} />
+        </ErrorBoundary>
+        <ErrorBoundary>
+          <AppearanceSettings />
+        </ErrorBoundary>
+        <AdvancedSettings currentModel={instance.anthropicModel} />
+      </div>
+      <div className="mt-4">
+        <LogOutButton />
+      </div>
+    </>
   );
 }

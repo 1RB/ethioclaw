@@ -17,21 +17,21 @@ export function CrewRow({ member, onEdit }: CrewRowProps) {
           {member.emoji}
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-base leading-6 break-words">{member.name}</h2>
-          <p className="text-muted-foreground text-sm break-words">
+          <h2 className="text-section leading-6 break-words">{member.name}</h2>
+          <p className="text-muted-foreground text-row break-words">
             {member.role}
           </p>
         </div>
         <Button
           variant="ghost"
-          className="h-11 sm:h-9"
+          className="h-11 pointer-fine:h-9"
           onClick={onEdit}
           aria-label={`Edit ${member.name}`}
         >
           Edit
         </Button>
       </div>
-      <div className="mt-3 sm:pl-11">
+      <div className="mt-3 @xl:pl-11">
         <CrewAskForm name={member.name} />
       </div>
     </li>

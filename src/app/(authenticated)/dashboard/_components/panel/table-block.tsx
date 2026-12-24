@@ -30,7 +30,10 @@ export function TableBlock({ columns, rows }: TableBlockProps) {
       <TableBody>
         {rows.length === 0 && (
           <TableRow className="hover:bg-transparent">
-            <TableCell colSpan={columns.length} className="text-muted-foreground pl-0">
+            <TableCell
+              colSpan={columns.length}
+              className="text-muted-foreground pl-0"
+            >
               No rows yet
             </TableCell>
           </TableRow>

@@ -34,7 +34,7 @@ export function ListBlock({ items }: ListBlockProps) {
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:bg-accent focus-visible:ring-ring -mx-2 flex min-h-11 items-start gap-3 rounded-md px-2 py-2 transition-colors outline-none focus-visible:ring-2 md:min-h-9"
+                className="hover:bg-accent focus-visible:ring-ring -mx-2 flex min-h-11 items-start gap-3 rounded-md px-2 py-2 transition-colors outline-none focus-visible:ring-2 pointer-fine:min-h-9"
               >
                 {content}
               </a>

@@ -11,7 +11,11 @@ import { TextBlock } from "./text-block";
 
 interface PanelBodyProps {
   blocks: PanelBlock[];
-  onCheck?: (blockIndex: number, itemIndex: number, item: ChecklistItem) => void;
+  onCheck?: (
+    blockIndex: number,
+    itemIndex: number,
+    item: ChecklistItem,
+  ) => void;
   disabled?: boolean;
 }
 
@@ -36,7 +40,11 @@ export function PanelBody({ blocks, onCheck, disabled }: PanelBodyProps) {
         return <BarsBlock items={block.items} unit={block.unit} />;
       case "progress":
         return (
-          <ProgressBlock label={block.label} value={block.value} max={block.max} />
+          <ProgressBlock
+            label={block.label}
+            value={block.value}
+            max={block.max}
+          />
         );
       case "table":
         return <TableBlock columns={block.columns} rows={block.rows} />;
@@ -46,7 +54,7 @@ export function PanelBody({ blocks, onCheck, disabled }: PanelBodyProps) {
   };
 
   return (
-    <div className="min-w-0 space-y-5 text-sm">
+    <div className="text-row min-w-0 space-y-5">
       {blocks.map((block, index) => (
         <div key={`${index}-${block.type}`} className="min-w-0">
           {renderBlock(block, index)}

@@ -1,13 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import type { z } from "zod";
 import { trpc } from "~/clients/trpc";
 import {
   showSuccessToast,
   trpcToastOnError,
 } from "~/components/core/toast-notifications";
-import { Button } from "~/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -15,7 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
-import { Spinner } from "~/components/ui/spinner";
 import { allowedModelSchema } from "~/server/api/routers/trustclaw/createInstance.schema";
 import { SettingsSection } from "./settings-section";
 
@@ -45,20 +42,26 @@ const MODELS: { value: AllowedModel; label: string; description: string }[] = [
 ];
 
 export function ModelSettings({ currentModel }: { currentModel: string }) {
-  const [selectedModel, setSelectedModel] = useState<AllowedModel>(() =>
-    allowedModelSchema
-      .catch("accounts/fireworks/models/kimi-k2p6")
-      .parse(currentModel),
-  );
   const utils = trpc.useUtils();
   const updateSettings = trpc.trustclaw.updateSettings.useMutation({
     onError: trpcToastOnError,
     onSuccess: () => utils.trustclaw.getInstance.invalidate(),
   });
 
-  const handleSave = async () => {
+  const current = allowedModelSchema
+    .catch("accounts/fireworks/models/kimi-k2p6")
+    .parse(currentModel);
+  // Shows the choice at once, and falls back to the old one if saving fails
+  const selected =
+    (updateSettings.isPending
+      ? updateSettings.variables.anthropicModel
+      : undefined) ?? current;
+
+  const handleChange = async (value: string) => {
+    const model = allowedModelSchema.safeParse(value);
+    if (!model.success || model.data === current) return;
     try {
-      await updateSettings.mutateAsync({ anthropicModel: selectedModel });
+      await updateSettings.mutateAsync({ anthropicModel: model.data });
       showSuccessToast("Model updated");
     } catch {
       // trpcToastOnError already told the user
@@ -71,11 +74,9 @@ export function ModelSettings({ currentModel }: { currentModel: string }) {
       description="The AI model that powers your assistant."
     >
       <Select
-        value={selectedModel}
-        onValueChange={(value) => {
-          const model = allowedModelSchema.safeParse(value);
-          if (model.success) setSelectedModel(model.data);
-        }}
+        value={selected}
+        disabled={updateSettings.isPending}
+        onValueChange={(value) => void handleChange(value)}
       >
         <SelectTrigger aria-label="Model" className="h-11! w-full">
           <SelectValue />
@@ -85,7 +86,7 @@ export function ModelSettings({ currentModel }: { currentModel: string }) {
             <SelectItem
               key={model.value}
               value={model.value}
-              className="min-h-11 sm:min-h-9"
+              className="min-h-11 pointer-fine:min-h-9"
             >
               <span>{model.label}</span>
               <span className="text-muted-foreground ml-2">
@@ -95,15 +96,6 @@ export function ModelSettings({ currentModel }: { currentModel: string }) {
           ))}
         </SelectContent>
       </Select>
-      <Button
-        variant="outline"
-        className="mt-3 h-11 sm:h-9"
-        disabled={selectedModel === currentModel || updateSettings.isPending}
-        onClick={() => void handleSave()}
-      >
-        {updateSettings.isPending && <Spinner />}
-        Save
-      </Button>
     </SettingsSection>
   );
 }

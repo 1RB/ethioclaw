@@ -25,7 +25,9 @@ export function Onboarding({
   finishing,
   onComplete,
 }: OnboardingProps) {
-  const [step, setStep] = useState<Step>(hasExistingInstance ? "apps" : "setup");
+  const [step, setStep] = useState<Step>(
+    hasExistingInstance ? "apps" : "setup",
+  );
   const { data: status } = trpc.trustclaw.getStatus.useQuery();
   const telegramConfigured = status?.telegramConfigured ?? false;
   const total = status ? (telegramConfigured ? 3 : 2) : null;

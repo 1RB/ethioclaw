@@ -2,6 +2,7 @@
 // Settings from openclaw: src/agents/pi-extensions/context-pruning/settings.ts:48-65
 import type { ReconstructedMessage } from "../types";
 import { sanitizeString } from "./build-context";
+import { estimateUserChars } from "./estimate-user-content";
 
 const SOFT_TRIM_RATIO = 0.3;
 const HARD_CLEAR_RATIO = 0.5;
@@ -19,20 +20,7 @@ interface PruneResult {
 }
 
 function estimateMessageChars(msg: ReconstructedMessage): number {
-  if (msg.role === "user") {
-    if (typeof msg.content === "string") {
-      return msg.content.length;
-    }
-    let chars = 0;
-    for (const part of msg.content) {
-      if (part.type === "text") {
-        chars += part.text.length;
-      } else if (part.type === "image") {
-        chars += part.image.length;
-      }
-    }
-    return chars;
-  }
+  if (msg.role === "user") return estimateUserChars(msg.content);
   if (msg.role === "assistant") {
     if (typeof msg.content === "string") {
       return msg.content.length;
@@ -112,7 +100,12 @@ export function pruneContext(
 
           msg.content[j] = {
             ...part,
-            output: { type: "text" as const, value: sanitizeString(`${head}\n...[trimmed ${trimmedChars} chars]...\n${tail}`) },
+            output: {
+              type: "text" as const,
+              value: sanitizeString(
+                `${head}\n...[trimmed ${trimmedChars} chars]...\n${tail}`,
+              ),
+            },
           };
           prunedCount++;
         }

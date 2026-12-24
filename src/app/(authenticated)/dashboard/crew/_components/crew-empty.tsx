@@ -9,8 +9,8 @@ interface CrewEmptyProps {
 export function CrewEmpty({ onPick }: CrewEmptyProps) {
   return (
     <div>
-      <h2 className="text-base">Start with one of these</h2>
-      <p className="text-muted-foreground mt-1 text-sm">
+      <h2 className="text-section">Start with one of these</h2>
+      <p className="text-muted-foreground text-row mt-1">
         You can change anything before adding them.
       </p>
       <ul className="divide-border border-border mt-4 divide-y border-y">
@@ -19,16 +19,16 @@ export function CrewEmpty({ onPick }: CrewEmptyProps) {
             <button
               type="button"
               onClick={() => onPick(template)}
-              className="hover:bg-muted focus-visible:ring-ring flex w-full items-center gap-3 rounded-md py-4 text-left transition-colors outline-none focus-visible:ring-2 sm:px-2"
+              className="hover:bg-muted focus-visible:ring-ring flex w-full items-center gap-3 rounded-md py-4 text-left transition-colors outline-none focus-visible:ring-2 @xl:px-2"
             >
               <span aria-hidden className="w-8 shrink-0 text-2xl leading-8">
                 {template.emoji}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium">
+                <span className="text-row block font-medium">
                   {template.name}
                 </span>
-                <span className="text-muted-foreground block text-sm">
+                <span className="text-muted-foreground text-row block">
                   {template.role}
                 </span>
               </span>

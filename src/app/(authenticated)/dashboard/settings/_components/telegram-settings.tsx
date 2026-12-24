@@ -50,12 +50,12 @@ export function TelegramSettings() {
     >
       {isLinked ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm font-medium">Connected</p>
+          <p className="text-row font-medium">Connected</p>
           <AlertDialog
             trigger={
               <Button
                 variant="outline"
-                className="h-11 sm:h-9"
+                className="h-11 pointer-fine:h-9"
                 disabled={unlinkTelegram.isPending}
               >
                 Disconnect
@@ -73,13 +73,13 @@ export function TelegramSettings() {
       ) : (
         <div className="space-y-3">
           {isExpired && (
-            <p role="status" className="text-sm">
+            <p role="status" className="text-row">
               That link expired before it was used.
             </p>
           )}
           <Button
             variant="outline"
-            className="h-11 sm:h-9"
+            className="h-11 pointer-fine:h-9"
             disabled={isCreating}
             onClick={() => void createLink()}
           >

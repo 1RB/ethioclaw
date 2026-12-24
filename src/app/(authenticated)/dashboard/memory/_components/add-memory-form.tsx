@@ -38,7 +38,7 @@ export function AddMemoryForm() {
     try {
       await addMemory.mutateAsync(values);
       form.reset();
-      showSuccessToast("Remembered");
+      showSuccessToast("Memory added");
     } catch {
       // trpcToastOnError already told the user
     }
@@ -65,11 +65,11 @@ export function AddMemoryForm() {
         />
         <Button
           type="submit"
-          className="mt-3 h-11 sm:h-9"
+          className="mt-3 h-11 pointer-fine:h-9"
           disabled={addMemory.isPending}
         >
           {addMemory.isPending && <Spinner />}
-          Remember this
+          Add
         </Button>
       </form>
     </Form>

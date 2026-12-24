@@ -10,11 +10,11 @@ interface ToolkitLogoProps {
 export function ToolkitLogo({ name, logo }: ToolkitLogoProps) {
   const [failed, setFailed] = useState(false);
 
-  if (failed) {
+  if (failed || !logo) {
     return (
       <span
         aria-hidden
-        className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-lg text-sm font-medium"
+        className="bg-muted text-muted-foreground text-row flex size-10 shrink-0 items-center justify-center rounded-lg font-medium"
       >
         {name.charAt(0).toUpperCase()}
       </span>

@@ -5,6 +5,7 @@ import { requireInstance } from "../_components/require-instance";
 import { PageFrame } from "../_components/shell/page-frame";
 import { AutomationsSkeleton } from "./_components/automations.skeleton";
 import { BriefCard } from "./_components/brief-card";
+import { getDailyCheck } from "./_components/get-daily-check";
 import { NewAutomation } from "./_components/new-automation";
 import { TaskList } from "./_components/task-list";
 
@@ -21,7 +22,7 @@ export default async function Page() {
         description="Work your assistant does on a schedule, without being asked."
       >
         <HydrationGate fallback={<AutomationsSkeleton />}>
-          <div className="space-y-12">
+          <div className="space-y-9">
             <ErrorBoundary>
               <BriefCard />
             </ErrorBoundary>
@@ -29,7 +30,7 @@ export default async function Page() {
               <NewAutomation />
             </ErrorBoundary>
             <ErrorBoundary>
-              <TaskList />
+              <TaskList dailyCheck={getDailyCheck()} />
             </ErrorBoundary>
           </div>
         </HydrationGate>

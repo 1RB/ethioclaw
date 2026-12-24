@@ -63,7 +63,7 @@ export function DangerZone() {
         <DialogTrigger asChild>
           <Button
             variant="outline"
-            className="text-destructive hover:text-destructive h-11 sm:h-9"
+            className="text-destructive hover:text-destructive h-11 pointer-fine:h-9"
           >
             Delete assistant
           </Button>
@@ -72,8 +72,8 @@ export function DangerZone() {
           <DialogHeader>
             <DialogTitle>Delete your assistant?</DialogTitle>
             <DialogDescription>
-              Messages, memories, crew, scheduled tasks and settings are
-              deleted for good. This can&apos;t be undone.
+              Messages, memories, crew, scheduled tasks and settings are deleted
+              for good. This can&apos;t be undone.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-4">
@@ -93,7 +93,7 @@ export function DangerZone() {
             <DialogClose asChild>
               <Button
                 variant="ghost"
-                className="h-11 sm:h-9"
+                className="h-11 pointer-fine:h-9"
                 disabled={deleteInstance.isPending}
               >
                 Cancel
@@ -101,7 +101,7 @@ export function DangerZone() {
             </DialogClose>
             <Button
               variant="destructive"
-              className="h-11 sm:h-9"
+              className="h-11 pointer-fine:h-9"
               disabled={
                 confirmText !== CONFIRM_TEXT || deleteInstance.isPending
               }

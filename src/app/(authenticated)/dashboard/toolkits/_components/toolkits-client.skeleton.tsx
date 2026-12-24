@@ -2,7 +2,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 
 export function ToolkitsClientSkeleton() {
   return (
-    <ul className="grid sm:grid-cols-2 sm:gap-x-10">
+    <ul className="grid @xl:grid-cols-2 @xl:gap-x-10">
       {Array.from({ length: 12 }, (_, i) => (
         <li
           key={i}

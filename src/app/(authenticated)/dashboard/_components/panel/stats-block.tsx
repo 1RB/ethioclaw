@@ -5,7 +5,9 @@ type StatsBlockProps = Pick<Extract<PanelBlock, { type: "stats" }>, "items">;
 
 export function StatsBlock({ items }: StatsBlockProps) {
   return (
-    <dl className={cn("grid gap-x-6 gap-y-4", items.length > 1 && "grid-cols-2")}>
+    <dl
+      className={cn("grid gap-x-6 gap-y-4", items.length > 1 && "grid-cols-2")}
+    >
       {items.map(({ label, value, note }, i) => (
         <div key={`${i}-${label}`} className="min-w-0">
           <dt className="text-muted-foreground break-words">{label}</dt>
@@ -13,7 +15,7 @@ export function StatsBlock({ items }: StatsBlockProps) {
             {value}
           </dd>
           {note && (
-            <dd className="text-muted-foreground mt-0.5 text-xs break-words">
+            <dd className="text-muted-foreground text-detail mt-0.5 break-words">
               {note}
             </dd>
           )}

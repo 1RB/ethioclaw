@@ -31,7 +31,7 @@ export function StepFrame({
       <div className="flex items-center justify-between">
         <AgentMark size={28} />
         {total !== null && (
-          <p className="text-muted-foreground text-sm tabular-nums">
+          <p className="text-muted-foreground text-row tabular-nums">
             Step {position} of {total}
           </p>
         )}
@@ -43,7 +43,9 @@ export function StepFrame({
       >
         {title}
       </h1>
-      <p className="text-muted-foreground mt-3 leading-relaxed">{description}</p>
+      <p className="text-muted-foreground mt-3 leading-relaxed">
+        {description}
+      </p>
       <div className="mt-8">{children}</div>
     </div>
   );

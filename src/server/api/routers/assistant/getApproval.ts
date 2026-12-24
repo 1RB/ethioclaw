@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { protectedProcedure } from "~/server/api/trpc";
 import { db } from "~/server/clients/db";
 import { describeApp } from "../trustclaw/agent/approvals/describe-app";
+import { stripLegacyTitle } from "../trustclaw/agent/approvals/strip-legacy-title";
 import { toPlainRecordSafe } from "../trustclaw/agent/context/build-context";
 import { getApprovalState, INTERRUPTED_MESSAGE } from "./get-approval-state";
 import { getApprovalInput } from "./getApproval.schema";
@@ -38,18 +39,24 @@ export const getApproval = protectedProcedure
       approval;
     const rest = {
       ...approvalRow,
+      title: stripLegacyTitle(approval.title, approval.slugs),
       app: describeApp(approval.slugs),
       wasEdited: originalInput !== null,
       decidedAt,
     };
-    const state = getApprovalState({ status, expiresAt, decidedAt });
+    const state = getApprovalState({
+      status,
+      expiresAt,
+      decidedAt,
+      error: approval.error,
+    });
     const callInput = toPlainRecordSafe(approval.input);
     if (state === "interrupted") {
       return {
         ...rest,
         input: callInput,
         status: "failed" as const,
-        error: INTERRUPTED_MESSAGE,
+        error: approval.error ?? INTERRUPTED_MESSAGE,
       };
     }
     return { ...rest, input: callInput, status: state };

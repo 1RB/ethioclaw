@@ -2,36 +2,37 @@ import type { Components } from "react-markdown";
 import { isHttpUrl } from "../../panel/is-http-url";
 
 const LINK =
-  "focus-visible:ring-ring decoration-muted-foreground/60 hover:decoration-foreground rounded-sm underline underline-offset-4 transition-colors outline-none [overflow-wrap:anywhere] focus-visible:ring-2";
+  "text-bubble-link focus-visible:ring-ring rounded-sm underline decoration-1 underline-offset-2 outline-none [overflow-wrap:anywhere] focus-visible:ring-2";
+const HEADING = "text-bubble mt-4 mb-1 font-semibold tracking-normal";
 
 export const MARKDOWN_COMPONENTS: Components = {
-  h1: ({ children }) => <h2 className="mt-6 mb-2 text-xl">{children}</h2>,
-  h2: ({ children }) => <h2 className="mt-6 mb-2 text-lg">{children}</h2>,
-  h3: ({ children }) => <h3 className="mt-5 mb-2 text-base">{children}</h3>,
-  h4: ({ children }) => <h4 className="mt-4 mb-1 text-base">{children}</h4>,
-  h5: ({ children }) => <h5 className="mt-4 mb-1 text-base">{children}</h5>,
-  h6: ({ children }) => <h6 className="mt-4 mb-1 text-base">{children}</h6>,
-  p: ({ children }) => <p className="my-3">{children}</p>,
+  h1: ({ children }) => <h3 className={HEADING}>{children}</h3>,
+  h2: ({ children }) => <h3 className={HEADING}>{children}</h3>,
+  h3: ({ children }) => <h3 className={HEADING}>{children}</h3>,
+  h4: ({ children }) => <h4 className={HEADING}>{children}</h4>,
+  h5: ({ children }) => <h5 className={HEADING}>{children}</h5>,
+  h6: ({ children }) => <h6 className={HEADING}>{children}</h6>,
+  p: ({ children }) => <p className="my-2">{children}</p>,
   ul: ({ children }) => (
-    <ul className="marker:text-muted-foreground my-3 list-disc space-y-1.5 pl-6">
+    <ul className="marker:text-bubble-them-muted my-2 list-disc space-y-1 pl-5">
       {children}
     </ul>
   ),
   ol: ({ children, start }) => (
     <ol
       start={start}
-      className="marker:text-muted-foreground my-3 list-decimal space-y-1.5 pl-6"
+      className="marker:text-bubble-them-muted my-2 list-decimal space-y-1 pl-6"
     >
       {children}
     </ol>
   ),
-  li: ({ children }) => <li className="pl-1 [&>p]:my-1.5">{children}</li>,
+  li: ({ children }) => <li className="[&>p]:my-1">{children}</li>,
   strong: ({ children }) => (
     <strong className="font-semibold">{children}</strong>
   ),
-  hr: () => <hr className="border-border my-6" />,
+  hr: () => <hr className="border-input my-4" />,
   blockquote: ({ children }) => (
-    <blockquote className="border-border text-muted-foreground my-3 border-l-2 pl-4">
+    <blockquote className="border-input text-bubble-them-muted my-2 border-l-2 pl-3">
       {children}
     </blockquote>
   ),
@@ -51,14 +52,14 @@ export const MARKDOWN_COMPONENTS: Components = {
       </a>
     ) : null,
   code: ({ children }) => (
-    <code className="bg-muted rounded px-1.5 py-0.5 font-mono text-sm [overflow-wrap:anywhere]">
+    <code className="bg-background/70 rounded px-1 py-0.5 font-mono text-[0.875em] [overflow-wrap:anywhere]">
       {children}
     </code>
   ),
   pre: ({ children }) => (
     <pre
       tabIndex={0}
-      className="bg-muted focus-visible:ring-ring my-4 overflow-x-auto rounded-lg p-4 leading-relaxed outline-none focus-visible:ring-2 [&_code]:bg-transparent [&_code]:p-0 [&_code]:[overflow-wrap:normal]"
+      className="bg-background/70 focus-visible:ring-ring my-2 overflow-x-auto rounded-lg p-3 text-sm outline-none focus-visible:ring-2 [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[0.8125rem]/5 [&_code]:[overflow-wrap:normal]"
     >
       {children}
     </pre>
@@ -66,18 +67,20 @@ export const MARKDOWN_COMPONENTS: Components = {
   table: ({ children }) => (
     <div
       tabIndex={0}
-      className="focus-visible:ring-ring my-4 overflow-x-auto outline-none focus-visible:ring-2"
+      className="focus-visible:ring-ring my-2 overflow-x-auto outline-none focus-visible:ring-2"
     >
-      <table className="w-full text-left text-sm">{children}</table>
+      <table className="w-full text-left text-sm [overflow-wrap:normal]">
+        {children}
+      </table>
     </div>
   ),
   th: ({ children }) => (
-    <th className="border-border border-b py-2 pr-6 align-bottom font-medium last:pr-0">
+    <th className="border-input border-b py-1.5 pr-4 align-bottom font-medium last:pr-0">
       {children}
     </th>
   ),
   td: ({ children }) => (
-    <td className="border-border min-w-24 border-b py-2 pr-6 align-top last:pr-0">
+    <td className="border-input/60 min-w-20 border-b py-1.5 pr-4 align-top last:pr-0">
       {children}
     </td>
   ),

@@ -4,12 +4,14 @@ import { useState } from "react";
 import { trpc } from "~/clients/trpc";
 import { ErrorDisplay } from "~/components/core/error-display";
 import { Input } from "~/components/ui/input";
+import { useRemovedIds } from "../../_components/undo/use-removed-ids";
 import { LoadMore } from "../../activity/_components/load-more";
 import { MemoryListSkeleton } from "./memory-list.skeleton";
 import { MemoryRow } from "./memory-row";
 
 export function MemoryList() {
   const [search, setSearch] = useState("");
+  const removedIds = useRemovedIds(({ ids }) => ids);
   const {
     data,
     isLoading,
@@ -39,15 +41,17 @@ export function MemoryList() {
     );
   }
 
-  const memories = data?.pages.flatMap((page) => page.items) ?? [];
+  const memories = (data?.pages.flatMap((page) => page.items) ?? []).filter(
+    ({ id }) => !removedIds.has(id),
+  );
   if (memories.length === 0) {
     return (
       <div className="border-border border-t py-8">
-        <h2 className="text-base">Nothing remembered yet</h2>
-        <p className="text-muted-foreground mt-1 max-w-prose text-sm">
+        <h2 className="text-section">No memories yet</h2>
+        <p className="text-muted-foreground text-row mt-1 max-w-prose">
           Add something above, or tell your assistant &ldquo;remember
-          that&hellip;&rdquo; in chat. Good first things: your job, the people
-          you mention often, how you like to be written to.
+          that&hellip;&rdquo;. Good first things: your job, the people you
+          mention often, how you like to be written to.
         </p>
       </div>
     );
@@ -67,8 +71,8 @@ export function MemoryList() {
 
   return (
     <section>
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-muted-foreground text-sm" role="status">
+      <div className="mb-4 flex flex-col gap-2 @xl:flex-row @xl:items-center @xl:justify-between">
+        <p className="text-muted-foreground text-row" role="status">
           {matches.length} {noun}
           {hasNextPage && " so far, more to load"}
         </p>
@@ -78,11 +82,11 @@ export function MemoryList() {
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search memories"
           aria-label="Search memories"
-          className="h-11 sm:h-9 sm:w-64"
+          className="h-11 @xl:w-64 pointer-fine:h-9"
         />
       </div>
       {matches.length === 0 ? (
-        <p className="border-border text-muted-foreground border-t py-6 text-sm break-words">
+        <p className="border-border text-muted-foreground text-row border-t py-6 break-words">
           {hasNextPage
             ? "No match yet. Checking older memories."
             : `Nothing matches "${search.trim()}". Try a different word.`}

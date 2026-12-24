@@ -11,22 +11,25 @@ interface StoredApproval {
   status: ApprovalStatus;
   expiresAt: Date;
   decidedAt: Date | null;
+  /** On a call that is executing: why nobody knows how it ended. */
+  error?: string | null;
 }
 
 /**
  * The stored status plus the two states nothing writes down: a request nobody
- * answered in time, and an approved call whose run was cut off.
+ * answered in time, and an approved call whose run or connection was cut off.
  */
 export function getApprovalState({
   status,
   expiresAt,
   decidedAt,
+  error,
 }: StoredApproval): ApprovalState {
   if (status === "pending" && expiresAt <= new Date()) return "expired";
   if (
     status === "executing" &&
-    decidedAt &&
-    Date.now() - decidedAt.getTime() > EXECUTION_LIMIT_MS
+    (error ??
+      (decidedAt && Date.now() - decidedAt.getTime() > EXECUTION_LIMIT_MS))
   ) {
     return "interrupted";
   }

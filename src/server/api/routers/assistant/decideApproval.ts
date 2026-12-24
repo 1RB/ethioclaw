@@ -1,127 +1,133 @@
 import { TRPCError } from "@trpc/server";
 import { protectedProcedure } from "~/server/api/trpc";
-import { db } from "~/server/clients/db";
-import { createComposioClient } from "~/server/clients/composio";
+import { notifyInstance } from "~/server/push/notify-instance";
+import { ensureAnswered } from "../conversation/ensure-answered";
+import { applyEdits } from "../trustclaw/agent/approvals/apply-edits";
+import { classifyToolCall } from "../trustclaw/agent/approvals/classify-tool-call";
+import { continueAfterApprovals } from "../trustclaw/agent/approvals/continue-after-approvals";
+import { describeEditedCall } from "../trustclaw/agent/approvals/describe-edited-call";
+import { describeRefusal } from "../trustclaw/agent/approvals/describe-refusal";
+import { hashCall } from "../trustclaw/agent/approvals/hash-call";
+import { runHeldCall } from "../trustclaw/agent/approvals/run-held-call";
+import { settleApproval } from "../trustclaw/agent/approvals/settle-approval";
+import { stripLegacyTitle } from "../trustclaw/agent/approvals/strip-legacy-title";
+import { touchMessages } from "../trustclaw/agent/approvals/touch-messages";
 import {
-  deepSanitize,
+  toJsonValue,
   toPlainRecordSafe,
   toPrismaJson,
 } from "../trustclaw/agent/context/build-context";
+import { withInstanceLock } from "../trustclaw/agent/conversation/with-instance-lock";
 import { decideApprovalInput } from "./decideApproval.schema";
-import { getToolFailure } from "./get-tool-failure";
+import { getApprovalState } from "./get-approval-state";
 import { requireInstance } from "./require-instance";
-
-async function runHeldCall(approval: {
-  toolName: string;
-  input: Record<string, unknown>;
-  composioSessionId: string;
-}): Promise<{ output: Record<string, unknown>; error: string | null }> {
-  try {
-    const session = await createComposioClient().use(approval.composioSessionId);
-    const tools = await session.tools();
-    const execute = tools[approval.toolName]?.execute;
-    if (!execute) {
-      return { output: {}, error: "That tool is no longer available" };
-    }
-    const raw: unknown = await execute(approval.input, {
-      toolCallId: crypto.randomUUID(),
-      messages: [],
-    });
-    const output = toPlainRecordSafe(deepSanitize(raw));
-    return { output, error: getToolFailure(output) };
-  } catch (error) {
-    return {
-      output: {},
-      error: error instanceof Error ? error.message : "The action failed",
-    };
-  }
-}
 
 export const decideApproval = protectedProcedure
   .input(decideApprovalInput)
-  .mutation(async ({ ctx, input }) => {
+  .mutation(async ({ ctx, input: { id, decision, expectedHash, edits = [] } }) => {
     const { id: instanceId } = await requireInstance(ctx.session.user.id);
-    const approve = input.decision === "approve";
-
-    // Running the request as it was would ignore what the user just changed.
-    if (input.edits?.length) {
+    if (edits.length > 0 && (decision === "deny" || !expectedHash)) {
       throw new TRPCError({
-        code: "NOT_IMPLEMENTED",
-        message: "Editing a request is not built yet",
+        code: "BAD_REQUEST",
+        message: "Changes need the request they were made to",
       });
     }
 
-    // The status check and the write are one statement, so a double tap or a
-    // second device can never run the same action twice.
-    const { count } = await db.approval.updateMany({
-      where: {
-        id: input.id,
-        instanceId,
-        status: "pending",
-        expiresAt: { gt: new Date() },
-        ...(input.expectedHash && { inputHash: input.expectedHash }),
-      },
-      data: {
-        status: approve ? "executing" : "denied",
-        decidedAt: new Date(),
-      },
-    });
-    if (count === 0) {
-      throw new TRPCError({
-        code: "CONFLICT",
-        message: "This was already decided or has expired",
+    const decided = await withInstanceLock(instanceId, async (tx) => {
+      const approval = await tx.approval.findFirst({
+        where: { id, instanceId },
       });
+      if (!approval) throw new TRPCError({ code: "NOT_FOUND" });
+
+      const stored = toPlainRecordSafe(approval.input);
+      const { input, changes } = applyEdits(stored, edits);
+      const isEdited = changes.length > 0;
+      const { slugs } = classifyToolCall(approval.toolName, input);
+      if (isEdited && slugs.join() !== approval.slugs.join()) {
+        throw new TRPCError({ code: "BAD_REQUEST" });
+      }
+
+      const title = isEdited
+        ? describeEditedCall(approval.slugs, input)
+        : stripLegacyTitle(approval.title, approval.slugs);
+      // The assistant's sentence was about the old version.
+      const callInput =
+        isEdited && "thought" in input ? { ...input, thought: title } : input;
+
+      // The status check and the write are one statement, so a double tap or a
+      // second device can never run the same action twice.
+      const { count } = await tx.approval.updateMany({
+        where: {
+          id,
+          instanceId,
+          status: "pending",
+          expiresAt: { gt: new Date() },
+          inputHash: expectedHash ?? approval.inputHash,
+        },
+        data: {
+          status: decision === "approve" ? "executing" : "denied",
+          decidedAt: new Date(),
+          ...(isEdited && {
+            title,
+            input: toPrismaJson(callInput),
+            inputHash: hashCall(approval.toolName, callInput),
+            originalInput: toPrismaJson(stored),
+          }),
+        },
+      });
+      if (count === 0) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: describeRefusal(getApprovalState(approval)),
+        });
+      }
+
+      const { messageId } = approval;
+      if (messageId) await touchMessages(tx, { instanceId, ids: [messageId] });
+      const { queued } =
+        decision === "deny" && messageId
+          ? await continueAfterApprovals(tx, {
+              instanceId,
+              target: { replyId: messageId },
+            })
+          : { queued: false };
+      return { ...approval, title, input: callInput, changes, queued };
+    });
+
+    if (decision === "deny") {
+      if (decided.queued) ensureAnswered(instanceId);
+      return {
+        status: "denied" as const,
+        error: null,
+        message: {
+          id: `result-${id}`,
+          role: "assistant" as const,
+          content: toJsonValue([
+            { type: "text", text: `Skipped, as you asked: ${decided.title}` },
+          ]),
+        },
+      };
     }
 
-    const approval = await db.approval.findUniqueOrThrow({
-      where: { id: input.id },
-      select: {
-        toolName: true,
-        input: true,
-        title: true,
-        composioSessionId: true,
-      },
+    const run = await runHeldCall(decided);
+    const { error, messageId, queued, content } = await settleApproval({
+      instanceId,
+      approval: decided,
+      run,
+      changes: decided.changes,
     });
-    const callInput = toPlainRecordSafe(approval.input);
 
-    let text = `Skipped, as you asked: ${approval.title}`;
-    let status: "denied" | "approved" | "failed" = "denied";
-    const parts: Array<Record<string, unknown>> = [];
-
-    if (approve) {
-      const { output, error } = await runHeldCall({
-        ...approval,
-        input: callInput,
-      });
-      status = error ? "failed" : "approved";
-      text = error
-        ? `You approved this, but it didn't go through: ${approval.title}. ${error}`
-        : `Done: ${approval.title}`;
-      parts.push({
-        type: "dynamic-tool",
-        toolCallId: `approval-${input.id}`,
-        toolName: approval.toolName,
-        state: "output-available",
-        input: callInput,
-        output: error ? { ...output, successful: false, error } : output,
-      });
-      await db.approval.update({
-        where: { id: input.id },
-        data: { status, error },
-      });
+    if (queued) ensureAnswered(instanceId);
+    if (error) {
+      await notifyInstance({ instanceId, reason: "action_failed", messageId });
     }
-    parts.push({ type: "text", text });
-
-    // Recorded in the thread so the assistant knows the outcome next turn.
-    const message = await db.message.create({
-      data: {
-        instanceId,
-        role: "assistant",
-        content: toPrismaJson(parts),
-        source: "web",
+    return {
+      status: error ? ("failed" as const) : ("approved" as const),
+      error,
+      message: {
+        id: `result-${id}`,
+        role: "assistant" as const,
+        content: toJsonValue(content),
       },
-      select: { id: true, role: true, content: true },
-    });
-
-    return { status, message };
+    };
   });

@@ -10,6 +10,7 @@ import {
   type SaveCrewMemberInput,
 } from "~/server/api/routers/assistant/saveCrewMember.schema";
 import { PageFrame } from "../../_components/shell/page-frame";
+import { useRemovedIds } from "../../_components/undo/use-removed-ids";
 import { CrewEditor } from "./crew-editor";
 import { CrewEmpty } from "./crew-empty";
 import { CrewListSkeleton } from "./crew-list.skeleton";
@@ -23,6 +24,8 @@ export function CrewClient() {
   const { data, isLoading, error, refetch } =
     trpc.assistant.listCrew.useQuery();
 
+  const removedIds = useRemovedIds(({ ids }) => ids);
+  const crew = (data ?? []).filter(({ id }) => !removedIds.has(id));
   const isFull = (data?.length ?? 0) >= MAX_CREW;
 
   const edit = (next: SaveCrewMemberInput) => {
@@ -33,10 +36,11 @@ export function CrewClient() {
   return (
     <PageFrame
       title="Crew"
-      description="Specialists your assistant can hand work to. Give one a task here, or mention them with @ in chat."
+      description="Specialists your assistant can hand work to. Give one a task here, or mention them with @ in the conversation."
       action={
         <Button
-          className="h-11 sm:h-9"
+          variant="ghost"
+          className="text-signal hover:text-signal text-row h-11 px-3"
           disabled={isFull}
           aria-describedby={isFull ? "crew-full" : undefined}
           onClick={() => edit(BLANK_CREW_MEMBER)}
@@ -47,9 +51,9 @@ export function CrewClient() {
       }
     >
       {isFull && (
-        <p id="crew-full" className="mb-6 text-sm">
-          Your crew is full. It can have up to {MAX_CREW} members, so remove
-          one to add someone new.
+        <p id="crew-full" className="text-row mb-6">
+          Your crew is full. It can have up to {MAX_CREW} members, so remove one
+          to add someone new.
         </p>
       )}
       {isLoading ? (
@@ -60,11 +64,11 @@ export function CrewClient() {
           retryText="Try again"
           onRetry={() => void refetch()}
         />
-      ) : !data || data.length === 0 ? (
+      ) : crew.length === 0 ? (
         <CrewEmpty onPick={edit} />
       ) : (
         <ul className="divide-border border-border divide-y border-y">
-          {data.map((member) => (
+          {crew.map((member) => (
             <CrewRow
               key={member.id}
               member={member}

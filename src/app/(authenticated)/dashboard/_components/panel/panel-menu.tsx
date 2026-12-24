@@ -4,17 +4,17 @@ import { useState } from "react";
 import { MoreHorizontal, Pin, PinOff, RefreshCw, Trash2 } from "lucide-react";
 import { trpc } from "~/clients/trpc";
 import type { RouterOutputs } from "~/clients/trpc";
-import { AlertDialog } from "~/components/core/confirm-dialog";
-import { trpcToastOnError } from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "~/components/ui/popover";
+import { lastingClient } from "../undo/lasting-client";
+import { removeWithUndo } from "../undo/remove-with-undo";
 import { useAskAssistant } from "../use-ask-assistant";
 
-const ITEM = "h-11 w-full justify-start font-normal md:h-9";
+const ITEM = "text-row h-11 w-full justify-start font-normal pointer-fine:h-9";
 
 interface PanelMenuProps {
   panel: RouterOutputs["assistant"]["listPanels"][number];
@@ -26,23 +26,23 @@ export function PanelMenu({ panel, onTogglePin }: PanelMenuProps) {
   const [open, setOpen] = useState(false);
   const askAssistant = useAskAssistant();
   const utils = trpc.useUtils();
-  const deletePanel = trpc.assistant.deletePanel.useMutation({
-    onError: trpcToastOnError,
-    onSuccess: async () => {
-      await utils.assistant.listPanels.cancel();
-      utils.assistant.listPanels.setData(undefined, (panels) =>
-        panels?.filter((p) => p.id !== id),
-      );
-      void utils.assistant.listPanels.invalidate();
-    },
-  });
 
-  const handleDelete = async () => {
-    try {
-      await deletePanel.mutateAsync({ id });
-    } catch {
-      // trpcToastOnError already told the user
-    }
+  const handleRefresh = () => {
+    setOpen(false);
+    askAssistant({
+      text: `Refresh ${title}`,
+      action: { type: "panel_refresh", id },
+    });
+  };
+
+  const handleDelete = () => {
+    setOpen(false);
+    removeWithUndo({
+      id,
+      message: "Panel deleted",
+      commit: () => lastingClient.assistant.deletePanel.mutate({ id }),
+      onCommitted: () => void utils.assistant.listPanels.invalidate(),
+    });
   };
 
   return (
@@ -50,29 +50,21 @@ export function PanelMenu({ panel, onTogglePin }: PanelMenuProps) {
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-touch"
           aria-label={`Options for ${title}`}
-          className="text-muted-foreground -mt-2 -mr-2 size-11 md:size-9"
+          className="text-muted-foreground -mt-2.5 -mr-2.5"
         >
           <MoreHorizontal />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-60 p-1">
+      <PopoverContent align="end" className="rounded-control w-64 p-1">
         {refreshPrompt && (
           <>
-            <Button
-              variant="ghost"
-              className={ITEM}
-              onClick={() =>
-                askAssistant({
-                  text: `Refresh the panel "${title}": ${refreshPrompt}`,
-                })
-              }
-            >
+            <Button variant="ghost" className={ITEM} onClick={handleRefresh}>
               <RefreshCw />
               Refresh
             </Button>
-            <p className="text-muted-foreground max-h-24 overflow-y-auto px-3 pb-2 text-xs break-words">
+            <p className="text-muted-foreground text-detail max-h-24 overflow-y-auto px-3 pb-2 break-words">
               Sends: {refreshPrompt}
             </p>
           </>
@@ -86,24 +78,16 @@ export function PanelMenu({ panel, onTogglePin }: PanelMenuProps) {
           }}
         >
           {pinned ? <PinOff /> : <Pin />}
-          {pinned ? "Unpin" : "Pin to top"}
+          {pinned ? "Unpin" : "Pin to Info"}
         </Button>
-        <AlertDialog
-          trigger={
-            <Button
-              variant="ghost"
-              className={`${ITEM} text-destructive hover:text-destructive`}
-            >
-              <Trash2 />
-              Delete
-            </Button>
-          }
-          title={`Delete ${title}?`}
-          description="The panel and anything ticked in it will be removed. You can ask your assistant to build it again."
-          confirmLabel="Delete"
-          isPending={deletePanel.isPending}
-          onConfirm={handleDelete}
-        />
+        <Button
+          variant="ghost"
+          className={`${ITEM} text-destructive hover:text-destructive`}
+          onClick={handleDelete}
+        >
+          <Trash2 />
+          Delete
+        </Button>
       </PopoverContent>
     </Popover>
   );

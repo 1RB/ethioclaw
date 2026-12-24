@@ -1,6 +1,6 @@
 // Adapted from pi-mono: packages/coding-agent/src/core/compaction/compaction.ts:376-438 (cut point algorithm)
 // Adaptive chunking / staged summarization from openclaw: src/agents/compaction.ts:110-129, 244-305
-// Fallback chain from openclaw: src/agents/compaction.ts:176-242
+// Fallback chain from openclaw: src/agents/compaction.ts:176-242, without its last step
 import { generateText } from "ai";
 import { db } from "~/server/clients/db";
 import { resolveModel } from "~/server/clients/ai-model";
@@ -16,11 +16,19 @@ import {
 } from "./prompts";
 import { sanitizeString } from "../context/build-context";
 
+/** One stored row with the messages it is to the model. */
+export interface CompactionEntry {
+  createdAt: Date;
+  messages: ReconstructedMessage[];
+}
+
 interface CompactionParams {
   instanceId: string;
   modelId: string;
-  messages: ReconstructedMessage[];
+  /** Oldest first. */
+  entries: CompactionEntry[];
   keepRecentTokens: number;
+  maxKeptRows: number;
   previousSummary: string | null;
   compactionCount: number;
 }
@@ -34,35 +42,31 @@ interface CompactionResult {
 const ADAPTIVE_CHUNK_THRESHOLD = 100_000;
 const LARGE_TOOL_RESULT_THRESHOLD = 10_000;
 
+/**
+ * The index of the first row to keep. Only whole rows are cut off, since a row
+ * holds calls together with their results. 0 if there is nothing to cut.
+ */
 export function findCutPoint(
-  messages: ReconstructedMessage[],
+  entries: CompactionEntry[],
   keepRecentTokens: number,
+  maxKeptRows: number,
 ): number {
-  if (messages.length <= 2) return 0;
-
-  let accumulatedTokens = 0;
-  let foundCut = false;
-  let rawCutIndex = 0;
-
-  for (let i = messages.length - 1; i >= 0; i--) {
-    accumulatedTokens += estimateMessageTokens(messages[i]!);
-    if (accumulatedTokens >= keepRecentTokens) {
-      rawCutIndex = i;
-      foundCut = true;
-      break;
+  const oldestKept = Math.max(0, entries.length - maxKeptRows);
+  let tokens = 0;
+  for (let i = entries.length - 1; i >= oldestKept; i--) {
+    for (const message of entries[i]!.messages) {
+      tokens += estimateMessageTokens(message);
     }
+    // The newest row stays however long it is.
+    if (tokens >= keepRecentTokens) return Math.min(i + 1, entries.length - 1);
   }
+  return oldestKept;
+}
 
-  if (!foundCut) return 0;
-
-  for (let i = rawCutIndex; i < messages.length; i++) {
-    const msg = messages[i]!;
-    if (msg.role === "user" || msg.role === "assistant") {
-      return i;
-    }
-  }
-
-  return 0;
+/** Without a text there is nothing that could stand for the messages. */
+function requireText(text: string): string {
+  if (!text.trim()) throw new Error("The model returned no summary");
+  return text;
 }
 
 async function summarize(
@@ -73,7 +77,9 @@ async function summarize(
   const model = resolveModel(modelId);
 
   const safeConversation = sanitizeString(conversationText);
-  const safePreviousSummary = previousSummary ? sanitizeString(previousSummary) : null;
+  const safePreviousSummary = previousSummary
+    ? sanitizeString(previousSummary)
+    : null;
 
   let prompt: string;
   if (safePreviousSummary) {
@@ -89,7 +95,7 @@ async function summarize(
     maxOutputTokens: 4_000,
   });
 
-  return result.text;
+  return requireText(result.text);
 }
 
 async function stagedSummarize(
@@ -104,17 +110,9 @@ async function stagedSummarize(
   const firstText = serializeMessages(firstHalf);
   const secondText = serializeMessages(secondHalf);
 
-  const firstSummary = await summarize(
-    modelId,
-    firstText,
-    previousSummary,
-  );
+  const firstSummary = await summarize(modelId, firstText, previousSummary);
 
-  const secondSummary = await summarize(
-    modelId,
-    secondText,
-    firstSummary,
-  );
+  const secondSummary = await summarize(modelId, secondText, firstSummary);
 
   const model = resolveModel(modelId);
   const mergeResult = await generateText({
@@ -129,7 +127,7 @@ async function stagedSummarize(
     maxOutputTokens: 4_000,
   });
 
-  return mergeResult.text;
+  return requireText(mergeResult.text);
 }
 
 function stripLargeToolResults(
@@ -142,7 +140,13 @@ function stripLargeToolResults(
       content: msg.content.map((part) => {
         const outputStr = JSON.stringify(part.output);
         if (outputStr.length > LARGE_TOOL_RESULT_THRESHOLD) {
-          return { ...part, output: { type: "text" as const, value: "[Large tool result omitted]" } };
+          return {
+            ...part,
+            output: {
+              type: "text" as const,
+              value: "[Large tool result omitted]",
+            },
+          };
         }
         return part;
       }),
@@ -153,13 +157,24 @@ function stripLargeToolResults(
 export async function runCompaction(
   params: CompactionParams,
 ): Promise<CompactionResult | null> {
-  const { instanceId, modelId, messages, keepRecentTokens, previousSummary, compactionCount } = params;
+  const {
+    instanceId,
+    modelId,
+    entries,
+    keepRecentTokens,
+    maxKeptRows,
+    previousSummary,
+    compactionCount,
+  } = params;
 
-  const cutIndex = findCutPoint(messages, keepRecentTokens);
-  if (cutIndex <= 0) return null;
+  const cutIndex = findCutPoint(entries, keepRecentTokens, maxKeptRows);
+  const firstKept = entries[cutIndex];
+  if (cutIndex <= 0 || !firstKept) return null;
 
-  const messagesToCompact = messages.slice(0, cutIndex);
-  const keptMessageCount = messages.length - cutIndex;
+  const messagesToCompact = entries
+    .slice(0, cutIndex)
+    .flatMap(({ messages }) => messages);
+  const keptMessageCount = entries.length - cutIndex;
 
   let summary: string;
 
@@ -173,23 +188,17 @@ export async function runCompaction(
         previousSummary,
       );
     } else {
-      summary = await summarize(
-        modelId,
-        conversationText,
-        previousSummary,
-      );
+      summary = await summarize(modelId, conversationText, previousSummary);
     }
   } catch {
     try {
       const stripped = stripLargeToolResults(messagesToCompact);
       const strippedText = serializeMessages(stripped);
-      summary = await summarize(
-        modelId,
-        strippedText,
-        previousSummary,
-      );
-    } catch {
-      summary = `Conversation covered ${messagesToCompact.length} messages. Summary unavailable due to context limits.`;
+      summary = await summarize(modelId, strippedText, previousSummary);
+    } catch (error) {
+      // Nothing is cut off, so nothing is lost. The next run tries again.
+      console.error("[agent] summarizing failed:", error);
+      return null;
     }
   }
 
@@ -206,7 +215,8 @@ export async function runCompaction(
       data: {
         lastCompactionSummary: summary,
         compactionCount: { increment: 1 },
-        lastCompactionAt: new Date(),
+        // Context is loaded from here on, so what was kept stays word for word.
+        lastCompactionAt: firstKept.createdAt,
         tokensAtCompaction: estimatedTokens,
       },
     });

@@ -1,0 +1,40 @@
+import { classifyToolCall } from "../trustclaw/agent/approvals/classify-tool-call";
+import { describeAction } from "../trustclaw/agent/approvals/describe-action";
+import { describeApp } from "../trustclaw/agent/approvals/describe-app";
+
+const BUILT_IN: Record<string, string> = {
+  memory_save: "Saving to memory",
+  memory_search: "Looking through memory",
+  schedule: "Updating your schedule",
+  panel_save: "Building a panel",
+  panel_list: "Checking your panels",
+  suggest_action: "Adding a to-do",
+  brief_publish: "Writing your brief",
+  COMPOSIO_SEARCH_TOOLS: "Looking for the right tool",
+  COMPOSIO_GET_TOOL_SCHEMAS: "Reading how a tool works",
+  COMPOSIO_MANAGE_CONNECTIONS: "Setting up a connection",
+  COMPOSIO_WAIT_FOR_CONNECTIONS: "Waiting for you to connect",
+};
+
+/** The app's own tools that the user never hears of. */
+const SILENT = new Set(["acknowledge", "withdraw_request"]);
+
+/** What a call that is running does, such as "Checking Gmail". */
+export function getLiveLabel(
+  toolName: string,
+  input: Record<string, unknown>,
+): string | null {
+  if (SILENT.has(toolName)) return null;
+  if (toolName === "delegate") {
+    return typeof input.name === "string"
+      ? `${input.name} is working on it`
+      : "Handing work to the crew";
+  }
+  const builtIn = Object.hasOwn(BUILT_IN, toolName) && BUILT_IN[toolName];
+  if (builtIn) return builtIn;
+
+  const { needsApproval, slugs } = classifyToolCall(toolName, input);
+  if (describeAction(slugs) === "Run code") return "Running code";
+  const app = describeApp(slugs).name;
+  return needsApproval ? `Working in ${app}` : `Checking ${app}`;
+}

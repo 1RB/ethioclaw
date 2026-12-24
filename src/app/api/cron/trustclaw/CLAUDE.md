@@ -2,7 +2,7 @@
 
 ## Overview
 
-Vercel Cron hits `GET /api/cron/trustclaw` every minute (configured in `vercel.json`). This endpoint finds due cron jobs, claims them atomically, groups them by instance, and dispatches one `POST /api/cron/trustclaw/execute` invocation per instance for batched execution.
+Vercel Cron hits `GET /api/cron/trustclaw` every minute (configured in `vercel.json`). This endpoint finds due cron jobs, claims them atomically, groups them by instance, and dispatches one `POST /api/cron/trustclaw/execute` invocation per instance for batched execution. The same tick also looks for conversations where something waits although no run is alive, and has `POST /api/cron/trustclaw/answer` answer them.
 
 ## Architecture
 
@@ -27,7 +27,7 @@ GET /api/cron/trustclaw        (route.ts)
               |  4. Runs agent once via after() (background)
               |  5. Releases each job's lock individually (own nextRunAt)
               v
-         runAgent() -> Telegram delivery (if linked)
+         runScheduled() -> Telegram delivery (if linked), else a notification if it waits for an OK
 ```
 
 ## Locking & Concurrency
@@ -42,7 +42,7 @@ Jobs use DB-level locking via atomic `UPDATE ... WHERE` to prevent duplicates:
 | Scenario | How it's handled |
 |---|---|
 | Two concurrent cron invocations | Atomic UPDATE - only one wins per row |
-| Job takes >60s, next tick fires | `nextRunAt=NULL` on claim prevents re-pick |
+| Job takes over a minute, next tick fires | `nextRunAt=NULL` on claim prevents re-pick |
 | Function crashes mid-run | Stale lock reclaimed after 10 minutes |
 | Missed Vercel tick | Job runs once on next tick, schedule resumes |
 | Job disabled while running | Toggle clears lock; running agent's release is a no-op |
@@ -54,9 +54,12 @@ Jobs use DB-level locking via atomic `UPDATE ... WHERE` to prevent duplicates:
 |---|---|
 | `route.ts` | Cron handler - claims jobs, dispatches to execute |
 | `execute/route.ts` | Per-job executor - runs agent via `after()`, releases lock |
+| `answer/route.ts` | Answers what waits for one instance in a fresh process |
+| `authorize.ts` | Checks `CRON_SECRET`, for all three routes |
+| `find-unanswered.ts` | Conversations that need a run although none is alive |
 | `execute/route.schema.ts` | Zod schema for execute endpoint body |
 | `~/server/api/routers/trustclaw/agent/tools/cron-utils.ts` | `computeNextRunAt()`, `validateCronExpression()` |
-| `~/server/api/routers/trustclaw/agent/run.ts` | `runAgent()` - the AI agent loop |
+| `~/server/api/routers/trustclaw/agent/conversation/run-scheduled.ts` | `runScheduled()` - runs beside the conversation, never claims it |
 | `~/server/api/routers/trustclaw/toggleCronJob.ts` | Clears lock when disabling a job |
 | `~/server/api/routers/trustclaw/getCronJobs.ts` | Exposes `lockedAt`, `lastError` to frontend |
 | `prisma/schema.prisma` (`CronJob` model) | `lockedAt`, `lockedBy`, `lastError` fields |

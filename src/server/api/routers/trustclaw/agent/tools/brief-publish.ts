@@ -11,7 +11,7 @@ export function createBriefPublishTool(
   instanceId: string,
 ): Tool<BriefPublishInput, { published: boolean }> {
   return {
-    description: "Publish the user's brief to the top of their Home screen",
+    description: "Publish the user's brief as a card in the thread",
     inputSchema: zodSchema(briefPublishSchema),
     execute: async ({ headline, sections }) => {
       await db.brief.create({

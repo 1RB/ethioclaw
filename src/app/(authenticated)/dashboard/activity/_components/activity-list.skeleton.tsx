@@ -3,7 +3,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 export function ActivityListSkeleton() {
   return (
     <div>
-      <Skeleton className="mb-6 h-11 w-56 sm:h-9" />
+      <Skeleton className="mb-6 h-11 w-56 pointer-fine:h-9" />
       <Skeleton className="mb-3 h-5 w-20" />
       <ul className="divide-border border-border divide-y border-t">
         {Array.from({ length: 6 }, (_, i) => (

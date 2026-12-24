@@ -36,14 +36,18 @@ export function AppsStep({ finishing, onNext }: AppsStepProps) {
         const done = (query.state.data?.statuses ?? [])
           .filter((s) => s.connected)
           .map((s) => s.toolkit);
-        return opened.every((toolkit) => done.includes(toolkit)) ? false : 4_000;
+        return opened.every((toolkit) => done.includes(toolkit))
+          ? false
+          : 4_000;
       },
     },
   );
 
   const connected = new Set([
     ...integrations.filter((i) => i.connected).map((i) => i.toolkit),
-    ...(status?.statuses ?? []).filter((s) => s.connected).map((s) => s.toolkit),
+    ...(status?.statuses ?? [])
+      .filter((s) => s.connected)
+      .map((s) => s.toolkit),
   ]);
 
   return (
@@ -52,7 +56,7 @@ export function AppsStep({ finishing, onNext }: AppsStepProps) {
         <AppsStepSkeleton />
       ) : error ? (
         <div className="border-border border-y py-5">
-          <p className="text-sm">
+          <p className="text-row">
             The app list couldn&apos;t be loaded. Try again, or connect apps
             later from the Apps page.
           </p>
@@ -81,8 +85,8 @@ export function AppsStep({ finishing, onNext }: AppsStepProps) {
           ))}
         </ul>
       )}
-      <p className="text-muted-foreground mt-4 text-sm leading-relaxed">
-        More apps are on the Apps page, or ask for one in chat.
+      <p className="text-muted-foreground text-row mt-4 leading-relaxed">
+        More apps are on the Apps page, or ask your assistant for one.
       </p>
       <Button
         variant={connected.size > 0 ? "default" : "outline"}

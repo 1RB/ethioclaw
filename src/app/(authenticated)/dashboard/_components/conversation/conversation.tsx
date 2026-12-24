@@ -1,11 +1,41 @@
 "use client";
 
+import { useEffect } from "react";
+import { trpc } from "~/clients/trpc";
+import { useOpenFromNotification } from "../notifications/use-open-from-notification";
+import { MessageActions } from "./actions/message-actions";
+import { MessageSheets } from "./actions/message-sheets";
+import { Composer } from "./composer/composer";
+import { Header } from "./header";
+import { SearchOverlay } from "./search/search-overlay";
+import { connectEngine } from "./store/engine";
+import { Thread } from "./thread/thread";
+import { useDeepLink } from "./thread/use-deep-link";
+import { useTitleCount } from "./thread/use-title-count";
+import { VoiceMode } from "./voice/voice-mode";
+
 interface ConversationProps {
   instanceId: string;
   assistantName: string;
 }
 
 /** The whole thread screen: header, thread, waiting bar, composer, and one each of the menu, the sheets, search and voice. */
-export function Conversation(_props: ConversationProps) {
-  return null;
+export function Conversation({ instanceId, assistantName }: ConversationProps) {
+  const utils = trpc.useUtils();
+  useEffect(() => connectEngine(instanceId, utils), [instanceId, utils]);
+  useDeepLink();
+  useOpenFromNotification();
+  useTitleCount();
+
+  return (
+    <div className="relative flex h-full flex-col">
+      <Header assistantName={assistantName} />
+      <Thread assistantName={assistantName} />
+      <Composer />
+      <MessageActions />
+      <MessageSheets />
+      <SearchOverlay />
+      <VoiceMode />
+    </div>
+  );
 }

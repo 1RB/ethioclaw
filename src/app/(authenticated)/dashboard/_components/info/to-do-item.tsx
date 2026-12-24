@@ -10,62 +10,57 @@ import {
 } from "~/components/ui/collapsible";
 
 interface ToDoItemProps {
-  suggestion: RouterOutputs["assistant"]["getHome"]["suggestions"][number];
-  /** True while its prompt waits in chat for its turn. */
-  isQueued: boolean;
+  suggestion: RouterOutputs["assistant"]["getOverview"]["suggestions"][number];
   onRun: () => void;
   onDismiss: () => void;
 }
 
-export function ToDoItem({
-  suggestion,
-  isQueued,
-  onRun,
-  onDismiss,
-}: ToDoItemProps) {
+export function ToDoItem({ suggestion, onRun, onDismiss }: ToDoItemProps) {
   const { title, detail, actionLabel, prompt } = suggestion;
 
   return (
-    <li className="py-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
-        <div className="min-w-0 flex-1 text-sm">
-          <p className="font-medium break-words">{title}</p>
+    <li className="px-4 pt-3 pb-2">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-row font-medium break-words">{title}</p>
           {detail && (
-            <p className="text-muted-foreground mt-1 break-words">{detail}</p>
+            <p className="text-muted-foreground text-detail mt-0.5 break-words">
+              {detail}
+            </p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <Button
-            variant="outline"
-            className="h-11 max-w-full shadow-none md:h-9"
-            disabled={isQueued}
-            onClick={onRun}
-          >
-            <span className="truncate">
-              {isQueued ? "Waiting in chat" : actionLabel}
-            </span>
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-muted-foreground size-11 md:size-9"
-            aria-label={`Dismiss: ${title}`}
-            onClick={onDismiss}
-          >
-            <X />
-          </Button>
-        </div>
+        <Button
+          variant="ghost"
+          size="icon-touch"
+          className="text-muted-foreground -mt-2.5 -mr-3"
+          aria-label={`Dismiss: ${title}`}
+          onClick={onDismiss}
+        >
+          <X className="size-4.5!" />
+        </Button>
       </div>
       <Collapsible>
-        <CollapsibleTrigger
-          aria-label={`What "${actionLabel}" sends for: ${title}`}
-          className="group text-muted-foreground hover:text-foreground focus-visible:ring-ring flex min-h-11 items-center gap-1 rounded-md text-xs transition-colors outline-none focus-visible:ring-2 md:min-h-8"
-        >
-          <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
-          What this sends
-        </CollapsibleTrigger>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3">
+          <Button
+            variant="outline"
+            className="rounded-control text-row h-11 max-w-full shadow-none pointer-fine:h-9"
+            onClick={onRun}
+          >
+            <span className="truncate">{actionLabel}</span>
+          </Button>
+          <CollapsibleTrigger
+            aria-label={`What "${actionLabel}" sends for: ${title}`}
+            className="group text-muted-foreground hover:text-foreground focus-visible:ring-ring text-detail flex min-h-11 items-center gap-1 rounded-md px-1 transition-colors outline-none focus-visible:ring-2"
+          >
+            What this sends
+            <ChevronRight
+              aria-hidden
+              className="size-3.5 transition-transform group-data-[state=open]:rotate-90"
+            />
+          </CollapsibleTrigger>
+        </div>
         <CollapsibleContent>
-          <p className="bg-muted rounded-lg px-3 py-2.5 text-sm break-words whitespace-pre-wrap">
+          <p className="bg-background text-detail rounded-control mt-1 mb-2 px-3 py-2.5 break-words whitespace-pre-wrap">
             {prompt}
           </p>
         </CollapsibleContent>

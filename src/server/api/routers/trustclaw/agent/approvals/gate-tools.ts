@@ -1,14 +1,11 @@
-import { createHash } from "crypto";
-import moment from "moment";
 import type { ToolSet } from "ai";
 import { db } from "~/server/clients/db";
-import { toPlainRecordSafe, toPrismaJson } from "../context/build-context";
+import { toPlainRecordSafe } from "../context/build-context";
 import { classifyToolCall } from "./classify-tool-call";
-import { describeSlug } from "./describe-slug";
+import { createOrReuseApproval } from "./create-or-reuse-approval";
 import type { GateContext } from "./gate-context";
 import { isTaggedReadOnly } from "./is-tagged-read-only";
-
-const APPROVAL_TTL_HOURS = 72;
+import { SKIPPED_CALL } from "./skipped-call";
 
 interface GateToolsParams {
   tools: ToolSet;
@@ -16,10 +13,14 @@ interface GateToolsParams {
   context: GateContext;
 }
 
-function buildTitle(slugs: string[], input: Record<string, unknown>): string {
-  const names = [...new Set(slugs.map(describeSlug))].join(" + ");
-  const thought = typeof input.thought === "string" ? input.thought.trim() : "";
-  return (thought ? `${names}: ${thought}` : names).slice(0, 300);
+/** Read per call, so that switching back to "ask" also stops a run that is going. */
+async function isAutoApproved({ instanceId, guard }: GateContext) {
+  if (guard !== "none") return false;
+  const instance = await db.composioClawInstance.findUnique({
+    where: { id: instanceId },
+    select: { approvalMode: true },
+  });
+  return instance?.approvalMode === "auto";
 }
 
 /**
@@ -29,7 +30,7 @@ function buildTitle(slugs: string[], input: Record<string, unknown>): string {
 export function gateTools({
   tools,
   composioSessionId,
-  context: { instanceId, source },
+  context,
 }: GateToolsParams): ToolSet {
   const gated: ToolSet = {};
 
@@ -44,64 +45,43 @@ export function gateTools({
       ...tool,
       execute: async (...args: Parameters<typeof originalExecute>) => {
         const input = toPlainRecordSafe(args[0]);
+        const { toolCallId } = args[1];
         const { needsApproval, slugs } = classifyToolCall(toolName, input);
         const isRead =
           !needsApproval &&
           (await Promise.all(slugs.map(isTaggedReadOnly))).every(Boolean);
-
-        // The mode is read per call so that switching back to "ask" also stops
-        // a run that is already going.
-        const isAuto =
-          !isRead &&
-          (
-            await db.composioClawInstance.findUnique({
-              where: { id: instanceId },
-              select: { approvalMode: true },
-            })
-          )?.approvalMode === "auto";
-
-        if (isRead || isAuto) {
+        if (isRead) {
+          context.recordEffect(toolCallId, "read");
           // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- passthrough of the provider's untyped result
           return originalExecute(...args);
         }
 
-        const inputHash = createHash("sha256")
-          .update(`${toolName}:${JSON.stringify(input)}`)
-          .digest("hex");
+        const isAuto = await isAutoApproved(context);
+        // Asked last, right before anything happens.
+        if (await context.shouldSkip()) {
+          context.recordEffect(toolCallId, "skipped");
+          return SKIPPED_CALL;
+        }
+        if (isAuto) {
+          context.recordEffect(toolCallId, "change");
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- passthrough of the provider's untyped result
+          return originalExecute(...args);
+        }
 
-        const existing = await db.approval.findFirst({
-          where: {
-            instanceId,
-            inputHash,
-            status: "pending",
-            expiresAt: { gt: new Date() },
-          },
-          select: { id: true, title: true },
+        const held = await createOrReuseApproval(context, {
+          toolName,
+          input,
+          slugs,
+          composioSessionId,
         });
-
-        const approval =
-          existing ??
-          (await db.approval.create({
-            data: {
-              instanceId,
-              toolName,
-              input: toPrismaJson(input),
-              inputHash,
-              title: buildTitle(slugs, input),
-              slugs,
-              composioSessionId,
-              source,
-              expiresAt: moment().add(APPROVAL_TTL_HOURS, "hours").toDate(),
-            },
-            select: { id: true, title: true },
-          }));
-
+        context.recordEffect(toolCallId, held.status);
+        if (held.status === "skipped") return SKIPPED_CALL;
         return {
           status: "approval_required",
-          approvalId: approval.id,
-          title: approval.title,
+          approvalId: held.approvalId,
+          title: held.title,
           message:
-            "NOT executed. The user has been shown an approval card. Do not retry or work around this; tell the user in one sentence what is waiting for their OK.",
+            "NOT executed. The user sees a card with this request and its buttons. Don't retry it, don't work around it and don't mention that it is waiting.",
         };
       },
     };

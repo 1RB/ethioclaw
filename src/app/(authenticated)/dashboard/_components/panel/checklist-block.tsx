@@ -14,7 +14,11 @@ interface ChecklistBlockProps {
   disabled?: boolean;
 }
 
-export function ChecklistBlock({ items, onCheck, disabled }: ChecklistBlockProps) {
+export function ChecklistBlock({
+  items,
+  onCheck,
+  disabled,
+}: ChecklistBlockProps) {
   return (
     <ul>
       {items.map(({ text, done }, i) => {
@@ -34,7 +38,7 @@ export function ChecklistBlock({ items, onCheck, disabled }: ChecklistBlockProps
             {onCheck ? (
               <label
                 className={cn(
-                  "hover:bg-accent -mx-2 flex min-h-11 items-start gap-3 rounded-md px-2 py-3 transition-colors md:min-h-9 md:py-2",
+                  "hover:bg-accent -mx-2 flex min-h-11 items-start gap-3 rounded-md px-2 py-3 transition-colors pointer-fine:min-h-9 pointer-fine:py-2",
                   disabled ? "cursor-not-allowed" : "cursor-pointer",
                 )}
               >

@@ -115,7 +115,7 @@ ${personalityInstruction}
 
 ### Continuity
 
-Your memory persists automatically across conversations. Important facts, preferences, and context are remembered for you. Each conversation starts fresh, but your memories carry over.`;
+Your memory persists automatically. Important facts, preferences, and context are remembered for you. This is one conversation that goes on. Older parts of it are summarized, and your memories carry over.`;
 }
 
 const INSTANCE_SELECT = {

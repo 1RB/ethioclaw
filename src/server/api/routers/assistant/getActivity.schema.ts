@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 export const getActivityInput = z.object({
-  cursor: z.string().datetime().optional(),
+  /** From `nextCursor`. */
+  cursor: z.string().max(200).optional(),
   limit: z.number().min(1).max(100).default(40),
 });
 

@@ -1,8 +1,10 @@
 import type { Prisma } from "~/generated/prisma/client";
 import { delegateRecord } from "../trustclaw/agent/tools/delegate.schema";
-import { describeToolUse } from "./describe-tool-use";
+import { describeToolUse, isSilentTool } from "./describe-tool-use";
 import { activityToolPart } from "./getActivity.schema";
 import { getToolFailure } from "./get-tool-failure";
+
+const RAN_PREFIX = "approval-";
 
 export interface ActivityEntry {
   id: string;
@@ -11,7 +13,8 @@ export interface ActivityEntry {
   failed: boolean;
   /** Set when the call was held for the user's OK instead of running. */
   approvalId: string | null;
-  approved: boolean;
+  /** Set when this is the run of a call the user approved. */
+  ranApprovalId: string | null;
   /** The crew member who did it, or null for the assistant itself. */
   member: string | null;
 }
@@ -22,6 +25,9 @@ export function getActivityEntries(content: Prisma.JsonValue): ActivityEntry[] {
     const parsed = activityToolPart.safeParse(part);
     if (!parsed.success) return [];
     const { toolCallId, toolName, input, output } = parsed.data;
+    if (isSilentTool(toolName) || output.status === "skipped_new_message") {
+      return [];
+    }
     const entry: ActivityEntry = {
       id: toolCallId,
       ...describeToolUse(toolName, input),
@@ -30,7 +36,9 @@ export function getActivityEntries(content: Prisma.JsonValue): ActivityEntry[] {
         output.status === "approval_required"
           ? String(output.approvalId)
           : null,
-      approved: toolCallId.startsWith("approval-"),
+      ranApprovalId: toolCallId.startsWith(RAN_PREFIX)
+        ? toolCallId.slice(RAN_PREFIX.length)
+        : null,
       member: null,
     };
     const crew =
@@ -47,7 +55,7 @@ export function getActivityEntries(content: Prisma.JsonValue): ActivityEntry[] {
           detail,
           failed: outcome === "failed",
           approvalId: approvalId ?? null,
-          approved: false,
+          ranApprovalId: null,
           member,
         }),
       ),

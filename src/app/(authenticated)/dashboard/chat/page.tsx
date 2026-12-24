@@ -1,20 +1,15 @@
-import { trpcServer, HydrateClient } from "~/clients/trpc/server";
-import { ErrorBoundary } from "~/components/core/error-boundary";
-import { HydrationGate } from "~/components/core/hydration-gate";
-import { EthioClawChat } from "../_components/conversation/legacy/trustclaw-chat";
-import { EthioClawChatSkeleton } from "../_components/conversation/legacy/trustclaw-chat.skeleton";
-import { requireInstance } from "../_components/require-instance";
+import { redirect } from "next/navigation";
 
-export default async function Page() {
-  await requireInstance();
-  void trpcServer.api.trustclaw.getHistory.prefetchInfinite({ limit: 10 });
-  void trpcServer.api.trustclaw.getStreamingMessage.prefetch();
+interface PageProps {
+  searchParams: Promise<{ m?: string | string[] }>;
+}
 
-  return (
-    <HydrateClient>
-      <ErrorBoundary>
-        <HydrationGate fallback={<EthioClawChatSkeleton />}><EthioClawChat /></HydrationGate>
-      </ErrorBoundary>
-    </HydrateClient>
+/** The conversation moved to /dashboard. Old links and bookmarks still work. */
+export default async function Page({ searchParams }: PageProps) {
+  const { m } = await searchParams;
+  redirect(
+    typeof m === "string"
+      ? `/dashboard?m=${encodeURIComponent(m)}`
+      : "/dashboard",
   );
 }

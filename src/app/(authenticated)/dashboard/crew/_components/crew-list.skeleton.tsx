@@ -12,7 +12,7 @@ export function CrewListSkeleton() {
               <Skeleton className="h-4 w-3/5" />
             </div>
           </div>
-          <div className="mt-3 sm:pl-11">
+          <div className="mt-3 @xl:pl-11">
             <Skeleton className="h-11 w-full" />
           </div>
         </li>

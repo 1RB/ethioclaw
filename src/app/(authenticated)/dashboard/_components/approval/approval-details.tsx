@@ -1,35 +1,40 @@
-import { describeSlug } from "~/server/api/routers/trustclaw/agent/approvals/describe-slug";
-import { getApprovalFields } from "./get-approval-fields";
+import { ChevronRight } from "lucide-react";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "~/components/ui/collapsible";
+import { ApprovalField } from "./approval-field";
+import type { CardField } from "./get-card-calls";
 
 interface ApprovalDetailsProps {
-  toolName: string;
-  input: Record<string, unknown>;
+  label: string;
+  fields: CardField[];
 }
 
-/** Shows the exact payload that will run: every field, never a summary. */
-export function ApprovalDetails({ toolName, input }: ApprovalDetailsProps) {
-  const calls = getApprovalFields(toolName, input);
+/** The rest of the payload. The closed row names what is in it. */
+export function ApprovalDetails({ label, fields }: ApprovalDetailsProps) {
+  if (fields.length === 0) return null;
 
   return (
-    <div className="space-y-4">
-      {calls.map((call, i) => (
-        <section key={i} className="space-y-2">
-          {/* The card's title already names a single action. */}
-          {calls.length > 1 && (
-            <p className="text-sm font-medium">{describeSlug(call.slug)}</p>
-          )}
-          <dl className="space-y-2 text-sm">
-            {call.fields.map(({ label, value }) => (
-              <div key={label} className="grid gap-x-4 sm:grid-cols-[8rem_1fr]">
-                <dt className="text-muted-foreground break-words first-letter:uppercase">{label}</dt>
-                <dd className="max-h-72 min-w-0 overflow-y-auto break-words whitespace-pre-wrap">
-                  {value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      ))}
-    </div>
+    <Collapsible>
+      <CollapsibleTrigger className="group focus-visible:ring-ring text-muted-foreground hover:text-foreground text-detail -mx-1 flex min-h-11 w-[calc(100%+0.5rem)] items-center gap-1.5 rounded-md px-1 text-left transition-colors outline-none focus-visible:ring-2">
+        <ChevronRight
+          aria-hidden
+          className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90"
+        />
+        <span className="shrink-0 font-medium">{label}</span>
+        <span className="min-w-0 truncate group-data-[state=open]:hidden">
+          {fields.map((field) => field.label).join(", ")}
+        </span>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <dl className="space-y-2.5 pt-1 pb-2">
+          {fields.map((field, i) => (
+            <ApprovalField key={`${i}-${field.label}`} {...field} />
+          ))}
+        </dl>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

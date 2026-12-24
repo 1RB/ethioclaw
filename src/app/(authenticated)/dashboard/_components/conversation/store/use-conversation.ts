@@ -1,19 +1,6 @@
+import { useStore } from "zustand";
 import type { ConversationState } from "../contract";
-
-const EMPTY: ConversationState = {
-  instanceId: "",
-  messages: [],
-  run: null,
-  pending: [],
-  cards: {},
-  openSuggestionIds: [],
-  lastReadAt: null,
-  isOnline: true,
-  isLoading: true,
-  error: null,
-  hasOlder: false,
-  isLoadingOlder: false,
-};
+import { conversationStore } from "./conversation-store";
 
 /**
  * Reads the conversation. Select as little as possible: the state changes on
@@ -22,5 +9,5 @@ const EMPTY: ConversationState = {
 export function useConversation<T>(
   selector: (state: ConversationState) => T,
 ): T {
-  return selector(EMPTY);
+  return useStore(conversationStore, selector);
 }

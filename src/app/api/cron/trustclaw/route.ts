@@ -1,9 +1,12 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { Prisma } from "~/generated/prisma/client";
 import { z } from "zod";
 import { env } from "~/env";
 import { db } from "~/server/clients/db";
+import { handOver } from "~/server/api/routers/trustclaw/agent/conversation/hand-over";
 import { computeNextRunSafe } from "~/server/api/routers/trustclaw/agent/tools/cron-utils";
+import { authorizeCron } from "./authorize";
+import { findUnanswered } from "./find-unanswered";
 
 const LOCK_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -31,25 +34,20 @@ function parseNowOverride(request: Request): Date {
   return parsed;
 }
 
-export async function GET(request: Request) {
-  // Vercel auto-injects CRON_SECRET when crons are declared in vercel.json and
-  // sends `Authorization: Bearer <CRON_SECRET>` on cron-triggered requests.
-  // In dev we allow unauthenticated calls so the local trigger script works.
-  if (env.NODE_ENV !== "development") {
-    // Fail closed before the bearer comparison: if CRON_SECRET is missing
-    // (e.g. env validation was bypassed and the var was never set), the
-    // expected header would interpolate to `Bearer undefined` and accept
-    // anyone sending that literal string. Reject the request outright.
-    if (typeof env.CRON_SECRET !== "string" || env.CRON_SECRET.length === 0) {
-      return new Response("Server misconfigured: CRON_SECRET missing", {
-        status: 503,
-      });
-    }
-    const auth = request.headers.get("authorization") ?? "";
-    if (auth !== `Bearer ${env.CRON_SECRET}`) {
-      return new Response("Unauthorized", { status: 401 });
-    }
+async function answerForgotten(): Promise<void> {
+  try {
+    await Promise.all((await findUnanswered()).map(handOver));
+  } catch (error) {
+    console.error("[cron] looking for unanswered messages failed:", error);
   }
+}
+
+export async function GET(request: Request) {
+  const refusal = authorizeCron(request);
+  if (refusal) return refusal;
+
+  // A slow answer to this must not delay the jobs.
+  after(answerForgotten);
 
   const now = parseNowOverride(request);
   const invocationId = crypto.randomUUID();
@@ -88,7 +86,9 @@ export async function GET(request: Request) {
     const values = staleJobs
       .map((job) => {
         const nextRunAt = computeNextRunSafe(job.expression, job.timezone);
-        return nextRunAt ? Prisma.sql`(${job.id}, ${nextRunAt}::timestamptz)` : null;
+        return nextRunAt
+          ? Prisma.sql`(${job.id}, ${nextRunAt}::timestamptz)`
+          : null;
       })
       .filter((v): v is Prisma.Sql => v !== null);
 
@@ -103,7 +103,11 @@ export async function GET(request: Request) {
   }
 
   if (claimedJobs.length === 0) {
-    return NextResponse.json({ dispatched: 0, results: [], now: now.toISOString() });
+    return NextResponse.json({
+      dispatched: 0,
+      results: [],
+      now: now.toISOString(),
+    });
   }
 
   // Group claimed jobs by instanceId for batched execution
@@ -141,7 +145,10 @@ export async function GET(request: Request) {
   const dispatched = results.map((result, i) => ({
     instanceId: entries[i]![0],
     jobIds: entries[i]![1],
-    status: result.status === "fulfilled" && result.value.ok ? "dispatched" : "dispatch_failed",
+    status:
+      result.status === "fulfilled" && result.value.ok
+        ? "dispatched"
+        : "dispatch_failed",
   }));
 
   return NextResponse.json({

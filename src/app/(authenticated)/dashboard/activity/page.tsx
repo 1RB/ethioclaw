@@ -18,7 +18,9 @@ export default async function Page() {
         description="What your assistant has done, and how it went."
       >
         <ErrorBoundary>
-          <HydrationGate fallback={<ActivityListSkeleton />}><ActivityList /></HydrationGate>
+          <HydrationGate fallback={<ActivityListSkeleton />}>
+            <ActivityList />
+          </HydrationGate>
         </ErrorBoundary>
       </PageFrame>
     </HydrateClient>

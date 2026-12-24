@@ -1,13 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import { trpc } from "~/clients/trpc";
 import {
   showSuccessToast,
   trpcToastOnError,
 } from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
-import { Spinner } from "~/components/ui/spinner";
 import { CHOSEN_UTC } from "./account-timezone";
 import { SettingsSection } from "./settings-section";
 import { TimezoneSelect } from "./timezone-select";
@@ -18,27 +16,27 @@ export function TimezoneSettings({
 }: {
   currentTimezone: string;
 }) {
-  const [edited, setEdited] = useState<string | null>(null);
   const deviceTimezone = useDeviceTimezone();
   const utils = trpc.useUtils();
   const current = currentTimezone === CHOSEN_UTC ? "UTC" : currentTimezone;
-  const selected = edited ?? current;
 
   const updateSettings = trpc.trustclaw.updateSettings.useMutation({
     onError: trpcToastOnError,
     onSuccess: async () => {
-      void utils.assistant.getHome.invalidate();
+      void utils.assistant.getOverview.invalidate();
       await utils.trustclaw.getInstance.invalidate();
     },
   });
 
-  const handleSave = async () => {
+  const saving = updateSettings.isPending && updateSettings.variables.timezone;
+  const selected = saving ? (saving === CHOSEN_UTC ? "UTC" : saving) : current;
+
+  const handleChange = async (timezone: string) => {
     try {
       await updateSettings.mutateAsync({
-        timezone: selected === "UTC" ? CHOSEN_UTC : selected,
+        timezone: timezone === "UTC" ? CHOSEN_UTC : timezone,
       });
-      setEdited(null);
-      showSuccessToast("Timezone updated");
+      showSuccessToast("Time zone updated");
     } catch {
       // trpcToastOnError already told the user
     }
@@ -46,34 +44,25 @@ export function TimezoneSettings({
 
   return (
     <SettingsSection
-      title="Timezone"
-      description="Used when you say things like “tomorrow at 9”. Tasks you've already scheduled keep the timezone they were created with."
+      title="Time zone"
+      description="Used when you say things like “tomorrow at 9”. Tasks you've already scheduled keep the time zone they were created with."
     >
       <TimezoneSelect
-        aria-label="Timezone"
+        aria-label="Time zone"
         value={selected}
-        onChange={(event) => setEdited(event.target.value)}
+        disabled={updateSettings.isPending}
+        onChange={(event) => void handleChange(event.target.value)}
       />
-      <div className="mt-3 flex flex-wrap gap-2">
+      {deviceTimezone && deviceTimezone !== selected && (
         <Button
-          variant="outline"
-          className="h-11 sm:h-9"
-          disabled={selected === current || updateSettings.isPending}
-          onClick={() => void handleSave()}
+          variant="ghost"
+          className="text-row mt-1 -ml-3 h-11 px-3 pointer-fine:h-9"
+          disabled={updateSettings.isPending}
+          onClick={() => void handleChange(deviceTimezone)}
         >
-          {updateSettings.isPending && <Spinner />}
-          Save
+          Use this device&apos;s time zone
         </Button>
-        {deviceTimezone && deviceTimezone !== selected && (
-          <Button
-            variant="ghost"
-            className="h-11 sm:h-9"
-            onClick={() => setEdited(deviceTimezone)}
-          >
-            Use this device&apos;s timezone
-          </Button>
-        )}
-      </div>
+      )}
     </SettingsSection>
   );
 }

@@ -8,7 +8,7 @@ type ActivityItem = RouterOutputs["assistant"]["getActivity"]["items"][number];
 const OUTCOMES = {
   done: { label: "Done", className: "text-muted-foreground" },
   failed: { label: "Failed", className: "text-destructive" },
-  held: { label: "Held for your OK", className: "text-muted-foreground" },
+  held: { label: "Waiting for you", className: "text-muted-foreground" },
   running: { label: "Running now", className: "text-muted-foreground" },
   interrupted: { label: "Interrupted", className: "text-destructive" },
   skipped: { label: "Skipped", className: "text-muted-foreground" },
@@ -28,16 +28,16 @@ export function ActivityRow({ item }: { item: ActivityItem }) {
   return (
     <li className="flex items-start justify-between gap-4 py-3">
       <div className="min-w-0">
-        <p className="text-sm font-medium break-words">{item.title}</p>
+        <p className="text-row font-medium break-words">{item.title}</p>
         {item.detail && (
-          <p className="text-muted-foreground mt-0.5 line-clamp-2 text-sm break-words">
+          <p className="text-muted-foreground text-row mt-0.5 line-clamp-2 break-words">
             {item.detail}
           </p>
         )}
         {item.outcome === "interrupted" && (
-          <p className="mt-0.5 text-sm">{INTERRUPTED_MESSAGE}</p>
+          <p className="text-row mt-0.5">{INTERRUPTED_MESSAGE}</p>
         )}
-        <p className="text-muted-foreground mt-1 text-xs">
+        <p className="text-muted-foreground text-detail mt-1">
           <time dateTime={moment(item.at).toISOString()}>
             {moment(item.at).format("h:mm A")}
           </time>
@@ -47,7 +47,7 @@ export function ActivityRow({ item }: { item: ActivityItem }) {
           {item.approved && " · You approved"}
         </p>
       </div>
-      <span className={cn("shrink-0 text-sm", outcome.className)}>
+      <span className={cn("text-row shrink-0", outcome.className)}>
         {outcome.label}
       </span>
     </li>

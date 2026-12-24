@@ -32,13 +32,13 @@ export function UsageDailyTable({ daily }: UsageDailyTableProps) {
           <TableRow>
             <TableHead className="pl-0">Day</TableHead>
             <TableHead className="text-right">Messages</TableHead>
-            <TableHead className="hidden text-right sm:table-cell">
+            <TableHead className="hidden text-right @xl:table-cell">
               Tool calls
             </TableHead>
-            <TableHead className="hidden text-right sm:table-cell">
+            <TableHead className="hidden text-right @xl:table-cell">
               Input
             </TableHead>
-            <TableHead className="hidden text-right sm:table-cell">
+            <TableHead className="hidden text-right @xl:table-cell">
               Output
             </TableHead>
             <TableHead className="pr-0 text-right">All tokens</TableHead>
@@ -53,13 +53,13 @@ export function UsageDailyTable({ daily }: UsageDailyTableProps) {
               <TableCell className="text-right">
                 {formatCount(day.messages)}
               </TableCell>
-              <TableCell className="hidden text-right sm:table-cell">
+              <TableCell className="hidden text-right @xl:table-cell">
                 {formatCount(day.toolCalls)}
               </TableCell>
-              <TableCell className="text-muted-foreground hidden text-right sm:table-cell">
+              <TableCell className="text-muted-foreground hidden text-right @xl:table-cell">
                 {formatCount(day.inputTokens)}
               </TableCell>
-              <TableCell className="text-muted-foreground hidden text-right sm:table-cell">
+              <TableCell className="text-muted-foreground hidden text-right @xl:table-cell">
                 {formatCount(day.outputTokens)}
               </TableCell>
               <TableCell className="pr-0 text-right font-medium">
@@ -72,7 +72,7 @@ export function UsageDailyTable({ daily }: UsageDailyTableProps) {
       {daily.length > COLLAPSED_DAYS && (
         <Button
           variant="ghost"
-          className="-mx-4 mt-2 h-11 sm:h-9"
+          className="-mx-4 mt-2 h-11 pointer-fine:h-9"
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? "Show fewer days" : `Show all ${daily.length} days`}

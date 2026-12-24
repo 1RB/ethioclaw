@@ -10,6 +10,8 @@ import {
 } from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
+import { getPreviousPath } from "../../_components/shell/screen-history";
+import { THREAD_PATH } from "../../_components/shell/screens";
 import { ToolkitLogo } from "./toolkit-logo";
 
 type Toolkit = RouterOutputs["toolkits"]["getToolkits"]["items"][number];
@@ -24,6 +26,8 @@ export function ToolkitRow({ toolkit }: { toolkit: Toolkit }) {
     try {
       const { redirectUrl } = await getAuthLink.mutateAsync({
         toolkit: toolkit.slug,
+        // Opened from the conversation, so signing in ends there too
+        returnTo: getPreviousPath() === THREAD_PATH ? "thread" : "apps",
       });
       if (!/^https?:\/\//i.test(redirectUrl)) {
         showErrorToast("That sign-in link isn't valid");
@@ -41,22 +45,22 @@ export function ToolkitRow({ toolkit }: { toolkit: Toolkit }) {
   return (
     <li className="border-border flex min-h-17 items-center gap-3 border-b py-3">
       <ToolkitLogo name={toolkit.name} logo={toolkit.logo} />
-      <p className="min-w-0 flex-1 truncate text-sm font-medium">
+      <p className="text-row min-w-0 flex-1 truncate font-medium">
         {toolkit.name}
       </p>
       {toolkit.connected ? (
-        <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-sm">
+        <span className="text-muted-foreground text-row flex shrink-0 items-center gap-1.5">
           <Check className="size-4" />
           Connected
         </span>
       ) : toolkit.noAuth ? (
-        <span className="text-muted-foreground shrink-0 text-sm">
+        <span className="text-muted-foreground text-row shrink-0">
           Ready to use
         </span>
       ) : (
         <Button
           variant="outline"
-          className="h-11 sm:h-9"
+          className="h-11 pointer-fine:h-9"
           aria-label={`Connect ${toolkit.name}`}
           disabled={isConnecting}
           onClick={() => void handleConnect()}

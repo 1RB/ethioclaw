@@ -7,20 +7,43 @@ import type {
 } from "ai";
 import { db } from "~/server/clients/db";
 import { toPlainRecordSafe, toPrismaJson } from "./context/build-context";
+import { withInstanceLock, type Tx } from "./conversation/with-instance-lock";
+import { cutAtBubble } from "./cut-at-bubble";
+import { isRefusal } from "./is-refusal";
+import { markWhilePending } from "./mark-while-pending";
 import { HEARTBEAT_MS, type RunStatus } from "./run-status";
+import type { StoredPart } from "./stored-content.schema";
 import {
   toMessageParts,
   toTextParts,
   toToolPart,
   type RecordedCall,
 } from "./to-message-parts";
+import type { ToolEffect } from "./tool-effect.schema";
+
+/** Visits that can't follow the stream see text this late at most. */
+const TEXT_SAVE_MS = 1_500;
+const CLOSE_ATTEMPTS = 3;
+
+/** What the model hears, so that it doesn't simply try again. */
+const MAY_HAVE_RUN =
+  "The connection broke off, so this may have gone through. Don't do it again before you checked or asked the user.";
 
 interface RunRecorderParams {
+  instanceId: string;
   messageId: string;
   runId: string;
-  maxSteps: number;
-  /** Runs once, after the outcome was saved. */
-  onSettled?: () => Promise<void>;
+  /** "complete" for a crew member's row, which has no outcome of its own. */
+  initialStatus?: RunStatus;
+}
+
+export type CloseResult<T> =
+  | { isOwned: true; value: T }
+  /** Something else took the reply out of play. Nothing was written. */
+  | { isOwned: false };
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
@@ -29,33 +52,91 @@ interface RunRecorderParams {
  * one before it, so a late write can't bring back something older.
  */
 export class RunRecorder {
-  private status: RunStatus = "running";
-  private readonly steps: StepResult<ToolSet>[] = [];
-  /** Calls of the current step. A stopped step leaves them here. */
+  readonly steps: StepResult<ToolSet>[] = [];
+  private status: RunStatus;
+  /** Every call that was about to run, in the order they came. */
   private readonly calls = new Map<string, RecordedCall>();
-  private readonly interrupted = new Map<string, RecordedCall>();
+  private readonly running = new Set<Promise<void>>();
+  private readonly whenRecorded = new Map<string, () => Promise<void>>();
+  /** Text of the step that is being written. */
   private text = "";
-  private usage: LanguageModelUsage | null = null;
+  private onBubbleEnd: (() => void) | null = null;
+  private isCut = false;
+  private hasError = false;
+  private isEnding = false;
 
   private queue: Promise<unknown> = Promise.resolve();
   private heartbeat: ReturnType<typeof setInterval> | undefined;
-  private signal: AbortSignal | undefined;
-  private isClosed = false;
-  private readonly handleAbort = () => void this.settle("stopped");
+  private textTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private readonly params: RunRecorderParams) {}
-
-  begin(signal: AbortSignal | undefined) {
-    this.signal = signal;
-    this.heartbeat = setInterval(() => void this.save(), HEARTBEAT_MS);
-    this.heartbeat.unref();
-    // The SDK notices a stop only after its pending read, and says nothing at
-    // all when no step had finished. So the signal itself is what counts.
-    if (signal?.aborted) this.handleAbort();
-    else signal?.addEventListener("abort", this.handleAbort, { once: true });
+  constructor(private readonly params: RunRecorderParams) {
+    this.status = params.initialStatus ?? "running";
   }
 
-  /** Follows a streamed run: its unfinished text, and endings `onFinish` misses. */
+  begin() {
+    this.heartbeat = setInterval(() => void this.save(), HEARTBEAT_MS);
+    this.heartbeat.unref();
+  }
+
+  get hasStarted(): boolean {
+    return this.steps.length > 0 || this.calls.size > 0 || this.text !== "";
+  }
+
+  get isRunningCalls(): boolean {
+    return this.running.size > 0;
+  }
+
+  get isWriting(): boolean {
+    return this.text.trim() !== "";
+  }
+
+  /** Whether the run reached its own end: the last step said something, and didn't fail. */
+  hasFinished(maxSteps: number): boolean {
+    const last = this.steps.at(-1);
+    if (!last || this.hasError || last.finishReason === "error") return false;
+    return last.toolCalls.length === 0 || this.steps.length >= maxSteps;
+  }
+
+  getParts(): StoredPart[] {
+    const finished = new Set(
+      this.steps.flatMap((step) => step.toolCalls.map((c) => c.toolCallId)),
+    );
+    const unfinished = [...this.calls.values()].filter(
+      ({ toolCallId }) => !finished.has(toolCallId),
+    );
+    return [
+      ...toMessageParts(this.steps, this.calls),
+      ...toTextParts(this.text),
+      ...unfinished.map(toToolPart),
+    ];
+  }
+
+  /** Says what a call does, right before it does it. */
+  readonly recordEffect = (toolCallId: string, effect: ToolEffect) => {
+    const call = this.calls.get(toolCallId);
+    if (!call) return;
+    call.effect = effect;
+    // So that an edit made during a long read isn't taken for one after a change.
+    if (call.output === null) void this.save();
+  };
+
+  /** Runs `work` once the output of the call is on the row. */
+  onceRecorded(toolCallId: string, work: () => Promise<void>) {
+    this.whenRecorded.set(toolCallId, work);
+  }
+
+  /** Lets the current bubble finish, then drops what follows and calls `onEnd`. */
+  endAtBubble(onEnd: () => void) {
+    this.onBubbleEnd ??= onEnd;
+  }
+
+  /** From now on no call starts and nothing more is written. */
+  end() {
+    this.isEnding = true;
+    this.isCut = true;
+  }
+
+  /** Follows the stream: its unfinished text and its errors. */
   observe(): StreamTextTransform<ToolSet> {
     return () => {
       const { readable, writable } = new TransformStream<
@@ -63,8 +144,6 @@ export class RunRecorder {
         TextStreamPart<ToolSet>
       >();
       const reader = readable.getReader();
-      let hasFinishedStep = false;
-
       return {
         writable,
         readable: new ReadableStream<TextStreamPart<ToolSet>>({
@@ -72,33 +151,46 @@ export class RunRecorder {
             try {
               const { done, value } = await reader.read();
               if (done) {
-                if (!hasFinishedStep) await this.interrupt();
                 controller.close();
                 return;
               }
-              if (value.type === "text-delta") this.text += value.text;
-              if (value.type === "finish-step") hasFinishedStep = true;
-              controller.enqueue(value);
+              controller.enqueue(this.follow(value));
             } catch (error) {
-              await this.interrupt();
-              // Ending with an error part rather than breaking off tells the
-              // browser what happened, and lets visits that follow along end too.
+              this.hasError = true;
               controller.enqueue({ type: "error", error });
               controller.close();
             }
           },
-          cancel: async (reason) => {
-            await this.settle("stopped");
-            await reader.cancel(reason);
-          },
+          cancel: (reason) => reader.cancel(reason),
         }),
       };
     };
   }
 
+  private follow(part: TextStreamPart<ToolSet>): TextStreamPart<ToolSet> {
+    if (part.type === "error") this.hasError = true;
+    if (part.type !== "text-delta") return part;
+    if (this.isCut) return { ...part, text: "" };
+
+    const kept = this.onBubbleEnd && cutAtBubble(this.text, part.text);
+    if (kept !== null) {
+      const text = kept.slice(this.text.length);
+      this.text = kept;
+      this.isCut = true;
+      this.onBubbleEnd?.();
+      return { ...part, text };
+    }
+    this.text += part.text;
+    this.textTimer ??= setTimeout(() => {
+      this.textTimer = undefined;
+      void this.save();
+    }, TEXT_SAVE_MS);
+    return part;
+  }
+
   /**
    * Records each call before it runs. A call that can't be recorded, because the
-   * save failed or a retry took over, doesn't run.
+   * save failed or the reply belongs to nobody or to another run, doesn't run.
    */
   recordTools(tools: ToolSet): ToolSet {
     const recorded: ToolSet = {};
@@ -119,32 +211,45 @@ export class RunRecorder {
             output: null,
           };
           this.calls.set(toolCallId, call);
-          const isRecorded = await this.save();
-
-          if (!isRecorded || abortSignal?.aborted) {
-            const error = "Stopped before this ran";
-            call.output = { successful: false, error };
-            void this.save();
-            throw new Error(error);
-          }
+          let settle: () => void = () => undefined;
+          const running = new Promise<void>((resolve) => (settle = resolve));
+          this.running.add(running);
 
           try {
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- passthrough of the tool's untyped result
-            const output = await originalExecute(...args);
-            call.output = toPlainRecordSafe(output);
-            // A crew member that is stopped reports only its finished calls.
-            call.interrupted =
-              toolName === "delegate" && abortSignal?.aborted === true;
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-return
-            return output;
-          } catch (error) {
-            // Giving up on a call doesn't undo it at the other end.
-            if (abortSignal?.aborted) call.interrupted = true;
-            else call.output = { successful: false, error: "The tool failed to run" };
-            throw error;
+            const isRecorded = await this.save();
+            if (!isRecorded || this.isEnding || abortSignal?.aborted) {
+              const error = "Stopped before this ran";
+              call.effect = "skipped";
+              call.output = { successful: false, error };
+              throw new Error(error);
+            }
+            try {
+              // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- passthrough of the tool's untyped result
+              const output = await originalExecute(...args);
+              call.output = toPlainRecordSafe(output);
+              // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+              return output;
+            } catch (error) {
+              // Giving up on a call doesn't undo it at the other end, and
+              // neither does a connection that breaks off.
+              const isLost = call.effect === "change" && !isRefusal(error);
+              if (abortSignal?.aborted || isLost) call.interrupted = true;
+              else {
+                call.output = {
+                  successful: false,
+                  error: "The tool failed to run",
+                };
+              }
+              if (isLost) throw new Error(MAY_HAVE_RUN);
+              throw error;
+            }
           } finally {
-            if (call.interrupted) this.interrupted.set(toolCallId, call);
-            void this.save();
+            this.running.delete(running);
+            const isSaved = await this.save();
+            const followUp = this.whenRecorded.get(toolCallId);
+            this.whenRecorded.delete(toolCallId);
+            if (isSaved) await followUp?.();
+            settle();
           }
         },
       };
@@ -154,91 +259,92 @@ export class RunRecorder {
 
   async finishStep(step: StepResult<ToolSet>) {
     this.steps.push(step);
-    for (const { toolCallId } of step.toolCalls) this.calls.delete(toolCallId);
     this.text = "";
     await this.save();
   }
 
-  /** The SDK also calls this for runs that broke off after their first step. */
-  async finish(usage: LanguageModelUsage) {
-    this.usage = usage;
-    this.status = this.isDone()
-      ? "complete"
-      : this.signal?.aborted
-        ? "stopped"
-        : "failed";
-    await this.close();
+  /** Waits for calls that can't be taken back, but not forever. */
+  async settleCalls(limitMs: number): Promise<void> {
+    if (this.running.size === 0) return;
+    await Promise.race([Promise.all([...this.running]), wait(limitMs)]);
   }
 
-  /** Ends the run early: stopped if someone asked for that, otherwise failed. */
-  async interrupt() {
-    await this.settle(this.signal?.aborted ? "stopped" : "failed");
-  }
-
-  private isDone(): boolean {
-    const last = this.steps[this.steps.length - 1];
-    if (!last || last.finishReason === "error") return false;
-    // Tool calls are always followed by another step, up to the limit.
-    return (
-      last.toolCalls.length === 0 || this.steps.length >= this.params.maxSteps
-    );
-  }
-
-
-  private async settle(status: RunStatus) {
-    if (this.status !== "running") {
-      // The caller's process may end right after this.
-      await this.queue;
-      return;
-    }
+  /** Shows how it ended before the calls that are still running have settled. */
+  async mark(status: RunStatus): Promise<void> {
     this.status = status;
-    await this.close();
+    await this.save();
   }
 
-  private async close() {
+  /**
+   * Saves the outcome and does everything that depends on it in one
+   * transaction, so a crash can't leave half of it behind.
+   */
+  async close<T>(
+    status: RunStatus,
+    followUp: (tx: Tx) => Promise<T>,
+  ): Promise<CloseResult<T>> {
+    this.end();
     clearInterval(this.heartbeat);
-    this.signal?.removeEventListener("abort", this.handleAbort);
-    await this.save();
-    if (this.isClosed) return;
-    this.isClosed = true;
-    await this.params.onSettled?.();
+    clearTimeout(this.textTimer);
+    this.status = status;
+    await this.queue;
+
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await withInstanceLock(this.params.instanceId, async (tx) =>
+          (await this.write(tx))
+            ? { isOwned: true, value: await followUp(tx) }
+            : { isOwned: false },
+        );
+      } catch (error) {
+        if (attempt === CLOSE_ATTEMPTS) throw error;
+        await wait(attempt * 500);
+      }
+    }
   }
 
   /** Resolves to whether the row was written. */
-  private save(): Promise<boolean> {
-    const saved = this.queue.then(() => this.write());
+  save(): Promise<boolean> {
+    const saved = this.queue.then(async () => {
+      try {
+        return await this.write(db);
+      } catch (error) {
+        console.error("[agent] saving the run failed:", error);
+        return false;
+      }
+    });
     this.queue = saved;
     return saved;
   }
 
-  private async write(): Promise<boolean> {
-    const { messageId, runId } = this.params;
-    try {
-      const { count } = await db.message.updateMany({
-        // After a retry took over, the row has another runId.
-        where: { id: messageId, runId },
-        data: {
-          content: toPrismaJson([
-            ...toMessageParts(this.steps, this.interrupted),
-            ...[...this.calls.values()].map(toToolPart),
-            ...toTextParts(this.text),
-          ]),
-          runStatus: this.status,
-          heartbeatAt: new Date(),
-          ...(this.usage && {
-            inputTokens: this.usage.inputTokens ?? 0,
-            outputTokens: this.usage.outputTokens ?? 0,
-            cacheReadTokens:
-              this.usage.inputTokenDetails?.cacheReadTokens ?? 0,
-            cacheWriteTokens:
-              this.usage.inputTokenDetails?.cacheWriteTokens ?? 0,
-          }),
-        },
-      });
-      return count > 0;
-    } catch (error) {
-      console.error("[agent] saving the run failed:", error);
-      return false;
-    }
+  private async write(client: Tx): Promise<boolean> {
+    const { instanceId, messageId, runId } = this.params;
+    const parts = this.getParts();
+    const { count } = await client.message.updateMany({
+      // Once the reply was taken out of play, the row has another runId.
+      where: { id: messageId, instanceId, runId },
+      data: {
+        content: toPrismaJson(
+          this.status === "running" ? parts : markWhilePending(parts),
+        ),
+        runStatus: this.status,
+        heartbeatAt: new Date(),
+        ...this.getTokens(),
+      },
+    });
+    return count > 0;
+  }
+
+  private getTokens() {
+    const sum = (read: (usage: LanguageModelUsage) => number | undefined) =>
+      this.steps.reduce((total, { usage }) => total + (read(usage) ?? 0), 0);
+    return {
+      inputTokens: sum((usage) => usage.inputTokens),
+      outputTokens: sum((usage) => usage.outputTokens),
+      cacheReadTokens: sum((usage) => usage.inputTokenDetails?.cacheReadTokens),
+      cacheWriteTokens: sum(
+        (usage) => usage.inputTokenDetails?.cacheWriteTokens,
+      ),
+    };
   }
 }

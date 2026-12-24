@@ -29,7 +29,7 @@ export function TelegramLink({
   };
 
   return (
-    <div className="text-sm">
+    <div className="text-row">
       <Button asChild className="h-11 px-5">
         <a
           href={`https://t.me/${botUsername}?start=${token}`}

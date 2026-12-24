@@ -13,7 +13,8 @@ export const TONES = [
   {
     value: "friendly",
     label: "Friendly",
-    example: "All set, your 3 pm is on Thursday now. Want me to let Priya know?",
+    example:
+      "All set, your 3 pm is on Thursday now. Want me to let Priya know?",
   },
   {
     value: "playful",
@@ -31,23 +32,8 @@ export const TONES = [
   example: string;
 }[];
 
-export const MODELS = [
-  {
-    value: "accounts/fireworks/models/kimi-k2p6",
-    label: "Kimi K2.6 (default)",
-  },
-  { value: "accounts/fireworks/models/kimi-k2p5", label: "Kimi K2.5" },
-  {
-    value: "accounts/fireworks/models/deepseek-v4-pro",
-    label: "DeepSeek V4 Pro",
-  },
-  { value: "accounts/fireworks/models/glm-5p1", label: "GLM 5.1" },
-] as const satisfies readonly {
-  value: SetupStepInput["anthropicModel"];
-  label: string;
-}[];
-
-export const DEFAULT_MODEL = MODELS[0].value;
+/** Changing it is in Settings, under Advanced. */
+export const DEFAULT_MODEL = "accounts/fireworks/models/kimi-k2p6";
 
 export const APP_DESCRIPTIONS: Record<string, string> = {
   gmail: "Read, draft and send email",

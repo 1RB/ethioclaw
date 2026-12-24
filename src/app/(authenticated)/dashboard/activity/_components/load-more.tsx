@@ -53,14 +53,18 @@ export function LoadMore({
       className="flex min-h-11 flex-col items-center justify-center gap-2 py-6"
     >
       {isFetchNextPageError && (
-        <p role="alert" className="text-muted-foreground text-sm">
+        <p role="alert" className="text-muted-foreground text-row">
           The next part didn&apos;t load.
         </p>
       )}
       {isFetchingNextPage ? (
         <Spinner className="text-muted-foreground" />
       ) : (
-        <Button variant="outline" className="h-11 sm:h-9" onClick={onLoadMore}>
+        <Button
+          variant="outline"
+          className="h-11 pointer-fine:h-9"
+          onClick={onLoadMore}
+        >
           {isFetchNextPageError ? "Try again" : "Load more"}
         </Button>
       )}

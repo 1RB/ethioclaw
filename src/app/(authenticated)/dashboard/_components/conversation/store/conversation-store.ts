@@ -1,0 +1,21 @@
+import { createStore } from "zustand/vanilla";
+import type { ConversationState } from "../contract";
+
+export const EMPTY_CONVERSATION: ConversationState = {
+  instanceId: "",
+  messages: [],
+  run: null,
+  pending: [],
+  cards: {},
+  openSuggestionIds: [],
+  lastReadAt: null,
+  isOnline: true,
+  isLoading: true,
+  error: null,
+  hasOlder: false,
+  isLoadingOlder: false,
+};
+
+export const conversationStore = createStore<ConversationState>(
+  () => EMPTY_CONVERSATION,
+);

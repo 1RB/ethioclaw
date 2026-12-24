@@ -1,10 +1,9 @@
 import type { Prisma } from "~/generated/prisma/client";
 
-/** The columns `toThreadMessage` needs. */
-export const threadMessageSelect = {
+/** All that `toThreadMessage` needs but the content, which can be megabytes. */
+export const threadRowSelect = {
   id: true,
   role: true,
-  content: true,
   source: true,
   messageType: true,
   runStatus: true,
@@ -25,6 +24,12 @@ export const threadMessageSelect = {
   createdAt: true,
   updatedAt: true,
   reactions: { select: { actor: true, bubbleKey: true, emoji: true } },
+} satisfies Prisma.MessageSelect;
+
+/** The columns `toThreadMessage` needs. */
+export const threadMessageSelect = {
+  ...threadRowSelect,
+  content: true,
 } satisfies Prisma.MessageSelect;
 
 export type ThreadMessageRow = Prisma.MessageGetPayload<{

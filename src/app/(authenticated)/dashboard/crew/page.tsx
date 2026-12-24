@@ -12,7 +12,9 @@ export default async function Page() {
   return (
     <HydrateClient>
       <ErrorBoundary>
-        <HydrationGate fallback={<Loading />}><CrewClient /></HydrationGate>
+        <HydrationGate fallback={<Loading />}>
+          <CrewClient />
+        </HydrationGate>
       </ErrorBoundary>
     </HydrateClient>
   );

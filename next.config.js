@@ -15,6 +15,14 @@ const config = {
         ],
       },
       {
+        // Updates to it must reach people at once
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache" },
+          { key: "Content-Type", value: "text/javascript; charset=utf-8" },
+        ],
+      },
+      {
         source: "/:path*",
         headers: [
           {
@@ -60,6 +68,16 @@ const config = {
                 },
               ]
             : []),
+        ],
+      },
+      {
+        // Files from users. The last match wins, and a route can't override these.
+        source: "/api/chat/image/:path*",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'none'; frame-ancestors 'none'; sandbox",
+          },
         ],
       },
     ];

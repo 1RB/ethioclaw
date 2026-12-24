@@ -1,12 +1,9 @@
 "use client";
 
 import { trpc } from "~/clients/trpc";
-import { AlertDialog } from "~/components/core/confirm-dialog";
-import {
-  showSuccessToast,
-  trpcToastOnError,
-} from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
+import { lastingClient } from "../../_components/undo/lasting-client";
+import { removeWithUndo } from "../../_components/undo/remove-with-undo";
 
 interface DeleteCrewMemberProps {
   id: string;
@@ -20,37 +17,26 @@ export function DeleteCrewMember({
   onDeleted,
 }: DeleteCrewMemberProps) {
   const utils = trpc.useUtils();
-  const deleteCrewMember = trpc.assistant.deleteCrewMember.useMutation({
-    onError: trpcToastOnError,
-    onSuccess: () => void utils.assistant.listCrew.invalidate(),
-  });
 
-  const handleDelete = async () => {
-    try {
-      await deleteCrewMember.mutateAsync({ id });
-      showSuccessToast(`${name} was removed`);
-      onDeleted();
-    } catch {
-      // trpcToastOnError already told the user
-    }
+  const handleDelete = () => {
+    removeWithUndo({
+      id,
+      message: `${name} removed`,
+      commit: () => lastingClient.assistant.deleteCrewMember.mutate({ id }),
+      onCommitted: () => void utils.assistant.listCrew.invalidate(),
+    });
+    onDeleted();
   };
 
   return (
-    <AlertDialog
-      trigger={
-        <Button
-          type="button"
-          variant="ghost"
-          className="text-destructive hover:text-destructive -mx-4 h-11"
-        >
-          Remove from crew
-        </Button>
-      }
-      title={`Remove ${name}?`}
-      description="Their role and instructions are deleted. Past conversations stay as they are."
-      confirmLabel="Remove"
-      onConfirm={handleDelete}
-      isPending={deleteCrewMember.isPending}
-    />
+    <Button
+      type="button"
+      variant="ghost"
+      size="touch"
+      className="text-destructive hover:text-destructive -mx-4"
+      onClick={handleDelete}
+    >
+      Remove from crew
+    </Button>
   );
 }

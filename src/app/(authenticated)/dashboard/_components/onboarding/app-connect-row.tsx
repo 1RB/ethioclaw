@@ -38,7 +38,7 @@ export function AppConnectRow({
           )}
         />
       )}
-      <div className="min-w-0 flex-1 text-sm">
+      <div className="text-row min-w-0 flex-1">
         <p className="font-medium">{name}</p>
         <p className="text-muted-foreground" aria-live="polite">
           {waiting && !connected
@@ -47,7 +47,7 @@ export function AppConnectRow({
         </p>
       </div>
       {connected ? (
-        <p className="flex shrink-0 items-center gap-1.5 text-sm font-medium">
+        <p className="text-row flex shrink-0 items-center gap-1.5 font-medium">
           <Check className="size-4" />
           Connected
         </p>
@@ -68,7 +68,7 @@ export function AppConnectRow({
           </a>
         </Button>
       ) : (
-        <p className="text-muted-foreground shrink-0 text-sm">Unavailable</p>
+        <p className="text-muted-foreground text-row shrink-0">Unavailable</p>
       )}
     </li>
   );

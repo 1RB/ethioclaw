@@ -7,9 +7,12 @@ interface SectionErrorProps {
 
 export function SectionError({ message, onRetry }: SectionErrorProps) {
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+    <div
+      role="alert"
+      className="text-row flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+    >
       <p className="text-muted-foreground">{message}</p>
-      <Button variant="outline" className="h-11 md:h-9" onClick={onRetry}>
+      <Button variant="outline" size="touch" onClick={onRetry}>
         Try again
       </Button>
     </div>

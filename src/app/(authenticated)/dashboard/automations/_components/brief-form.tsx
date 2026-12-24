@@ -39,7 +39,7 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
     onError: trpcToastOnError,
     onSuccess: async () => {
       void utils.trustclaw.getCronJobs.invalidate();
-      void utils.assistant.getHome.invalidate();
+      void utils.assistant.getOverview.invalidate();
       await utils.assistant.getBriefSchedule.invalidate();
     },
   });
@@ -65,7 +65,7 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit(handleSubmit)}
-        className="border-border border-y py-6"
+        className="border-border rounded-panel border p-4"
       >
         <FormField
           control={form.control}
@@ -73,16 +73,16 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
           render={({ field }) => (
             <FormItem className="flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <h2 className="text-base">Morning brief</h2>
-                <p className="text-muted-foreground mt-1 max-w-prose text-sm">
+                <h2 className="text-section">Morning brief</h2>
+                <p className="text-muted-foreground text-row mt-1 max-w-prose">
                   A short summary of your day from the apps you&apos;ve
-                  connected, ready on your home screen.
+                  connected, sent to you in the conversation.
                 </p>
               </div>
               <FormControl>
                 <Switch
                   aria-label="Morning brief"
-                  className="relative mt-0.5 after:absolute after:-inset-3"
+                  className="relative mt-0.5 after:absolute after:-inset-3.5"
                   checked={field.value}
                   disabled={setBriefSchedule.isPending}
                   onCheckedChange={(checked) => {
@@ -96,7 +96,7 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
             </FormItem>
           )}
         />
-        <div className="mt-5 grid gap-4 sm:grid-cols-[8rem_1fr]">
+        <div className="mt-5 grid gap-4 @xl:grid-cols-[10rem_1fr]">
           <FormField
             control={form.control}
             name="time"
@@ -115,7 +115,7 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
             name="timezone"
             render={({ field }) => (
               <FormItem className="min-w-0">
-                <FormLabel>Timezone</FormLabel>
+                <FormLabel>Time zone</FormLabel>
                 <FormControl>
                   <TimezoneSelect {...field} />
                 </FormControl>
@@ -138,14 +138,14 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
                     }
                   />
                 </FormControl>
-                <FormLabel className="py-3">Weekdays only</FormLabel>
+                <FormLabel className="py-4">Weekdays only</FormLabel>
               </FormItem>
             )}
           />
           {form.formState.isDirty && (
             <Button
               type="submit"
-              className="h-11 sm:h-9"
+              className="h-11 pointer-fine:h-9"
               disabled={setBriefSchedule.isPending}
             >
               {setBriefSchedule.isPending && <Spinner />}

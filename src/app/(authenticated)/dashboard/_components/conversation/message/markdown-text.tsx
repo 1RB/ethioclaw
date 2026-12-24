@@ -1,20 +1,25 @@
 import { memo } from "react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { MARKDOWN_COMPONENTS } from "./markdown-components";
+import { finishMarkdown } from "./finish-markdown";
+import { MarkdownBlock } from "./markdown-block";
+import { splitBlocks } from "./split-blocks";
 
-const PLUGINS = [remarkGfm];
+interface MarkdownTextProps {
+  text: string;
+  /** More is on its way, so the end of it may be half a word of markup. */
+  isGrowing?: boolean;
+}
 
 export const MarkdownText = memo(function MarkdownText({
   text,
-}: {
-  text: string;
-}) {
+  isGrowing = false,
+}: MarkdownTextProps) {
+  const blocks = splitBlocks(isGrowing ? finishMarkdown(text) : text);
+
   return (
-    <div className="min-w-0 text-base leading-relaxed break-words [&>:first-child]:mt-0 [&>:last-child]:mb-0">
-      <Markdown remarkPlugins={PLUGINS} components={MARKDOWN_COMPONENTS}>
-        {text}
-      </Markdown>
+    <div className="text-bubble min-w-0 space-y-2 [overflow-wrap:anywhere] break-words">
+      {blocks.map((block, i) => (
+        <MarkdownBlock key={i} text={block} />
+      ))}
     </div>
   );
 });
