@@ -4,9 +4,13 @@ const CHANGE_HINTS = ["destructiveHint", "createHint", "updateHint"];
 
 const cache = new Map<string, boolean>();
 
+function getTool(slug: string) {
+  return createComposioClient().tools.getRawComposioToolBySlug(slug);
+}
+
 /**
  * Whether Composio itself tags a tool as only reading. An untagged tool or a
- * failed lookup counts as no, so the call is held rather than run.
+ * lookup that failed twice counts as no, so the call is held rather than run.
  */
 export async function isTaggedReadOnly(slug: string): Promise<boolean> {
   const key = slug.toUpperCase();
@@ -14,8 +18,7 @@ export async function isTaggedReadOnly(slug: string): Promise<boolean> {
   if (cached !== undefined) return cached;
 
   try {
-    const { tags = [] } =
-      await createComposioClient().tools.getRawComposioToolBySlug(key);
+    const { tags = [] } = await getTool(key).catch(() => getTool(key));
     const readOnly =
       tags.includes("readOnlyHint") &&
       !CHANGE_HINTS.some((hint) => tags.includes(hint));

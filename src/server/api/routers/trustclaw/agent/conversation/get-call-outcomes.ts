@@ -74,7 +74,10 @@ function describeOwnChange(
 /** Our own tools say so in their output when they changed nothing. */
 function didOwnToolChange(output: Record<string, unknown>): boolean {
   return (
-    output.saved !== false && output.published !== false && !("error" in output)
+    output.saved !== false &&
+    output.published !== false &&
+    output.created !== false &&
+    !("error" in output)
   );
 }
 

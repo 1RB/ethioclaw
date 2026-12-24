@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { connectToolkit } from "~/lib/connect-app";
 import { toolEffect } from "../trustclaw/agent/tool-effect.schema";
 
 export const USER_REACTIONS = ["❤️", "👍", "👎", "😂", "‼️", "❓"] as const;
@@ -36,6 +37,12 @@ const imagePart = z.object({
 /** Only older messages have these. The recording itself isn't sent. */
 const audioPart = z.object({ type: z.literal("audio") });
 
+/** A card to connect an app, written by the app itself. It is never a tool call. */
+const connectCardPart = z.object({
+  type: z.literal("connect_card"),
+  toolkit: connectToolkit,
+});
+
 export const threadToolPart = z.object({
   type: z.literal("dynamic-tool"),
   toolCallId: z.string(),
@@ -61,6 +68,7 @@ export const threadPart = z.discriminatedUnion("type", [
   imagePart,
   audioPart,
   threadToolPart,
+  connectCardPart,
 ]);
 export type ThreadPart = z.infer<typeof threadPart>;
 

@@ -3,6 +3,7 @@ import "~/styles/globals.css";
 import { type Metadata, type Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { TRPCReactProvider } from "~/clients/trpc";
+import { AccountPanelHost } from "~/components/account/account-panel-host";
 import { AppToaster } from "~/components/core/app-toaster";
 import { ThemeColor } from "~/components/core/theme-color";
 import { ThemeProvider } from "~/components/core/theme-provider";
@@ -26,11 +27,11 @@ const mono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://ethioclaw.com"),
   title: {
-    default: "EthioClaw: a personal assistant that gets things done",
+    default: "EthioClaw: an assistant you text",
     template: "%s · EthioClaw",
   },
   description:
-    "An assistant that works across your apps, briefs you, and asks before it sends, deletes or buys.",
+    "Text it what you need. It works in the apps you already use and, by default, asks before it sends, changes or deletes anything.",
   keywords: ["AI agent", "automation", "OpenClaw", "Telegram", "OAuth", "sandboxed"],
   authors: [{ name: "EthioClaw" }],
   creator: "EthioClaw",
@@ -42,9 +43,9 @@ export const metadata: Metadata = {
   ],
   appleWebApp: { capable: true, title: "EthioClaw", statusBarStyle: "default" },
   openGraph: {
-    title: "EthioClaw: a personal assistant that gets things done",
+    title: "EthioClaw: an assistant you text",
     description:
-      "An assistant that works across your apps, briefs you, and asks before it sends, deletes or buys.",
+      "Text it what you need. It works in the apps you already use and, by default, asks before it sends, changes or deletes anything.",
     url: "https://ethioclaw.com",
     siteName: "EthioClaw",
     type: "website",
@@ -54,15 +55,15 @@ export const metadata: Metadata = {
         url: `/api/og?cb=${OG_CACHE}`,
         width: 1200,
         height: 630,
-        alt: "EthioClaw, a personal assistant that gets things done",
+        alt: "EthioClaw: an assistant you text",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "EthioClaw: a personal assistant that gets things done",
+    title: "EthioClaw: an assistant you text",
     description:
-      "An assistant that works across your apps, briefs you, and asks before it sends, deletes or buys.",
+      "Text it what you need. It works in the apps you already use and, by default, asks before it sends, changes or deletes anything.",
     creator: "@ethioclaw",
     images: [
       `/api/og?cb=${OG_CACHE}`,
@@ -90,6 +91,7 @@ export default async function RootLayout({
         <ThemeProvider>
           <TRPCReactProvider>
             {children}
+            <AccountPanelHost />
             <AppToaster />
             <ThemeColor />
             <div id="dialog-portal" />

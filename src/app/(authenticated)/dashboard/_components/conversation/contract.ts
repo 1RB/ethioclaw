@@ -16,6 +16,11 @@ import type { UnsendOutput } from "~/server/api/routers/conversation/unsend.sche
 export const LOCAL_KEY_PREFIX = "ethioclaw:conversation:";
 
 export interface OutgoingMessage {
+  /**
+   * A UUID, for a message that was written before there was a conversation.
+   * Sending the same id again stores nothing new.
+   */
+  id?: string;
   text: string;
   images?: OutgoingImage[];
   quote?: MessageQuote;
@@ -132,6 +137,8 @@ export interface ComposerUi {
   } | null;
   /** The bubble that a 👎 asks about. */
   feedbackFor: BubbleTarget | null;
+  /** They chose to paste an email instead of connecting one. */
+  isPastingEmail: boolean;
   isSearchOpen: boolean;
   isVoiceOpen: boolean;
 }

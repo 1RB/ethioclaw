@@ -1,5 +1,6 @@
 import type { StoredPart } from "../stored-content.schema";
 import type { ReconstructedMessage, UserContentPart } from "../types";
+import { WELCOME_ID_PREFIX } from "../../welcome-id";
 import { appNote } from "./app-note";
 import { deepSanitize } from "./build-context";
 import type { ContextRow } from "./load-context-rows";
@@ -37,7 +38,25 @@ function toMessages(
   facts: ContextFacts,
 ): ReconstructedMessage[] {
   if (row.role === "assistant") {
-    return toAssistantMessages(row, parts, facts.approvals);
+    const messages = toAssistantMessages(row, parts, facts.approvals);
+    // Its example would read as something they said. And some models refuse a
+    // conversation that the assistant begins.
+    return row.id.startsWith(WELCOME_ID_PREFIX)
+      ? [
+          {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: appNote(
+                  "The app greeted them first. The example in it isn't theirs:",
+                ),
+              },
+            ],
+          },
+          ...messages,
+        ]
+      : messages;
   }
   if (row.messageType === "note") {
     const note = facts.notes.get(row.id);

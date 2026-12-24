@@ -1,68 +1,19 @@
-"use client";
-
-import Link from "next/link";
-import { trpc } from "~/clients/trpc";
-import { Button } from "~/components/ui/button";
-import { Skeleton } from "~/components/ui/skeleton";
+import { greeting } from "~/lib/greeting";
 import { getBubbleClass } from "../message/bubble-shape";
-import { useConversationActions } from "../store/use-conversation-actions";
 
-const DAILY_PLAN = "Help me plan my day at 9 on weekdays";
-const CHIP =
-  "h-auto min-h-11 max-w-full rounded-full py-2 text-left font-normal whitespace-normal";
-
-function getStarters(slugs: string[]): string[] {
-  const has = (...names: string[]) =>
-    slugs.some((slug) => names.includes(slug));
-  return [
-    ...(has("gmail", "outlook") ? ["Catch me up on today's email"] : []),
-    ...(has("googlecalendar", "outlook") ? ["What's on tomorrow?"] : []),
-    DAILY_PLAN,
-  ];
-}
-
-/** The first thing said, and a few ways to go on. None of it is stored. */
+/** The first thing said, for an assistant from before it was stored. */
 export function EmptyThread({ assistantName }: { assistantName: string }) {
-  const { send } = useConversationActions();
-  const { data, isLoading } = trpc.toolkits.getToolkits.useQuery({
-    isConnected: true,
-    limit: 100,
-  });
-  const starters = getStarters(data?.items.map(({ slug }) => slug) ?? []);
-
+  const texts = greeting(assistantName);
   return (
-    <div className="space-y-3 pt-6">
-      <div
-        className={`${getBubbleClass({ side: "them", joinsAbove: false, joinsBelow: false })} text-bubble w-fit max-w-[min(88%,40rem)]`}
-      >
-        <p className="text-pretty">
-          Hi, I&apos;m {assistantName}. What can I take care of?
+    <div className="space-y-0.5 pt-6">
+      {texts.map((text, i) => (
+        <p
+          key={text}
+          className={`${getBubbleClass({ side: "them", joinsAbove: i > 0, joinsBelow: i < texts.length - 1 })} text-bubble w-fit max-w-[min(100%-2.75rem,40rem)]`}
+        >
+          {text}
         </p>
-      </div>
-      <div className="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap">
-        {isLoading ? (
-          <Skeleton className="h-11 w-64 rounded-full" />
-        ) : (
-          <>
-            {data?.items.length === 0 && (
-              <Button asChild variant="outline" size="touch" className={CHIP}>
-                <Link href="/dashboard/toolkits">Connect my email</Link>
-              </Button>
-            )}
-            {starters.map((text) => (
-              <Button
-                key={text}
-                variant="outline"
-                size="touch"
-                className={CHIP}
-                onClick={() => send({ text })}
-              >
-                {text}
-              </Button>
-            ))}
-          </>
-        )}
-      </div>
+      ))}
     </div>
   );
 }

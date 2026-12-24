@@ -90,6 +90,10 @@ export const auth = betterAuth({
         window: 10,
         max: 5,
       },
+      "/sign-in/email": {
+        window: 10,
+        max: 5,
+      },
       "/sign-up/email": {
         window: 60,
         max: 5,

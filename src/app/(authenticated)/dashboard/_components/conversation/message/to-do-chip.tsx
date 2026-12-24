@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { Check } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { useConversation } from "../store/use-conversation";
 import { useConversationActions } from "../store/use-conversation-actions";
@@ -9,14 +11,25 @@ interface ToDoChipProps {
   suggestionId: string | null;
   title: string;
   label: string;
+  /** The full request, by which their message for it is recognised. */
+  prompt: string;
 }
 
 /** Something the assistant offers to do. One tap says it for the user. */
-export function ToDoChip({ suggestionId, title, label }: ToDoChipProps) {
+export function ToDoChip({
+  suggestionId,
+  title,
+  label,
+  prompt,
+}: ToDoChipProps) {
   const { send } = useConversationActions();
   const isOpen = useConversation(
     ({ openSuggestionIds }) =>
       suggestionId !== null && openSuggestionIds.includes(suggestionId),
+  );
+  const [wasTapped, setWasTapped] = useState(false);
+  const isAsked = useConversation(({ messages }) =>
+    messages.some(({ note }) => note === prompt),
   );
   if (!suggestionId) return <Receipt text={title} isFailed={false} />;
 
@@ -28,18 +41,26 @@ export function ToDoChip({ suggestionId, title, label }: ToDoChipProps) {
           variant="secondary"
           size="touch"
           className="rounded-full"
-          onClick={() =>
+          onClick={() => {
+            setWasTapped(true);
             send({
               text: label,
               action: { type: "suggestion", id: suggestionId },
-            })
-          }
+            });
+          }}
         >
           {label}
         </Button>
       ) : (
         <p className="text-muted-foreground text-detail flex h-11 items-center pr-3">
-          No longer open
+          {isAsked || wasTapped ? (
+            <>
+              <Check aria-hidden className="mr-1 size-4" />
+              Asked
+            </>
+          ) : (
+            "No longer open"
+          )}
         </p>
       )}
     </div>

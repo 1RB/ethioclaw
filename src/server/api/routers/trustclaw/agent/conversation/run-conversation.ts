@@ -19,6 +19,8 @@ import { withInstanceLock } from "./with-instance-lock";
 const MAX_TURNS = 10;
 /** Leaves a minute of the hosts' `maxDuration` for calls that take long. */
 const TIME_LIMIT_SECONDS = 240;
+/** Someone is waiting. After this, the reply goes on without their apps. */
+const APPS_TIMEOUT_MS = 6_000;
 
 export interface RunConversationParams {
   instanceId: string;
@@ -78,13 +80,15 @@ export async function runConversation(
   const deadline = moment().add(TIME_LIMIT_SECONDS, "seconds").toDate();
   const stopHeartbeat = startRunHeartbeat(instanceId, runId);
   const openSession = () => {
-    const opening = openAppSession(instanceId);
-    // Awaited later. Until then, a failure isn't an unhandled one.
-    opening.catch(() => undefined);
+    const opening = openAppSession(instanceId, APPS_TIMEOUT_MS);
+    opening.catch((error) =>
+      console.error("[agent] opening the apps failed:", error),
+    );
     return opening;
   };
   let session: Promise<AppSession> = openSession();
   const notices: Promise<unknown>[] = [];
+  let areAppsMissing = false;
   let contextTokens = 0;
   let next: NextTurn = { type: "lost" };
 
@@ -118,15 +122,14 @@ export async function runConversation(
       const canStart = count < MAX_TURNS && moment().isBefore(deadline);
       if (canStart) {
         // More can come in while the apps are being reached.
-        await session.catch(() => {
-          session = openSession();
-        });
+        await session.catch(() => undefined);
         await waitForQuiet(instanceId);
       }
       next = await takeNext(params, canStart);
       if (next.type !== "turn") break;
 
       const { turn } = next;
+      if (areAppsMissing) session = openSession();
       emit({
         type: "turn",
         replyId: turn.replyId,
@@ -143,6 +146,10 @@ export async function runConversation(
         deadline,
         emit,
       });
+      areAppsMissing = await session.then(
+        () => false,
+        () => true,
+      );
       if (outcome.contextTokens > 0) contextTokens = outcome.contextTokens;
       await finishTurn(turn, outcome);
     }

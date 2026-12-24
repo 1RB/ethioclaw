@@ -80,20 +80,23 @@ enum SuggestionStatus {
 }
 
 model User {
-  id              String                 @id
-  name            String
-  email           String
-  emailVerified   Boolean                @default(false)
-  image           String?
-  timezone        String                 @default("UTC")
-  username        String?                @unique
-  displayUsername String?
-  createdAt       DateTime               @default(now())
-  updatedAt       DateTime               @updatedAt
-  sessions        Session[]
-  accounts        Account[]
-  instances       ComposioClawInstance[]
-  onboardingState OnboardingState?
+  id                 String                 @id
+  name               String
+  email              String
+  emailVerified      Boolean                @default(false)
+  image              String?
+  timezone           String                 @default("UTC")
+  username           String?                @unique
+  displayUsername    String?
+  // Set while they have no assistant because they deleted it. A visit alone then
+  // makes no new one.
+  assistantDeletedAt DateTime?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  sessions           Session[]
+  accounts           Account[]
+  instances          ComposioClawInstance[]
+  onboardingState    OnboardingState?
 
   @@unique([email])
   @@map("user")
@@ -160,9 +163,9 @@ model ComposioClawInstance {
   telegramLinkTokenExpiresAt DateTime?
 
   // Agent identity, stored as text
-  soulPrompt      String?
-  identityPrompt  String?
-  userPrompt      String?
+  soulPrompt     String?
+  identityPrompt String?
+  userPrompt     String?
 
   // Context compaction
   compactionCount       Int       @default(0)

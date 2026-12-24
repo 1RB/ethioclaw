@@ -94,6 +94,7 @@ export function AppShell({
     return {
       isPaneOpen,
       isThreadCovered,
+      dailyCheck,
       goBack,
       openInfo: () => {
         if (isRoomy) rememberClosed(false);
@@ -104,7 +105,16 @@ export function AppShell({
         if (depth > 0) router.push(THREAD_PATH);
       },
     };
-  }, [depth, goBack, isPaneOpen, isRoomy, isThreadCovered, openInfo, router]);
+  }, [
+    dailyCheck,
+    depth,
+    goBack,
+    isPaneOpen,
+    isRoomy,
+    isThreadCovered,
+    openInfo,
+    router,
+  ]);
 
   return (
     <ShellContext value={shell}>

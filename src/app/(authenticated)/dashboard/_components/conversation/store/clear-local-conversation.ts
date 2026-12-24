@@ -1,3 +1,4 @@
+import { clearFirstMessage } from "~/lib/first-message";
 import { LOCAL_KEY_PREFIX } from "../contract";
 import { forgetEngine } from "./engine";
 import { LOGGED_OUT_KEY } from "./lost-session";
@@ -9,6 +10,7 @@ import { LOGGED_OUT_KEY } from "./lost-session";
  */
 export function clearLocalConversation(): void {
   forgetEngine();
+  clearFirstMessage();
   try {
     Object.keys(localStorage)
       .filter((key) => key.startsWith(LOCAL_KEY_PREFIX))

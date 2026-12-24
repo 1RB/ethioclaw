@@ -1,7 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { trpc } from "~/clients/trpc";
 import type { RouterOutputs } from "~/clients/trpc";
 import {
@@ -12,12 +11,14 @@ import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
 import { getPreviousPath } from "../../_components/shell/screen-history";
 import { THREAD_PATH } from "../../_components/shell/screens";
+import { DisconnectButton } from "./disconnect-button";
 import { ToolkitLogo } from "./toolkit-logo";
 
 type Toolkit = RouterOutputs["toolkits"]["getToolkits"]["items"][number];
 
 export function ToolkitRow({ toolkit }: { toolkit: Toolkit }) {
-  const router = useRouter();
+  /** The link was opened and the browser is on its way. */
+  const [isLeaving, setIsLeaving] = useState(false);
   const getAuthLink = trpc.toolkits.getAuthLink.useMutation({
     onError: trpcToastOnError,
   });
@@ -33,14 +34,22 @@ export function ToolkitRow({ toolkit }: { toolkit: Toolkit }) {
         showErrorToast("That sign-in link isn't valid");
         return;
       }
-      router.push(redirectUrl);
+      setIsLeaving(true);
+      window.location.assign(redirectUrl);
     } catch {
       // trpcToastOnError already told the user
     }
   };
 
-  // Stays busy after success, because the browser is leaving for the sign-in.
-  const isConnecting = getAuthLink.isPending || getAuthLink.isSuccess;
+  // Going back can bring this page back just as it was
+  useEffect(() => {
+    if (!isLeaving) return;
+    const handleReturn = () => setIsLeaving(false);
+    window.addEventListener("pageshow", handleReturn);
+    return () => window.removeEventListener("pageshow", handleReturn);
+  }, [isLeaving]);
+
+  const isConnecting = getAuthLink.isPending || isLeaving;
 
   return (
     <li className="border-border flex min-h-17 flex-wrap items-center gap-x-3 gap-y-2 border-b py-3">
@@ -49,10 +58,7 @@ export function ToolkitRow({ toolkit }: { toolkit: Toolkit }) {
         {toolkit.name}
       </p>
       {toolkit.connected ? (
-        <span className="text-muted-foreground text-row ml-auto flex shrink-0 items-center gap-1.5">
-          <Check className="size-4" />
-          Connected
-        </span>
+        <DisconnectButton toolkit={toolkit.slug} name={toolkit.name} />
       ) : toolkit.noAuth ? (
         <span className="text-muted-foreground text-row ml-auto shrink-0">
           Ready to use

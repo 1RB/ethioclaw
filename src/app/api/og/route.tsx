@@ -12,7 +12,6 @@ const NO_STORE = {
   "Vercel-CDN-Cache-Control": "no-store",
 };
 
-const DEFAULT_TITLE = "An assistant that does the work and checks with you first";
 const MARK_STROKES = ["M24 86 40 14", "M48 86 59 30", "M71 86 77 46"];
 
 const INK = "#0D0E10";
@@ -26,7 +25,7 @@ export function GET(request: NextRequest) {
   }
 
   const { searchParams } = new URL(request.url);
-  const title = (searchParams.get("title") ?? DEFAULT_TITLE).slice(0, 100);
+  const title = searchParams.get("title")?.slice(0, 100);
   const description = (searchParams.get("description") ?? "").slice(0, 160);
 
   return new ImageResponse(
@@ -62,16 +61,43 @@ export function GET(request: NextRequest) {
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div
-            style={{
-              fontSize: title.length > 60 ? "64px" : "80px",
-              lineHeight: 1.1,
-              letterSpacing: "-0.035em",
-              maxWidth: "860px",
-            }}
-          >
-            {title}
-          </div>
+          {title ? (
+            <div
+              style={{
+                fontSize: title.length > 60 ? "64px" : "80px",
+                lineHeight: 1.1,
+                letterSpacing: "-0.035em",
+                maxWidth: "860px",
+              }}
+            >
+              {title}
+            </div>
+          ) : (
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                fontSize: "160px",
+                lineHeight: 1,
+                letterSpacing: "-0.045em",
+              }}
+            >
+              <div>An assistant</div>
+              <div
+                style={{
+                  alignSelf: "flex-end",
+                  marginTop: "16px",
+                  marginRight: "-40px",
+                  padding: "26px 60px 42px",
+                  borderRadius: "999px",
+                  backgroundColor: INK,
+                  color: SURFACE,
+                }}
+              >
+                you text
+              </div>
+            </div>
+          )}
           {description && (
             <div
               style={{

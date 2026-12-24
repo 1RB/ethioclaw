@@ -59,6 +59,8 @@ export function toThreadParts(
           width: part.width ?? null,
           height: part.height ?? null,
         };
+      case "connect_card":
+        return part;
       case "audio":
         return { type: "audio" };
       case "dynamic-tool":

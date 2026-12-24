@@ -32,6 +32,8 @@ function getNoteId(reason: NoteReason): string {
       return `unsent-${reason.messageId}`;
     case "reaction":
       return `react-${reason.messageId}-${reason.bubbleKey}-${reason.emoji}`;
+    case "app_connected":
+      return `conn-${reason.replyId}-${reason.toolkit}`;
   }
 }
 
@@ -59,7 +61,7 @@ async function findWaitingEdit(
  * Queues something for the model to answer that the user didn't type. The id
  * comes from the reason: `cont-<replyId>-<round>`, `cont-<approvalId>`,
  * `keep-<replyId>`, `edit-<messageId>-<time>`, `unsent-<messageId>`,
- * `react-<messageId>-<bubbleKey>-<emoji>`.
+ * `react-<messageId>-<bubbleKey>-<emoji>`, `conn-<replyId>-<toolkit>`.
  * So the same thing is queued once, however often it is asked for.
  */
 export async function queueNote(

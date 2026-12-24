@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ConnectToolkit } from "~/lib/connect-app";
 import {
   briefPublishSchema,
   type BriefPublishInput,
@@ -28,11 +29,15 @@ export type ReplyBlock = { key: string } & (
       suggestionId: string | null;
       title: string;
       label: string;
+      /** What is asked for when it is tapped. */
+      prompt: string;
     }
   | {
       type: "connect";
       connections: Array<{ toolkit: string; redirectUrl: string }>;
     }
+  /** The app's own card. `connect` is for links the model asked for. */
+  | { type: "connect_card"; toolkit: ConnectToolkit }
   | { type: "receipt"; text: string; isFailed: boolean }
 );
 
@@ -86,9 +91,9 @@ function getToolBlocks(part: ThreadToolPart): ReplyBlock[] {
       const toDo = suggestActionSchema.safeParse(input);
       const saved = savedToDo.safeParse(output);
       if (!toDo.success || !saved.success) return [];
-      const { title, actionLabel: label } = toDo.data;
+      const { title, actionLabel: label, prompt } = toDo.data;
       const { suggestionId } = saved.data;
-      return [{ key, type: "to_do", suggestionId, title, label }];
+      return [{ key, type: "to_do", suggestionId, title, label, prompt }];
     }
   }
 
@@ -135,6 +140,9 @@ function createReplyBlocks({
           text,
           whilePending: part.whilePending ?? null,
         }));
+    }
+    if (part.type === "connect_card") {
+      return [{ key: `connect-${part.toolkit}-${index}`, ...part }];
     }
     if (part.type !== "dynamic-tool") return [];
     const shown = getToolBlocks(part);

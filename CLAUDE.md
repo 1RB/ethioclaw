@@ -8,7 +8,7 @@ TrustClaw - a self-hostable personal AI agent with vector memory, Composio tools
 
 - **Framework:** [Next.js 15](https://nextjs.org/docs/15/) (App Router)
 - **Styling:** [Tailwind CSS](https://tailwindcss.com/docs) + [shadcn/ui](https://ui.shadcn.com/docs/)
-- **Auth:** [Better Auth](https://www.better-auth.com/) with username/password login.
+- **Auth:** [Better Auth](https://www.better-auth.com/) with email and password. Accounts from before that can sign in with their username.
 - **Server:** [tRPC](https://trpc.io/docs/) for all backend logic
 - **Date/Time:** [moment.js](https://momentjs.com/docs/) for all date formatting and parsing
 
@@ -16,7 +16,7 @@ When you need to look up documentation for any of these libraries, use the **Con
 
 ## Architecture
 
-This dashboard uses a **single tRPC backend** running within Next.js. Auth is handled by Better Auth with username/password. Composio functionality is accessed server-side using a global API key. All LLM and embedding calls route through **Vercel AI Gateway** via plain string model IDs (e.g., `'claude-sonnet-4-5-20250929'`). Auth uses `VERCEL_OIDC_TOKEN` on Vercel deployments, or `AI_GATEWAY_API_KEY` for local dev.
+This dashboard uses a **single tRPC backend** running within Next.js. Auth is handled by Better Auth with email and password. Composio functionality is accessed server-side using a global API key. All LLM and embedding calls route through **Vercel AI Gateway** via plain string model IDs (e.g., `'claude-sonnet-4-5-20250929'`). Auth uses `VERCEL_OIDC_TOKEN` on Vercel deployments, or `AI_GATEWAY_API_KEY` for local dev.
 
 ### tRPC (Backend)
 
@@ -30,7 +30,7 @@ This dashboard uses a **single tRPC backend** running within Next.js. Auth is ha
 - Server config at `src/server/auth.ts`
 - Route handler at `src/app/api/auth/[...all]/route.ts`
 - Client module at `src/clients/auth/react.tsx` (exports `authClient` from `better-auth/react`)
-- Username/password login via Better Auth (no OAuth providers)
+- Email and password via Better Auth (no OAuth providers). The username plugin stays for older accounts: new ones have no username
 - Session model: `{ user, session }` (no org/project)
 
 ```
@@ -45,9 +45,18 @@ This dashboard uses a **single tRPC backend** running within Next.js. Auth is ha
 ┌──────────────────────┐    ┌─────────────────────────────┐
 │   tRPC Server        │    │     Better Auth Server      │
 │   (Next.js API)      │    │   src/server/auth.ts        │
-│                      │    │   + username/password       │
+│                      │    │   + email and password      │
 └──────────────────────┘    └─────────────────────────────┘
 ```
+
+### From the first message to the first answer
+
+The landing page and the first run are one flow: someone types a message, an account panel asks for email and password, and the message is already being answered in the real thread. There is no setup.
+
+- **The assistant** is created by `ensureInstance()` in the dashboard's layout, with a stored greeting (`src/lib/greeting.ts`, row id `welcome-<instanceId>`). Someone who deleted theirs (`User.assistantDeletedAt`) gets `StartAgain` instead, and only their tap makes a new one.
+- **Name and writing style** are changed in Settings with `trustclaw.updateIdentity`. It only touches the name and one paragraph of its own, so older assistants keep their personality.
+- **Connecting an app in the thread:** the send action `needs_app` stores a fixed reply with a `connect_card` and no model runs. After the sign-in the card asks `toolkits.finishConnect`, which goes on with the request once and holds every change for approval, whatever the settings are. A paragraph that is only a quote gets a Copy button (`get-draft.ts`), and the prompt asks for drafts in that form. The texts are in `src/lib/connect-app.ts`.
+- **Never promise a time the host can't keep.** With one cron check a day (`getDailyCheck()`), the schedule tool refuses until the user agreed to the real time.
 
 ### The conversation is the app
 
@@ -385,13 +394,13 @@ const user = data?.user;
 const session = data?.session;
 ```
 
-**Username/password sign-in:**
+**Sign-in:** (older accounts may use `signIn.username`)
 
 ```typescript
 import { authClient } from "~/clients/auth/react";
 
-await authClient.signIn.username({
-  username: "user",
+await authClient.signIn.email({
+  email: "user@example.com",
   password: "password",
   callbackURL: "/dashboard",
 });

@@ -9,6 +9,7 @@ import { cn } from "~/lib/utils";
 import { MAX_MESSAGE_CHARS } from "~/server/api/routers/conversation/send-message.schema";
 import { getBubbleText } from "../actions/get-bubble-text";
 import { getDoneInTurn } from "../get-done-in-turn";
+import { useFirstMessage } from "../thread/use-first-message";
 import { useComposerUi } from "../store/use-composer-ui";
 import { useConversation } from "../store/use-conversation";
 import { useConversationActions } from "../store/use-conversation-actions";
@@ -37,10 +38,11 @@ const keepFocus = (event: React.MouseEvent) => event.preventDefault();
 const endMode = () => useComposerUi.setState({ mode: { type: "new" } });
 
 /** The one-row composer with its bars and thumbnails. It reports its height to `setToastInset`. */
-export function Composer() {
+export function Composer({ userId }: { userId: string }) {
   const { send, edit, composing } = useConversationActions();
   const instanceId = useConversation((state) => state.instanceId);
   const mode = useComposerUi((state) => state.mode);
+  const isPastingEmail = useComposerUi((state) => state.isPastingEmail);
   const editedId = mode.type === "edit" ? mode.messageId : null;
   const barTarget =
     mode.type === "reply"
@@ -62,6 +64,7 @@ export function Composer() {
     change: setDraft,
     append: appendToDraft,
   } = useDraft(instanceId);
+  useFirstMessage(userId, appendToDraft);
   const [caret, setCaret] = useState(0);
   const attachments = useImageAttachments();
   const { images, pendingCount } = attachments;
@@ -213,7 +216,11 @@ export function Composer() {
       });
       setDraft("");
       attachments.clear();
-      useComposerUi.setState({ mode: { type: "new" }, feedbackFor: null });
+      useComposerUi.setState({
+        mode: { type: "new" },
+        feedbackFor: null,
+        isPastingEmail: false,
+      });
     }
     setCaret(0);
     // Not on touch after dictating: the keyboard wasn't up, so it stays down.
@@ -370,7 +377,9 @@ export function Composer() {
                 ? "Drop photos to add them"
                 : isListening
                   ? "Listening…"
-                  : "Message"
+                  : isPastingEmail && !isEditing
+                    ? "Paste an email here"
+                    : "Message"
             }
             aria-label={isEditing ? "Edit message" : "Message"}
             aria-autocomplete="list"

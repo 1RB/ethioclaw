@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { connectToolkit } from "~/lib/connect-app";
 import { bubbleKey, threadMessage } from "./thread-message";
 
 export const MAX_MESSAGE_CHARS = 50_000;
@@ -15,6 +16,8 @@ export const sendAction = z.discriminatedUnion("type", [
   z.object({ type: z.literal("brief") }).strict(),
   z.object({ type: z.literal("schedule") }).strict(),
   z.object({ type: z.literal("crew"), name: z.string().min(1).max(40) }).strict(),
+  /** Answered with a stored card to connect the app. No model runs. */
+  z.object({ type: z.literal("needs_app"), toolkit: connectToolkit }).strict(),
 ]);
 export type SendAction = z.infer<typeof sendAction>;
 

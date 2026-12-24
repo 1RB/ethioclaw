@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ALLOWED_MODELS } from "./createInstance.schema";
+import { allowedModelSchema } from "./allowed-models.schema";
 
 export const ianaTimezone = z
   .string()
@@ -16,7 +16,7 @@ export const ianaTimezone = z
   );
 
 export const updateSettingsInput = z.object({
-  anthropicModel: z.enum(ALLOWED_MODELS).optional(),
+  anthropicModel: allowedModelSchema.optional(),
   timezone: ianaTimezone.optional(),
   approvalMode: z.enum(["ask", "auto"]).optional(),
 });

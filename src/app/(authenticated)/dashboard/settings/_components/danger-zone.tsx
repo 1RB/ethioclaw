@@ -3,10 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { trpc } from "~/clients/trpc";
-import {
-  showSuccessToast,
-  trpcToastOnError,
-} from "~/components/core/toast-notifications";
+import type { RouterOutputs } from "~/clients/trpc";
+import { trpcToastOnError } from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -36,17 +34,19 @@ export function DangerZone() {
   });
 
   const handleDelete = async () => {
+    let result: RouterOutputs["trustclaw"]["deleteInstance"];
     try {
-      await deleteInstance.mutateAsync();
+      result = await deleteInstance.mutateAsync();
     } catch {
       // trpcToastOnError already told the user
       return;
     }
-    // Or its next request is refused, which would reload the page and lose the toast.
+    // Or its next request is refused, which would reload the page.
     forgetEngine();
-    showSuccessToast("Your assistant was deleted");
     // Stale, not refetched: this screen's queries have nothing left to load.
     void utils.invalidate(undefined, { refetchType: "none" });
+    // The next screen says what is left. It would have to ask Composio again.
+    utils.toolkits.getStillConnected.setData(undefined, result);
     router.push("/dashboard");
     router.refresh();
   };
@@ -54,7 +54,7 @@ export function DangerZone() {
   return (
     <SettingsSection
       title="Delete assistant"
-      description="Permanently removes your assistant with its messages, memories, crew and scheduled tasks."
+      description="Permanently removes your assistant with its messages, memories, crew, scheduled tasks and app connections."
     >
       <Dialog
         open={open}
@@ -75,8 +75,8 @@ export function DangerZone() {
           <DialogHeader>
             <DialogTitle>Delete your assistant?</DialogTitle>
             <DialogDescription>
-              Messages, memories, crew, scheduled tasks and settings are deleted
-              for good. This can&apos;t be undone.
+              Messages, memories, crew, scheduled tasks, app connections and
+              settings are deleted for good. This can&apos;t be undone.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-4">

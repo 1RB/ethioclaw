@@ -1,7 +1,9 @@
 import { zodSchema } from "ai";
 import type { Tool } from "ai";
+import { getDailyCheck } from "~/app/(authenticated)/dashboard/automations/_components/get-daily-check";
 import { db } from "~/server/clients/db";
 import { computeNextRunAt, validateCronExpression } from "./cron-utils";
+import { describeDailyCheck } from "./describe-daily-check";
 import { scheduleSchema, type ScheduleInput } from "./schedule.schema";
 
 export function createScheduleTool(
@@ -14,7 +16,14 @@ export function createScheduleTool(
       ? "List scheduled tasks. In this turn they can't be created or deleted"
       : "Create, list, or delete scheduled tasks",
     inputSchema: zodSchema(scheduleSchema),
-    execute: async ({ action, expression, prompt, timezone, jobId }) => {
+    execute: async ({
+      action,
+      expression,
+      prompt,
+      timezone,
+      jobId,
+      acceptsDailyCheck,
+    }) => {
       if (isListOnly && action !== "list") {
         return {
           error:
@@ -37,6 +46,17 @@ export function createScheduleTool(
             }
 
             const nextRun = computeNextRunAt(expression, tz);
+            const dailyCheck = getDailyCheck();
+            if (dailyCheck && !acceptsDailyCheck) {
+              return {
+                created: false,
+                reason: describeDailyCheck({
+                  nextRun,
+                  dailyCheck,
+                  timezone: defaultTimezone,
+                }),
+              };
+            }
 
             const job = await db.cronJob.create({
               data: {

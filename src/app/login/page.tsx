@@ -1,15 +1,28 @@
 import { type Metadata } from "next";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { LoginPage } from "./_components/login-page";
+import { GuestConversation } from "./_components/guest-conversation";
+import { SignInPage } from "./_components/sign-in-page";
+import { getStarter } from "~/lib/starters";
 import { auth } from "~/server/auth";
 import { db } from "~/server/clients/db";
 import { ErrorDisplay } from "~/components/core/error-display";
 
-export const metadata: Metadata = { title: "Sign in" };
-
 interface PageProps {
-  searchParams: Promise<{ mode?: string | string[] }>;
+  searchParams: Promise<{
+    mode?: string | string[];
+    /** A suggestion's key. It opens the account panel and never sends anything. */
+    start?: string | string[];
+  }>;
+}
+
+export async function generateMetadata({
+  searchParams,
+}: PageProps): Promise<Metadata> {
+  const { mode } = await searchParams;
+  return {
+    title: mode === "register" ? "Message EthioClaw" : "Sign in",
+  };
 }
 
 export default async function Page({ searchParams }: PageProps) {
@@ -40,11 +53,12 @@ export default async function Page({ searchParams }: PageProps) {
     // Non-fatal: without a count, default to signing in.
   }
 
-  const { mode } = await searchParams;
+  const { mode, start } = await searchParams;
+  if (!firstTime && mode !== "register") return <SignInPage />;
 
   return (
-    <LoginPage
-      initialMode={firstTime || mode === "register" ? "register" : "login"}
+    <GuestConversation
+      start={getStarter(typeof start === "string" ? start : null)?.key ?? null}
     />
   );
 }

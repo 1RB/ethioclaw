@@ -3,6 +3,7 @@ import { env } from "~/env";
 import { resolveModel } from "~/server/clients/ai-model";
 import { createComposioClient } from "~/server/clients/composio";
 import { db } from "~/server/clients/db";
+import { withTimeout } from "~/server/with-timeout";
 import type { GateContext } from "./approvals/gate-context";
 import { gateTools } from "./approvals/gate-tools";
 import { deepSanitize, sanitizeString } from "./context/build-context";
@@ -53,7 +54,19 @@ export interface AppSession {
   tools: ToolSet;
 }
 
-export async function openAppSession(instanceId: string): Promise<AppSession> {
+/** Throws if the apps can't be reached within `timeoutMs`. */
+export function openAppSession(
+  instanceId: string,
+  timeoutMs: number,
+): Promise<AppSession> {
+  return withTimeout(
+    createAppSession(instanceId),
+    timeoutMs,
+    "Composio didn't answer in time",
+  );
+}
+
+async function createAppSession(instanceId: string): Promise<AppSession> {
   const { userId } = await db.composioClawInstance.findUniqueOrThrow({
     where: { id: instanceId },
     select: { userId: true },
@@ -87,7 +100,8 @@ export function loadAgentInstance(id: string) {
 
 interface AgentSetupParams {
   instance: Awaited<ReturnType<typeof loadAgentInstance>>;
-  session: AppSession;
+  /** Null if Composio can't be reached. */
+  session: AppSession | null;
   context: GateContext;
   recorder: RunRecorder;
   messages: ReconstructedMessage[];
@@ -123,19 +137,22 @@ export async function setUpAgent({
         source: context.source,
         crew: instance.crew,
         isGuarded: context.guard !== "none",
+        areAppsMissing: session === null,
       }),
     ),
     providerOptions: EPHEMERAL,
   };
 
   const createAppTools = (recordEffect: GateContext["recordEffect"]) =>
-    sanitizeToolResults(
-      gateTools({
-        tools: session.tools,
-        composioSessionId: session.sessionId,
-        context: { ...context, recordEffect },
-      }),
-    );
+    session
+      ? sanitizeToolResults(
+          gateTools({
+            tools: session.tools,
+            composioSessionId: session.sessionId,
+            context: { ...context, recordEffect },
+          }),
+        )
+      : {};
   const tools = recorder.recordTools({
     ...createAppTools(context.recordEffect),
     ...sanitizeToolResults(

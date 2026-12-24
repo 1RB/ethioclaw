@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" lastUpdated="May 26, 2026">
+    <LegalLayout title="Privacy Policy" lastUpdated="December 24, 2026">
       <p>
         EthioClaw (&ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;) operates the EthioClaw platform
         (the &ldquo;Service&rdquo;). This Privacy Policy explains how we collect, use, disclose, and
@@ -18,8 +18,9 @@ export default function PrivacyPage() {
       <h2>Information We Collect</h2>
       <h3>Account Information</h3>
       <p>
-        When you create an account, we collect your name, email address, username, and password.
-        Passwords are hashed using industry-standard cryptographic functions. We do not store
+        When you create an account, we collect your email address and password. Accounts from
+        before December 2026 may also have a name and a username. We also store the timezone of
+        your device. Passwords are hashed using industry-standard cryptographic functions. We do not store
         plaintext passwords.
       </p>
 
@@ -43,9 +44,12 @@ export default function PrivacyPage() {
       <h3>OAuth Credentials</h3>
       <p>
         We use OAuth to connect to third-party services such as Gmail, Notion, GitHub, and others.
-        We store OAuth access tokens and refresh tokens encrypted at rest. We never store the
-        plaintext passwords for any third-party service. You can revoke access to any connected
-        service at any time from your Settings page.
+        Composio, the service we use to connect apps, holds the access and refresh tokens for
+        them. We never see or store your password for a third-party service. You can disconnect
+        any app at any time on the Apps page, and deleting your assistant disconnects all of
+        them where possible. To also withdraw the permission you gave, use the settings of that
+        service, such as{" "}
+        <a href="https://myaccount.google.com/connections">your Google Account</a>.
       </p>
 
       <h3>Technical Information</h3>
@@ -68,7 +72,6 @@ export default function PrivacyPage() {
       <p>
         Your data is stored in encrypted PostgreSQL databases hosted in the European Union
         (EU). All data is encrypted in transit using TLS 1.3 and at rest using AES-256.
-        OAuth tokens are additionally encrypted with a separate key before being stored.
       </p>
       <p>
         Code execution is performed in isolated, ephemeral sandbox environments that are

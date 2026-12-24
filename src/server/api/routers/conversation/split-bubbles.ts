@@ -146,7 +146,7 @@ function joinSegments(parts: ThreadPart[]): Segment[] {
   let open: Segment | null = null;
 
   for (const [index, part] of parts.entries()) {
-    if (part.type === "dynamic-tool") {
+    if (part.type === "dynamic-tool" || part.type === "connect_card") {
       open = null;
     } else if (part.type === "text" && part.text.trim() !== "") {
       if (open) {
@@ -163,7 +163,7 @@ function joinSegments(parts: ThreadPart[]): Segment[] {
 
 /**
  * Splits the text of a reply into the bubbles it is shown as. Neighbouring text
- * parts are one segment, and any tool call between them starts the next. Both
+ * parts are one segment, and any tool call or card between them starts the next. Both
  * the client and the server use it, so a key means the same bubble everywhere.
  * While text is growing, only the last bubble changes.
  */

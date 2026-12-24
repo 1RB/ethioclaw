@@ -20,7 +20,7 @@ interface AlertDialogProps {
   /** Dialog title */
   title: string;
   /** Dialog description explaining the action */
-  description: string;
+  description: React.ReactNode;
   /** Confirm button label (defaults to "Confirm") */
   confirmLabel?: string;
   /** Cancel button label (defaults to "Cancel") */
@@ -63,11 +63,12 @@ export function AlertDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>
+          <AlertDialogCancel disabled={isPending} size="touch">
             {cancelLabel}
           </AlertDialogCancel>
           <AlertDialogAction
             variant={confirmVariant}
+            size="touch"
             disabled={isPending}
             onClick={handleConfirm}
           >

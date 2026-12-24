@@ -83,6 +83,18 @@ export const unsend = protectedProcedure
         const row = await findOwnMessage(tx, { instanceId, id });
         if (!row) throw new TRPCError({ code: "NOT_FOUND" });
 
+        if (!row.deletedAt) {
+          // Going on after connecting an app was only for this message.
+          await tx.message.updateMany({
+            where: {
+              instanceId,
+              messageType: "note",
+              deletedAt: null,
+              id: { startsWith: `conn-connect-${id}-` },
+            },
+            data: { deletedAt: new Date(), needsReply: false },
+          });
+        }
         const isTaken = row.answeredById !== null;
         const stopped =
           isTaken && row.turnId && !row.deletedAt

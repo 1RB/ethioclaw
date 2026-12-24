@@ -15,12 +15,17 @@ import { useTitleCount } from "./thread/use-title-count";
 import { VoiceMode } from "./voice/voice-mode";
 
 interface ConversationProps {
+  userId: string;
   instanceId: string;
   assistantName: string;
 }
 
 /** The whole thread screen: header, thread, waiting bar, composer, and one each of the menu, the sheets, search and voice. */
-export function Conversation({ instanceId, assistantName }: ConversationProps) {
+export function Conversation({
+  userId,
+  instanceId,
+  assistantName,
+}: ConversationProps) {
   const utils = trpc.useUtils();
   useEffect(() => connectEngine(instanceId, utils), [instanceId, utils]);
   // It only goes away together with the assistant, which may get a successor.
@@ -33,7 +38,7 @@ export function Conversation({ instanceId, assistantName }: ConversationProps) {
     <div className="relative flex h-full flex-col">
       <Header assistantName={assistantName} />
       <Thread assistantName={assistantName} />
-      <Composer />
+      <Composer userId={userId} />
       <MessageActions />
       <MessageSheets />
       <SearchOverlay />

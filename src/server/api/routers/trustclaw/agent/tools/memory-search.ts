@@ -68,6 +68,12 @@ export async function searchMemoriesForContext(
   maxResults = 5,
 ): Promise<string[]> {
   try {
+    const hasMemories = await db.memory.findFirst({
+      where: { instanceId },
+      select: { id: true },
+    });
+    if (!hasMemories) return [];
+
     const { embedding: queryEmbedding } = await embed({
       model: "openai/text-embedding-3-large",
       value: query,

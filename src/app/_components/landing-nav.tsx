@@ -1,18 +1,18 @@
 import Link from "next/link";
 import { ThemeToggle } from "~/components/core/theme-toggle";
-import { Button } from "~/components/ui/button";
 import { EthioClawBrand } from "./ethioclaw-brand";
+import { NavAccountLink } from "./nav-account-link";
 
 const LINKS = [
-  { href: "#example", label: "How it works" },
-  { href: "#capabilities", label: "What it does" },
+  { href: "#approvals", label: "Approvals" },
+  { href: "#asks", label: "What you can text" },
   { href: "#security", label: "Security" },
 ] as const;
 
 export function LandingNav() {
   return (
-    <header className="border-border bg-background sticky top-0 z-50 border-b">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 md:px-8">
+    <header className="bg-background sticky top-0 z-50">
+      <div className="mx-auto flex min-h-16 max-w-[112rem] flex-wrap items-center justify-between gap-4 px-[min(1.25rem,5.2vw)] md:px-10">
         <EthioClawBrand size="md" logoLink="/" className="min-h-11" />
         <nav
           aria-label="Page sections"
@@ -29,12 +29,10 @@ export function LandingNav() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <div className="[&_button]:size-11 md:[&_button]:size-9">
+          <div className="[&_button]:size-11">
             <ThemeToggle />
           </div>
-          <Button asChild variant="outline" className="h-11 shadow-none md:h-9">
-            <Link href="/login">Sign in</Link>
-          </Button>
+          <NavAccountLink />
         </div>
       </div>
     </header>

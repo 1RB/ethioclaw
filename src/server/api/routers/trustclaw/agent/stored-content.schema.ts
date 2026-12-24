@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { connectToolkit } from "~/lib/connect-app";
 import { toolEffect } from "./tool-effect.schema";
 
 export const storedTextPart = z.object({
@@ -37,6 +38,15 @@ export const storedToolPart = z.object({
 });
 export type StoredToolPart = z.infer<typeof storedToolPart>;
 
+/**
+ * A card to connect an app, stored by the app itself. It isn't a tool call and
+ * must never be shown to the model as one.
+ */
+export const storedConnectCardPart = z.object({
+  type: z.literal("connect_card"),
+  toolkit: connectToolkit,
+});
+
 export const storedUserPart = z.discriminatedUnion("type", [
   storedTextPart,
   storedImagePart,
@@ -50,6 +60,7 @@ export const storedPart = z.discriminatedUnion("type", [
   storedImagePart,
   storedAudioPart,
   storedToolPart,
+  storedConnectCardPart,
 ]);
 export type StoredPart = z.infer<typeof storedPart>;
 

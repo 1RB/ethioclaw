@@ -4,14 +4,17 @@ import { X } from "lucide-react";
 import { useConversation } from "../store/use-conversation";
 import { finishHoldHint, useIsHoldHintDone } from "./use-hold-hint";
 
-/** "Hold a message to react, reply or edit", once, after the first finished reply. */
+/** "Hold a message to react, reply or edit", once. The first answer stands on its own. */
 export function HoldHint() {
   const isDone = useIsHoldHintDone();
-  const hasReply = useConversation(({ messages }) =>
-    messages.some(
-      ({ role, runStatus }) => role === "assistant" && runStatus === "complete",
-    ),
-  );
+  const hasReply = useConversation(({ messages }) => {
+    const last = messages[messages.length - 1];
+    return (
+      last?.role === "assistant" &&
+      last.runStatus === "complete" &&
+      messages.filter(({ role }) => role === "user").length > 1
+    );
+  });
   if (isDone || !hasReply) return null;
 
   return (

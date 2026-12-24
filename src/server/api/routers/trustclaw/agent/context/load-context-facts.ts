@@ -31,6 +31,7 @@ function getSubjectId(reason: NoteReason): string | null {
   switch (reason.type) {
     case "approvals_decided":
     case "keep_going":
+    case "app_connected":
       return reason.replyId;
     case "approval_decided":
       return null;

@@ -200,7 +200,7 @@ export function Thread({ assistantName }: { assistantName: string }) {
             {jumpButton}
           </div>
         )}
-        <LiveAnnouncer />
+        <LiveAnnouncer assistantName={assistantName} />
       </div>
       {hasBar && (
         <div className="mx-auto flex w-full max-w-[46rem] shrink-0 items-center gap-2 px-2 pt-1 md:px-4">

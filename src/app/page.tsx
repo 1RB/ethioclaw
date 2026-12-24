@@ -1,12 +1,12 @@
 import { type Metadata } from "next";
 import { LandingPage } from "./_components/landing-page";
 
-const TITLE = "EthioClaw: an assistant that checks with you first";
+const TITLE = "EthioClaw: an assistant you text";
 const DESCRIPTION =
-  "A personal assistant that works across your apps, keeps a daily brief, and asks before it sends, changes or deletes anything.";
+  "Text it what you need. It works in the apps you already use and, by default, asks before it sends, changes or deletes anything.";
 
 // Changes on every deploy so social crawlers fetch a fresh image.
-const IMAGE = `/api/og?cb=${process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "v5"}`;
+const IMAGE = `/api/og?cb=${process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "v6"}`;
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     siteName: "EthioClaw",
     type: "website",
     locale: "en_US",
-    images: [{ url: IMAGE, width: 1200, height: 630, alt: "EthioClaw" }],
+    images: [{ url: IMAGE, width: 1200, height: 630, alt: TITLE }],
   },
   twitter: {
     card: "summary_large_image",

@@ -1,4 +1,5 @@
 import { TRPCClientError } from "@trpc/client";
+import { z } from "zod";
 import type { trpc } from "~/clients/trpc";
 import {
   showErrorToast,
@@ -50,6 +51,11 @@ const MAX_KICK_PAUSE_MS = 60_000;
 const PAGE_FOR_JUMPS = 200;
 const FROZEN_MS = 10_000;
 
+const savedToDo = z.object({
+  saved: z.literal(true),
+  suggestionId: z.string(),
+});
+
 interface OpenStream {
   controller: AbortController;
   startedAt: number;
@@ -76,6 +82,17 @@ function countPanelSaves(parts: ThreadPart[] = []): number {
       part.toolName === "panel_save" &&
       part.state === "output-available",
   ).length;
+}
+
+/** The to-dos that a reply has saved so far, which can be tapped at once. */
+function getSavedToDoIds(parts: ThreadPart[]): string[] {
+  return parts.flatMap((part) => {
+    if (part.type !== "dynamic-tool" || part.toolName !== "suggest_action") {
+      return [];
+    }
+    const saved = savedToDo.safeParse(part.output);
+    return saved.success ? [saved.data.suggestionId] : [];
+  });
 }
 
 /**
@@ -515,8 +532,10 @@ export class ConversationEngine {
         openSuggestionIds: openSuggestionIds.filter((id) => id !== action.id),
       });
     }
-    const id = crypto.randomUUID();
-    markFresh(id);
+    const id = message.id ?? crypto.randomUUID();
+    if (this.outbox.get(id) || this.rows.has(id)) return;
+    // One with an id was written before, so it is simply there
+    if (!message.id) markFresh(id);
     if (message.images?.length) {
       this.localImages.set(id, toImageParts(message.images));
     }
@@ -675,6 +694,7 @@ export class ConversationEngine {
         if (countPanelSaves(next.parts) > countPanelSaves(this.live.parts)) {
           this.refreshPanels();
         }
+        this.openToDos(this.live.parts, next.parts);
         this.live = next;
         this.flushTimer ??= setTimeout(() => this.publish(), FLUSH_MS);
         return;
@@ -700,6 +720,16 @@ export class ConversationEngine {
         break;
     }
     this.publish();
+  }
+
+  /** Until the next `changes`, only the reply says that a to-do is open. */
+  private openToDos(before: ThreadPart[], after: ThreadPart[]): void {
+    const known = getSavedToDoIds(before);
+    const added = getSavedToDoIds(after).filter((id) => !known.includes(id));
+    if (added.length === 0) return;
+    conversationStore.setState(({ openSuggestionIds }) => ({
+      openSuggestionIds: [...new Set([...openSuggestionIds, ...added])],
+    }));
   }
 
   // Changing what was said

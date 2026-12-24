@@ -21,6 +21,8 @@ export interface NewMessage {
   turnId?: string;
   guard?: MessageGuard;
   needsReply: boolean;
+  /** Replies: the message it answers. */
+  replyToId?: string;
   contextNote?: string;
   quotedMessageId?: string;
   quotedBubbleKey?: string;

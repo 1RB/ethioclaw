@@ -48,6 +48,7 @@ export function toUserParts(
       case "audio":
         return [{ type: "text", text: "[Voice message]" }];
       case "dynamic-tool":
+      case "connect_card":
         return [];
     }
   });

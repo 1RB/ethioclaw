@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
-import { allowedModelSchema } from "~/server/api/routers/trustclaw/createInstance.schema";
+import { allowedModelSchema } from "~/server/api/routers/trustclaw/allowed-models.schema";
 import { SettingsSection } from "./settings-section";
 
 type AllowedModel = z.infer<typeof allowedModelSchema>;

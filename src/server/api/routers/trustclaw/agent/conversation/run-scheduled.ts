@@ -9,6 +9,8 @@ import { getNextCreatedAt } from "./add-message";
 import { withInstanceLock } from "./with-instance-lock";
 
 const TIME_LIMIT_SECONDS = 240;
+/** Nobody is waiting, and failing means trying again only at the next due time. */
+const APPS_TIMEOUT_MS = 30_000;
 
 interface RunScheduledParams {
   instanceId: string;
@@ -79,7 +81,7 @@ export async function runScheduled({
     const instance = await loadAgentInstance(instanceId);
     const { model, system, tools, messages } = await setUpAgent({
       instance,
-      session: await openAppSession(instanceId),
+      session: await openAppSession(instanceId, APPS_TIMEOUT_MS),
       recorder,
       context: {
         instanceId,

@@ -7,6 +7,8 @@ export interface Shell {
   isPaneOpen: boolean;
   /** The thread can't be seen, so nothing in it counts as read. */
   isThreadCovered: boolean;
+  /** See `getDailyCheck`. */
+  dailyCheck: string | null;
   openInfo: () => void;
   /** Back to the thread alone. Wide screens remember it. */
   closePane: () => void;

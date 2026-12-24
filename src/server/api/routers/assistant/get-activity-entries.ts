@@ -25,9 +25,9 @@ export function getActivityEntries(content: Prisma.JsonValue): ActivityEntry[] {
     const parsed = activityToolPart.safeParse(part);
     if (!parsed.success) return [];
     const { toolCallId, toolName, input, output } = parsed.data;
-    if (isSilentTool(toolName) || output.status === "skipped_new_message") {
-      return [];
-    }
+    const isSkipped =
+      output.status === "skipped_new_message" || output.created === false;
+    if (isSilentTool(toolName) || isSkipped) return [];
     const entry: ActivityEntry = {
       id: toolCallId,
       ...describeToolUse(toolName, input),

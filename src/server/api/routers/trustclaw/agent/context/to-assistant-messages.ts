@@ -1,3 +1,4 @@
+import { CONNECT_APP_NAMES } from "~/lib/connect-app";
 import type { StoredPart } from "../stored-content.schema";
 import { getRunStatus, type RunStatus } from "../run-status";
 import type { ReconstructedMessage } from "../types";
@@ -43,6 +44,11 @@ export function toAssistantMessages(
 
   for (const part of parts) {
     if (part.type === "text") addText(part.text);
+    if (part.type === "connect_card") {
+      addText(
+        `[The app showed a button here to connect ${CONNECT_APP_NAMES[part.toolkit]}.]`,
+      );
+    }
     if (part.type !== "dynamic-tool") continue;
     const { toolCallId, toolName, input } = part;
     content.push({ type: "tool-call", toolCallId, toolName, input });

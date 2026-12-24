@@ -7,6 +7,7 @@ export const useComposerUi = create<ComposerUi>(() => ({
   menu: null,
   sheet: null,
   feedbackFor: null,
+  isPastingEmail: false,
   isSearchOpen: false,
   isVoiceOpen: false,
 }));

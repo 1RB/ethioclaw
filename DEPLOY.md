@@ -2,28 +2,28 @@
 
 Prepped and ready. When you get home, this is a 10-minute deploy.
 
-## What You Need (2 things)
+## What You Need (3 things)
 
 1. **Neon Postgres DB** → https://neon.tech (free tier, 500MB). Create project → copy connection string.
 2. **Composio API Key** → https://dashboard.composio.dev/login?flow=developer. Sign up → Settings → API Keys → Generate.
+3. **Fireworks API Key** → https://fireworks.ai/api-keys. All models run there, so without it nothing is answered.
 
 Optional:
-- **Fireworks API Key** → https://fireworks.ai/api-keys (only if you want Llama/Mixtral models, Claude works without it)
 - **Telegram Bot** → message @BotFather, get token + username (only if you want them texting their agents)
 
 ## Deploy Steps
 
 ### 1. Fill in the env file
 
-Open `/home/ray/trustclaw/.env` and replace the 2–3 `YOUR_..._HERE` placeholders with your real keys. Secrets are already generated for you.
+Open `/home/ray/trustclaw/.env` and replace the `YOUR_..._HERE` placeholders with your real keys. Secrets are already generated for you.
 
 ```bash
-# Replace these two (required):
+# Replace these three (required):
 DATABASE_URL=postgresql://...   # your neon connection string
 COMPOSIO_API_KEY=sk-...         # your composio key
+FIREWORKS_API_KEY=...           # your fireworks key
 
 # Optional:
-FIREWORKS_API_KEY=...            # only if you want fireworks models
 TELEGRAM_BOT_TOKEN=...           # only if you want telegram
 TELEGRAM_BOT_USERNAME=yourbot_bot
 ```
@@ -52,7 +52,8 @@ After first deploy, go to your project in the Vercel dashboard → Settings → 
 - `COMPOSIO_API_KEY`
 - `CRON_SECRET`
 - `NEXT_PUBLIC_APP_URL` (set to your deployed URL, e.g. `https://ethioclaw-xyz.vercel.app`)
-- `FIREWORKS_API_KEY` (optional)
+- `FIREWORKS_API_KEY`
+- `REDIS_URL` (recommended if strangers can sign up, see Limits)
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` (optional)
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (optional, for notifications)
 
@@ -62,11 +63,13 @@ Then redeploy:
 npx vercel --prod
 ```
 
-Done. Give your dad the URL, he signs up with username/password, goes through onboarding, and has his own agent.
+Done. Give your dad the URL, he types a first message, adds an email and password, and gets his answer. There is nothing to set up.
 
 ## Limits (Hobby Tier)
 
 - Cron jobs: once per day max (already set to daily in `vercel.json`). The same cron answers messages whose run was killed. Until it comes, opening the app or sending a message does too
+- Reminders can't come at a set time with one check a day. The assistant says so and puts them on a list, unless the person agrees to the time of the check. A cron that runs every minute lifts this
+- Sign-in and sign-up attempts are limited per address. Without `REDIS_URL` each server process counts for itself, so the limit is looser than it looks
 - Function timeout: 5 minutes per agent turn
 - If you need faster crons or longer timeouts later: Vercel Pro is $20/mo
 
@@ -100,4 +103,4 @@ Keep the same keys from then on. New ones end every existing subscription. On iP
 
 ## Testing
 
-Once deployed, sign up at `https://your-app.vercel.app` → dashboard → chat. Each user gets their own isolated instance, memory, and tool connections.
+Once deployed, sign up at `https://your-app.vercel.app` → type a message, then an email and password. Each user gets their own isolated instance, memory, and tool connections.

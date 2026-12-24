@@ -42,6 +42,7 @@ export const getInstance = protectedProcedure.query(async ({ ctx }) => {
   ]);
 
   return {
+    userId,
     instance: instance ?? null,
     onboardingState: onboardingState ?? null,
     timezone: user?.timezone ?? "UTC",

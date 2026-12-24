@@ -6,6 +6,7 @@ import { LivePanel } from "../../panel/live-panel";
 import { HoverActions } from "../actions/hover-actions";
 import { MessageGestures } from "../actions/message-gestures";
 import type { ThreadItem } from "../contract";
+import { ConnectCard } from "./connect-card";
 import { ConnectionActions } from "./connection-actions";
 import type { ReplyBlock as Block } from "./get-reply-blocks";
 import { Receipt } from "./receipt";
@@ -57,10 +58,13 @@ export function ReplyBlock({ message, block }: ReplyBlockProps) {
           suggestionId={block.suggestionId}
           title={block.title}
           label={block.label}
+          prompt={block.prompt}
         />
       );
     case "connect":
       return <ConnectionActions connections={block.connections} />;
+    case "connect_card":
+      return <ConnectCard message={message} toolkit={block.toolkit} />;
     case "receipt":
       return <Receipt text={block.text} isFailed={block.isFailed} />;
   }

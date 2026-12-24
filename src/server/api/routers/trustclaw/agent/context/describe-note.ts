@@ -1,3 +1,4 @@
+import { CONNECT_APP_NAMES } from "~/lib/connect-app";
 import type { ReplyRecord } from "../../../conversation/thread-message";
 import type { NoteReason } from "../conversation/note-reason.schema";
 
@@ -92,5 +93,10 @@ export function describeNote(reason: NoteReason, facts: NoteFacts): string {
             ],
             "Go on with exactly what you asked.",
           );
+    case "app_connected":
+      return lines(
+        [`They connected ${CONNECT_APP_NAMES[reason.toolkit]}.`],
+        "Carry on with the message that the button answered, and with nothing older. Skip anything answered since. For a catch-up on email: read today's email with one narrow read, or the last three days if today has none. Say how many you looked at, then the one that most needs them and why. Add suggest_action for at most two. If nothing needs them, say so. Answer in text, without brief_publish.",
+      );
   }
 }

@@ -1,4 +1,5 @@
 import type { MessageGuard } from "~/generated/prisma/client";
+import { getDailyCheck } from "~/app/(authenticated)/dashboard/automations/_components/get-daily-check";
 import { BRIEF_PROMPT } from "../../../assistant/brief-prompt";
 import type { SendAction } from "../../../conversation/send-message.schema";
 import type { Tx } from "./with-instance-lock";
@@ -21,7 +22,7 @@ function ok(contextNote: string, guard: MessageGuard = "none"): ResolvedAction {
 export async function resolveAction(
   tx: Tx,
   instanceId: string,
-  action: SendAction,
+  action: Exclude<SendAction, { type: "needs_app" }>,
 ): Promise<ResolvedAction> {
   switch (action.type) {
     case "suggestion": {
@@ -55,7 +56,11 @@ export async function resolveAction(
       return ok(BRIEF_PROMPT);
     case "schedule":
       return ok(
-        "They filled in the form for a new scheduled task. Create it with the schedule tool. Ask only if the time or the task is unclear.",
+        `They filled in the form for a new scheduled task. Create it with the schedule tool. Ask only if the time or the task is unclear.${
+          getDailyCheck()
+            ? " That page says that due tasks run once a day, so set acceptsDailyCheck to true, and say when it will really run."
+            : ""
+        }`,
       );
     case "crew": {
       const crew = await tx.crewMember.findMany({

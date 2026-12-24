@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { connectToolkit } from "~/lib/connect-app";
 
 /** Why the app asks for an answer. Stored as the `contextNote` of the note. */
 export const noteReason = z.discriminatedUnion("type", [
@@ -24,6 +25,12 @@ export const noteReason = z.discriminatedUnion("type", [
     messageId: z.string(),
     bubbleKey: z.string(),
     emoji: z.string(),
+  }),
+  /** The app that the card in this reply asked for is connected now. */
+  z.object({
+    type: z.literal("app_connected"),
+    replyId: z.string(),
+    toolkit: connectToolkit,
   }),
 ]);
 export type NoteReason = z.infer<typeof noteReason>;

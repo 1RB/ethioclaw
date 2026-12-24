@@ -39,6 +39,7 @@ A message is a database row before anyone hears that it arrived. A run belongs t
 | A reply that did something is never rerun. `didAct()` decides, for everyone | `conversation/did-act.ts` |
 | A turn takes the strictest guard of its messages, and passes it on to its continuations | `conversation/take-turn.ts`, `queue-note.ts` |
 | Notes have an id made from their reason, so the same thing is queued once | `conversation/queue-note.ts` |
+| A connect card's request goes on once, only from the newest card for its app and within an hour | `routers/toolkits/continue-after-connect.ts` |
 | Reactions never approve anything | `conversation/does-reaction-start-turn.ts` |
 
 `guard` is `none`, `ask` (changes are held for approval even in auto mode) or `strict` (also no memories, schedules or other lasting changes of its own). A tapped suggestion and a panel's refresh are `strict`, since an email may have shaped them.
@@ -65,6 +66,8 @@ agent/
 ## What the model sees
 
 `context/load-context-rows.ts` decides which rows are visible, and `to-model-messages.ts` turns them into messages. Replaced, dropped and unsent rows are never shown. What the app adds is wrapped in `<app-note>`, which user text can't contain. Messages of the turn being answered always come last, also when the reply they interrupted was stored after them.
+
+The stored greeting is introduced by an app note, so that its example doesn't read as the user's own to-dos. A `connect_card` is shown to the model as a line of text and never as a tool call: it has no tool for it.
 
 Never tell the model something the rows don't say: an interrupted call is "may have happened", not "failed".
 
@@ -132,16 +135,18 @@ When real LLM usage is available (from `result.usage` after `streamText()`), tho
 - **delegate**: Hand a task to a crew member; its calls are recorded before they run
 - **acknowledge**: End with a reaction instead of text
 - **withdraw_request**: Take back a card before asking with a corrected one
-- **schedule**: Create/list/delete cron jobs (see `../../../app/api/cron/trustclaw/CLAUDE.md`)
+- **schedule**: Create/list/delete cron jobs (see `../../../app/api/cron/trustclaw/CLAUDE.md`). On a host that checks once a day, `create` returns `created: false` with the real time until the user accepted it (`acceptsDailyCheck`)
 
 ### Composio tools (dynamic)
 Created per-session via `createComposioClient(apiKey).create(orgId).tools()`. These provide integrations with external services (Gmail, Slack, GitHub, etc.) based on the user's connected accounts.
+
+If Composio doesn't answer within 6 seconds, a conversation goes on without these tools and the prompt says so. The next turn tries again. A scheduled run waits 30 seconds and then fails, which the user sees.
 
 ## System Prompt
 
 Built by `system-prompt.ts`. Sections:
 1. Soul prompt (personality/values - default or user-customized)
-2. Identity + user prompts (sourced from `OnboardingState`)
+2. Identity + user prompts (null for new assistants; written by `trustclaw.updateIdentity`)
 3. Custom tools description
 4. Messaging guidelines
 5. Session continuity note (only when compaction summary exists)
@@ -157,6 +162,7 @@ Built by `system-prompt.ts`. Sections:
 | Message safety cap | 200 | `context/load-context-rows.ts` |
 | Stale run | 45s | `run-status.ts` |
 | Time limit of a run | 240s, of `maxDuration` 300 | `conversation/run-conversation.ts`, `run-scheduled.ts` |
+| Reaching the apps | 6s, scheduled 30s | `conversation/run-conversation.ts`, `run-scheduled.ts` |
 | Max tool steps | 100 | `run-agent.ts` |
 | Soft trim ratio | 0.3 | `context/context-pruning.ts` |
 | Hard clear ratio | 0.5 | `context/context-pruning.ts` |

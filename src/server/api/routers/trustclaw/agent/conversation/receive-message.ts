@@ -12,6 +12,7 @@ import { isStopWord } from "./is-stop-word";
 import { resolveAction } from "./resolve-action";
 import { resolveQuote } from "./resolve-quote";
 import { stopByWord } from "./stop-by-word";
+import { storeConnectCard } from "./store-connect-card";
 import type { LockedInstance, Tx } from "./with-instance-lock";
 
 interface ReceivedMessage {
@@ -63,7 +64,9 @@ export async function receiveMessage(
   if (!quoted) return { status: "not_found" };
 
   const resolved =
-    action && !isStored ? await resolveAction(tx, instanceId, action) : null;
+    action && action.type !== "needs_app" && !isStored
+      ? await resolveAction(tx, instanceId, action)
+      : null;
   if (resolved && resolved.status !== "ok") return resolved;
 
   const isStop =
@@ -75,18 +78,22 @@ export async function receiveMessage(
   if (isStop) await stopByWord(tx, instance);
 
   const contextNote = resolved?.contextNote ?? message.correctionNote;
-  await addMessage(tx, {
+  const needsApp = action?.type === "needs_app" ? action.toolkit : null;
+  const added = await addMessage(tx, {
     id,
     instanceId,
     role: "user",
     messageType: "regular",
     source,
     content: toContent(message),
-    needsReply: !isStop,
+    needsReply: !isStop && !needsApp,
     guard: message.correctionNote ? "ask" : (resolved?.guard ?? "none"),
     ...quoted,
     ...(contextNote && { contextNote }),
   });
+  if (needsApp && added.isNew) {
+    await storeConnectCard(tx, instance, added, needsApp);
+  }
   return {
     status: "stored",
     isClaimed: await claimConversation(tx, instance, runId),
