@@ -49,7 +49,11 @@ export function Panels({ now }: { now: number }) {
       )}
     >
       {panels.map((panel) => (
-        <li key={panel.id} className="min-w-0">
+        <li
+          key={panel.id}
+          id={`panel-${panel.id}`}
+          className="min-w-0 scroll-mt-4"
+        >
           <PanelCard panel={panel} now={now} />
         </li>
       ))}

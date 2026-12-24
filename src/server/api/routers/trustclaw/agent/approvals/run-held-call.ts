@@ -1,5 +1,5 @@
-import { z } from "zod";
 import { createComposioClient } from "~/server/clients/composio";
+import { isRefusal } from "../is-refusal";
 import { deepSanitize, toPlainRecordSafe } from "../context/build-context";
 import { describeApp } from "./describe-app";
 
@@ -9,9 +9,6 @@ interface HeldCall {
   slugs: string[];
   composioSessionId: string;
 }
-
-/** The app answered and refused, so nothing was done. */
-const refusal = z.object({ status: z.number().int().min(400).max(499) });
 
 export interface HeldCallRun {
   output: Record<string, unknown>;
@@ -28,12 +25,18 @@ export async function runHeldCall({
 }: HeldCall): Promise<HeldCallRun> {
   let hasStarted = false;
   try {
-    const session = await createComposioClient().use(composioSessionId);
+    const composio = createComposioClient();
+    const session = await composio.use(composioSessionId);
     const tools = await session.tools();
+    // By default it repeats a request whose answer got lost, and sends twice.
+    composio.getClient().maxRetries = 0;
     const execute = tools[toolName]?.execute;
     if (!execute) {
       return {
-        output: { successful: false, error: "That tool is no longer available" },
+        output: {
+          successful: false,
+          error: "That tool is no longer available",
+        },
         isUncertain: false,
       };
     }
@@ -48,7 +51,7 @@ export async function runHeldCall({
     };
   } catch (error) {
     // Without an answer nobody knows, and saying it failed would invite a repeat.
-    if (hasStarted && !refusal.safeParse(error).success) {
+    if (hasStarted && !isRefusal(error)) {
       return {
         output: {
           successful: false,

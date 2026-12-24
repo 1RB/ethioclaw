@@ -1,4 +1,5 @@
 import type { SystemModelMessage, ToolSet } from "ai";
+import { env } from "~/env";
 import { resolveModel } from "~/server/clients/ai-model";
 import { createComposioClient } from "~/server/clients/composio";
 import { db } from "~/server/clients/db";
@@ -59,7 +60,10 @@ export async function openAppSession(instanceId: string): Promise<AppSession> {
   });
   const composio = createComposioClient();
   const session = await composio.create(userId, {
-    manageConnections: { waitForConnections: true },
+    manageConnections: {
+      waitForConnections: true,
+      callbackUrl: `${env.NEXT_PUBLIC_APP_URL}/dashboard`,
+    },
   });
   const tools = await session.tools();
   // It repeats a request after a timeout or a lost connection by default, which

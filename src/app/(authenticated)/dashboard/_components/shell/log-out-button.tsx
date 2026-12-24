@@ -6,6 +6,7 @@ import { authClient } from "~/clients/auth/react";
 import { showErrorToast } from "~/components/core/toast-notifications";
 import { Spinner } from "~/components/ui/spinner";
 import { clearLocalConversation } from "../conversation/store/clear-local-conversation";
+import { stopDevicePush } from "../notifications/stop-device-push";
 import { GroupedList } from "./grouped-list";
 
 async function signOut(): Promise<boolean> {
@@ -29,6 +30,7 @@ export function LogOutButton() {
       );
       return;
     }
+    await stopDevicePush();
     clearLocalConversation();
     // A full page load instead of the router, on purpose: it drops the query
     // cache, the conversation and the router cache, so the next person to log in

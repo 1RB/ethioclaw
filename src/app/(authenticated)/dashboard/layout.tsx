@@ -27,6 +27,7 @@ export default async function DashboardLayout({
     return <main className="h-dvh overflow-y-auto">{children}</main>;
   }
 
+  void trpcServer.api.conversation.history.prefetch({});
   // Info opens from every screen, so its content is on its way from the start.
   void trpcServer.api.assistant.getOverview.prefetch();
   void trpcServer.api.assistant.listApprovals.prefetch();

@@ -99,7 +99,7 @@ export function AssistantMessage({
               },
             })
           }
-          className="press text-muted-foreground hover:text-foreground focus-visible:ring-ring text-detail relative mt-1 flex max-w-full items-center gap-0.5 rounded-sm px-1 py-0.5 text-left outline-none after:absolute after:-inset-x-1 after:-inset-y-2.5 focus-visible:ring-2"
+          className="press text-muted-foreground hover:text-foreground focus-visible:ring-ring text-detail relative mt-1 flex max-w-full items-center gap-0.5 rounded-sm px-1 py-0.5 text-left outline-none after:absolute after:-inset-x-1 after:-inset-y-3 focus-visible:ring-2"
         >
           <span className="min-w-0 truncate">{summary}</span>
           <ChevronRight className="size-3.5 shrink-0" />

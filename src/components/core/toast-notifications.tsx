@@ -14,8 +14,9 @@ export function showLoadingToast(message: string) {
   return toast.loading(message);
 }
 
-export function showInfoToast(message: string) {
-  toast.info(message);
+/** `isAtTop` is for a message about something at the end of the thread. */
+export function showInfoToast(message: string, { isAtTop = false } = {}) {
+  toast.info(message, isAtTop ? { position: "top-center" } : undefined);
 }
 
 export function dismissToast(toastId: string | number) {

@@ -16,11 +16,11 @@ export type ChatAnswer =
     }
   | { type: "queued"; message: ThreadMessage | null }
   | { type: "already_started" }
-  | { type: "refused"; reason: string }
+  | { type: "refused"; reason: string | null }
   | { type: "unreachable" };
 
+/** The message itself says that it wasn't sent. These say why. */
 const REFUSALS: Record<number, string> = {
-  400: "That message couldn't be sent.",
   401: "Please log in again.",
   413: "That message is too long.",
 };
@@ -60,8 +60,7 @@ export class ChatApi {
         const text = status === 409 ? await response.text() : "";
         return {
           type: "refused",
-          reason:
-            text || (REFUSALS[status] ?? "That message couldn't be sent."),
+          reason: text || (REFUSALS[status] ?? null),
         };
       }
       if (

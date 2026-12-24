@@ -6,7 +6,9 @@ import { Toaster } from "sonner";
 import { AboveModals } from "./above-modals";
 import { TOAST_LAYER_ID } from "./toast-layer";
 
-const BOTTOM = {
+const OFFSET = {
+  // Below the header
+  top: "calc(env(safe-area-inset-top) + 68px)",
   bottom: "calc(var(--toast-inset, env(safe-area-inset-bottom)) + 12px)",
   left: 12,
   right: 12,
@@ -28,8 +30,8 @@ export function AppToaster() {
       <Toaster
         theme={resolvedTheme === "dark" ? "dark" : "light"}
         position="bottom-center"
-        offset={BOTTOM}
-        mobileOffset={BOTTOM}
+        offset={OFFSET}
+        mobileOffset={OFFSET}
         visibleToasts={1}
         style={COLORS}
         toastOptions={{ className: "pointer-events-auto" }}

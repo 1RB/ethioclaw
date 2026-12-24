@@ -13,8 +13,8 @@ export type ApprovalEdit = z.infer<typeof approvalEdit>;
 export const decideApprovalInput = z.object({
   id: z.string().min(1),
   decision: z.enum(["approve", "deny"]),
-  /** `inputHash` of the request as it was shown. Optional until every caller sends it. */
-  expectedHash: z.string().min(1).optional(),
+  /** `inputHash` of the request as it was shown. */
+  expectedHash: z.string().min(1),
   edits: z.array(approvalEdit).max(100).optional(),
 });
 

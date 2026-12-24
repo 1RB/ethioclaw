@@ -97,7 +97,7 @@ export function AppShell({
   return (
     <ShellContext value={shell}>
       <KeyboardShell>
-        <div className="relative flex h-full overflow-hidden">
+        <div className="relative flex h-full overflow-clip">
           <main
             inert={isThreadCovered}
             className={cn(

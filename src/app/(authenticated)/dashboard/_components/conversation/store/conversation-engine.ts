@@ -512,7 +512,7 @@ export class ConversationEngine {
       return "dropped";
     }
     if (answer.type === "refused") {
-      showErrorToast(answer.reason);
+      if (answer.reason) showErrorToast(answer.reason);
       return "refused";
     }
     return "unreachable";
@@ -787,6 +787,7 @@ export class ConversationEngine {
       if (showCard) {
         showInfoToast(
           "A reaction doesn't approve it. Use the button on the card.",
+          { isAtTop: true },
         );
         void this.jumpTo({
           messageId: id,

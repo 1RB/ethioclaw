@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
+import { NotifyPrompt } from "../../notifications/notify-prompt";
 import { HoldHint } from "../actions/hold-hint";
 import { useConversation } from "../store/use-conversation";
 import { StopButton } from "./stop-button";
@@ -10,6 +11,7 @@ import { WorkingBubble } from "./working-bubble";
 /** What stands after the last message while something runs. */
 export function ThreadFooter() {
   const run = useConversation((state) => state.run);
+  const hasPending = useConversation(({ pending }) => pending.length > 0);
   const isWriting = useIsWriting();
   const laneRef = useRef<HTMLDivElement>(null);
 
@@ -33,7 +35,12 @@ export function ThreadFooter() {
           <WorkingBubble run={run} />
         </div>
       )}
-      {!run && <HoldHint />}
+      {!run && hasPending && (
+        <div className="pt-1.5">
+          <NotifyPrompt reason="approval" />
+        </div>
+      )}
+      {!run && !hasPending && <HoldHint />}
       {run && (
         <div
           ref={laneRef}

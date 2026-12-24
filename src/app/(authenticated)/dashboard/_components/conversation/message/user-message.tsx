@@ -63,7 +63,7 @@ export function UserMessage({
           message={message}
           bubbleKey=""
           className={cn(
-            "flex max-w-[min(80%,34rem)] origin-bottom-right flex-col items-end gap-0.5",
+            "rounded-bubble flex max-w-[min(80%,34rem)] origin-bottom-right flex-col items-end gap-0.5",
             isNew && "animate-bubble-send",
           )}
         >
