@@ -47,7 +47,7 @@ export function Brief({ brief, briefScheduled, now, timezone }: BriefProps) {
           <Button
             asChild
             variant="ghost"
-            className="rounded-control text-row h-11 pointer-fine:h-9"
+            className="rounded-control text-row h-auto min-h-11 max-w-full whitespace-normal pointer-fine:min-h-9"
           >
             <Link href="/dashboard/automations">Get it every morning</Link>
           </Button>

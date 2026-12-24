@@ -9,6 +9,8 @@ import { getDailyCheck } from "./_components/get-daily-check";
 import { NewAutomation } from "./_components/new-automation";
 import { TaskList } from "./_components/task-list";
 
+export const metadata = { title: "Automations" };
+
 export default async function Page() {
   await requireInstance();
   void trpcServer.api.assistant.getBriefSchedule.prefetch();

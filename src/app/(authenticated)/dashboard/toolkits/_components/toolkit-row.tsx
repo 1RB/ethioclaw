@@ -43,24 +43,24 @@ export function ToolkitRow({ toolkit }: { toolkit: Toolkit }) {
   const isConnecting = getAuthLink.isPending || getAuthLink.isSuccess;
 
   return (
-    <li className="border-border flex min-h-17 items-center gap-3 border-b py-3">
+    <li className="border-border flex min-h-17 flex-wrap items-center gap-x-3 gap-y-2 border-b py-3">
       <ToolkitLogo name={toolkit.name} logo={toolkit.logo} />
-      <p className="text-row min-w-0 flex-1 truncate font-medium">
+      <p className="text-row line-clamp-2 min-w-0 grow basis-16 font-medium break-words">
         {toolkit.name}
       </p>
       {toolkit.connected ? (
-        <span className="text-muted-foreground text-row flex shrink-0 items-center gap-1.5">
+        <span className="text-muted-foreground text-row ml-auto flex shrink-0 items-center gap-1.5">
           <Check className="size-4" />
           Connected
         </span>
       ) : toolkit.noAuth ? (
-        <span className="text-muted-foreground text-row shrink-0">
+        <span className="text-muted-foreground text-row ml-auto shrink-0">
           Ready to use
         </span>
       ) : (
         <Button
           variant="outline"
-          className="h-11 pointer-fine:h-9"
+          className="ml-auto h-11 pointer-fine:h-9"
           aria-label={`Connect ${toolkit.name}`}
           disabled={isConnecting}
           onClick={() => void handleConnect()}

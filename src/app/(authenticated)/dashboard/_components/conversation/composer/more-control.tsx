@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Plus } from "lucide-react";
 import { trpc } from "~/clients/trpc";
@@ -18,6 +18,9 @@ import { ComposerButton } from "./composer-button";
 import { focusComposer } from "./composer-focus";
 import { MoreMenu, type MoreAction } from "./more-menu";
 
+/** After the thread had its turn, and before anyone gets to the +. */
+const PRELOAD_MS = 1_000;
+
 interface MoreControlProps {
   canTalk: boolean;
   onPick: (action: MoreAction) => void;
@@ -31,6 +34,12 @@ export function MoreControl({ canTalk, onPick }: MoreControlProps) {
   const { data: panels } = trpc.assistant.listPanels.useQuery();
   // Mention moves the focus to the field, so nothing may take it back.
   const keepsFocusRef = useRef(true);
+
+  useEffect(() => {
+    if (isWide) return;
+    const timer = setTimeout(preloadResponsiveSheet, PRELOAD_MS);
+    return () => clearTimeout(timer);
+  }, [isWide]);
 
   const menu = (
     <MoreMenu

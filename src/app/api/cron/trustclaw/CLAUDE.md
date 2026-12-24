@@ -27,7 +27,9 @@ GET /api/cron/trustclaw        (route.ts)
               |  4. Runs agent once via after() (background)
               |  5. Releases each job's lock individually (own nextRunAt)
               v
-         runScheduled() -> Telegram delivery (if linked), else a notification if it waits for an OK
+         runScheduled() -> release the locks
+              -> Telegram delivery (if linked), else a notification if it waits for an OK
+              -> POST /answer if the conversation has to go on -> memory flush and compaction
 ```
 
 ## Locking & Concurrency
@@ -36,6 +38,7 @@ Jobs use DB-level locking via atomic `UPDATE ... WHERE` to prevent duplicates:
 
 - **Claim**: Sets `lockedAt`, `lockedBy` (UUID), clears `nextRunAt`
 - **Release**: On success/error, clears lock and recomputes `nextRunAt`
+- **Order**: The lock goes as soon as the reply is stored. What comes after can take minutes, and a job still locked when the process is killed would run again
 - **Fencing**: Release queries include `WHERE lockedBy = invocationId` so a stale-reclaimed lock can't be overwritten by the original holder
 - **Stale recovery**: Jobs locked for >10 minutes are reclaimed (covers crashed functions)
 

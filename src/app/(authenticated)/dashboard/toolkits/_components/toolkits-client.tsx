@@ -74,10 +74,10 @@ export function ToolkitsClient() {
             }}
           >
             <TabsList className="h-12.5! p-0.5! pointer-fine:h-9!">
-              <TabsTrigger value="all" className="px-4">
+              <TabsTrigger value="all" className="px-[min(1rem,5vw)]">
                 All
               </TabsTrigger>
-              <TabsTrigger value="connected" className="px-4">
+              <TabsTrigger value="connected" className="px-[min(1rem,5vw)]">
                 Connected
               </TabsTrigger>
             </TabsList>

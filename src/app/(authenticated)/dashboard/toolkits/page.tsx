@@ -6,6 +6,8 @@ import { PageFrame } from "../_components/shell/page-frame";
 import { ToolkitsClient } from "./_components/toolkits-client";
 import { ToolkitsClientSkeleton } from "./_components/toolkits-client.skeleton";
 
+export const metadata = { title: "Apps" };
+
 export default async function Page() {
   await requireInstance();
   void trpcServer.api.toolkits.getToolkits.prefetchInfinite({ limit: 20 });

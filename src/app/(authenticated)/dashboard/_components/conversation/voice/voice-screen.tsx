@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { cn } from "~/lib/utils";
+import { focusRegion } from "../../shell/focus-region";
 import { useCloseWatcher } from "../actions/use-close-watcher";
 import { useConversation } from "../store/use-conversation";
 import { useConversationActions } from "../store/use-conversation-actions";
@@ -65,6 +66,12 @@ export function VoiceScreen({ onClose }: VoiceScreenProps) {
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           tapRef.current?.focus();
+        }}
+        onCloseAutoFocus={(event) => {
+          // What opened it is gone by now. Not the field: that brings up the keyboard.
+          event.preventDefault();
+          if (document.activeElement !== document.body) return;
+          focusRegion(document.querySelector("main"));
         }}
         className="pt-safe inset-0 flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:max-w-none"
       >

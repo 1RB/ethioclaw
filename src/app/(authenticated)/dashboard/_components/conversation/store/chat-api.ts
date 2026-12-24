@@ -1,9 +1,11 @@
+import { INSTANCE_HEADER } from "~/server/api/instance-header";
 import {
   chatAccepted,
   type ChatRequest,
 } from "~/server/api/routers/conversation/send-message.schema";
 import type { ThreadMessage } from "~/server/api/routers/conversation/thread-message";
 import type { WireEvent } from "~/server/api/routers/conversation/wire";
+import { getLostReason, type LostReason } from "./lost-session";
 import type { OutboxEntry } from "./outbox-entry";
 import { readWire } from "./read-wire";
 
@@ -17,16 +19,22 @@ export type ChatAnswer =
   | { type: "queued"; message: ThreadMessage | null }
   | { type: "already_started" }
   | { type: "refused"; reason: string | null }
+  | { type: "lost"; reason: LostReason }
   | { type: "unreachable" };
 
 /** The message itself says that it wasn't sent. These say why. */
 const REFUSALS: Record<number, string> = {
-  401: "Please log in again.",
   413: "That message is too long.",
 };
 
+/** How long to wait for an answer to begin. Photos on slow mobile data need more. */
+const LIMIT_MS = 15_000;
+const UPLOAD_CHARS_PER_MS = 20;
+
 /** The one route that streams, which tRPC isn't used for. */
 export class ChatApi {
+  constructor(private readonly instanceId: string) {}
+
   send({ id, text, images, quote, action }: OutboxEntry): Promise<ChatAnswer> {
     return this.post({ message: { id, text, images, quote, action } });
   }
@@ -37,25 +45,34 @@ export class ChatApi {
   }
 
   resume(runId: string): Promise<ChatAnswer> {
-    return this.request(`/api/chat?runId=${encodeURIComponent(runId)}`, {});
+    return this.request(`/api/chat?runId=${encodeURIComponent(runId)}`);
   }
 
   private post(body: ChatRequest): Promise<ChatAnswer> {
-    return this.request("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    return this.request("/api/chat", JSON.stringify(body));
   }
 
-  private async request(url: string, init: RequestInit): Promise<ChatAnswer> {
+  private async request(url: string, json?: string): Promise<ChatAnswer> {
     const controller = new AbortController();
+    const limit = setTimeout(
+      () => controller.abort(),
+      LIMIT_MS + (json?.length ?? 0) / UPLOAD_CHARS_PER_MS,
+    );
     try {
-      const response = await fetch(url, { ...init, signal: controller.signal });
+      const response = await fetch(url, {
+        ...(json !== undefined && { method: "POST", body: json }),
+        headers: {
+          [INSTANCE_HEADER]: this.instanceId,
+          ...(json !== undefined && { "Content-Type": "application/json" }),
+        },
+        signal: controller.signal,
+      });
       const { status, body, headers } = response;
       if (status >= 500 || status === 408 || status === 429) {
         return { type: "unreachable" };
       }
+      const lost = getLostReason(status);
+      if (lost) return { type: "lost", reason: lost };
       if (!response.ok) {
         const text = status === 409 ? await response.text() : "";
         return {
@@ -76,6 +93,9 @@ export class ChatApi {
         : { type: "already_started" };
     } catch {
       return { type: "unreachable" };
+    } finally {
+      // A stream goes on for as long as it takes.
+      clearTimeout(limit);
     }
   }
 }

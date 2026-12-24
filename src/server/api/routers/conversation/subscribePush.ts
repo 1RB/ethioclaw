@@ -3,7 +3,10 @@ import { protectedProcedure } from "~/server/api/trpc";
 import { db } from "~/server/clients/db";
 import { getVapidKeys } from "~/server/push/get-vapid-keys";
 import { requireInstance } from "../assistant/require-instance";
-import { subscribePushInput, subscribePushOutput } from "./subscribePush.schema";
+import {
+  subscribePushInput,
+  subscribePushOutput,
+} from "./subscribePush.schema";
 
 const MAX_DEVICES = 10;
 
@@ -18,7 +21,7 @@ export const subscribePush = protectedProcedure
     const { id: instanceId } = await requireInstance(ctx.session.user.id);
     if (!getVapidKeys()) {
       throw new TRPCError({
-        code: "PRECONDITION_FAILED",
+        code: "NOT_IMPLEMENTED",
         message: "Notifications aren't set up on this server.",
       });
     }

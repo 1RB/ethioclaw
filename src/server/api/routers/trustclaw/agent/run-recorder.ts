@@ -56,7 +56,7 @@ export class RunRecorder {
   private status: RunStatus;
   /** Every call that was about to run, in the order they came. */
   private readonly calls = new Map<string, RecordedCall>();
-  private readonly running = new Set<Promise<void>>();
+  private readonly running = new Map<Promise<void>, RecordedCall>();
   private readonly whenRecorded = new Map<string, () => Promise<void>>();
   /** Text of the step that is being written. */
   private text = "";
@@ -84,6 +84,17 @@ export class RunRecorder {
 
   get isRunningCalls(): boolean {
     return this.running.size > 0;
+  }
+
+  /** Whether one of them may change something, as a crew member's calls can. */
+  get isRunningChanges(): boolean {
+    return this.getRunningChanges().length > 0;
+  }
+
+  private getRunningChanges(): Promise<void>[] {
+    return [...this.running].flatMap(([running, { toolName, effect }]) =>
+      effect === "read" && toolName !== "delegate" ? [] : [running],
+    );
   }
 
   get isWriting(): boolean {
@@ -213,7 +224,7 @@ export class RunRecorder {
           this.calls.set(toolCallId, call);
           let settle: () => void = () => undefined;
           const running = new Promise<void>((resolve) => (settle = resolve));
-          this.running.add(running);
+          this.running.set(running, call);
 
           try {
             const isRecorded = await this.save();
@@ -265,8 +276,9 @@ export class RunRecorder {
 
   /** Waits for calls that can't be taken back, but not forever. */
   async settleCalls(limitMs: number): Promise<void> {
-    if (this.running.size === 0) return;
-    await Promise.race([Promise.all([...this.running]), wait(limitMs)]);
+    const changes = this.getRunningChanges();
+    if (changes.length === 0) return;
+    await Promise.race([Promise.all(changes), wait(limitMs)]);
   }
 
   /** Shows how it ended before the calls that are still running have settled. */

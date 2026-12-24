@@ -8,6 +8,7 @@ interface ApprovalButtonsProps {
   onSkip: () => void;
   /** Left out if nothing in the request is a text. */
   onEdit?: () => void;
+  editRef?: React.Ref<HTMLButtonElement>;
 }
 
 /** The buttons keep their place and size while the answer is on its way. */
@@ -17,6 +18,7 @@ export function ApprovalButtons({
   onApprove,
   onSkip,
   onEdit,
+  editRef,
 }: ApprovalButtonsProps) {
   const isBusy = deciding !== null;
 
@@ -33,6 +35,7 @@ export function ApprovalButtons({
       </Button>
       {onEdit && (
         <Button
+          ref={editRef}
           variant="outline"
           size="touch"
           className="shadow-none"

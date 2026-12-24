@@ -7,9 +7,9 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { getBubbleClass } from "../message/bubble-shape";
 import { useConversationActions } from "../store/use-conversation-actions";
 
-const REMINDER = "Remind me every weekday at 9 to plan my day";
+const DAILY_PLAN = "Help me plan my day at 9 on weekdays";
 const CHIP =
-  "h-auto min-h-11 max-w-full rounded-full py-2 text-left font-normal text-balance whitespace-normal";
+  "h-auto min-h-11 max-w-full rounded-full py-2 text-left font-normal whitespace-normal";
 
 function getStarters(slugs: string[]): string[] {
   const has = (...names: string[]) =>
@@ -17,7 +17,7 @@ function getStarters(slugs: string[]): string[] {
   return [
     ...(has("gmail", "outlook") ? ["Catch me up on today's email"] : []),
     ...(has("googlecalendar", "outlook") ? ["What's on tomorrow?"] : []),
-    REMINDER,
+    DAILY_PLAN,
   ];
 }
 
@@ -35,7 +35,7 @@ export function EmptyThread({ assistantName }: { assistantName: string }) {
       <div
         className={`${getBubbleClass({ side: "them", joinsAbove: false, joinsBelow: false })} text-bubble w-fit max-w-[min(88%,40rem)]`}
       >
-        <p className="text-balance">
+        <p className="text-pretty">
           Hi, I&apos;m {assistantName}. What can I take care of?
         </p>
       </div>

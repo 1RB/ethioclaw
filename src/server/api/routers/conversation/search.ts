@@ -7,6 +7,7 @@ import { decodeCursor, encodeCursor } from "./cursor";
 import { getSnippet } from "./get-snippet";
 import { isInThread, messageParts, sqlTime } from "./message-sql";
 import { searchInput, searchOutput } from "./search.schema";
+import { stripMarkdown } from "./strip-markdown";
 
 const PAGE_SIZE = 30;
 
@@ -57,7 +58,11 @@ export const search = protectedProcedure
       hits: page.map(({ id, role, createdAt, text }) => ({
         messageId: id,
         role,
-        snippet: getSnippet(text, input.query),
+        // Their own messages are shown as they typed them.
+        snippet: getSnippet(
+          role === "assistant" ? stripMarkdown(text) : text,
+          input.query,
+        ),
         at: createdAt,
       })),
       nextCursor:

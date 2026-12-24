@@ -70,6 +70,8 @@ function getProblem(file: File): string | null {
 
 export interface ImageAttachments {
   images: ImageAttachment[];
+  /** How many are still being read and made smaller. */
+  pendingCount: number;
   problem: string | null;
   addFiles: (files: File[]) => Promise<void>;
   remove: (id: number) => void;
@@ -79,9 +81,10 @@ export interface ImageAttachments {
 export function useImageAttachments(): ImageAttachments {
   const [images, setImages] = useState<ImageAttachment[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+  const [pendingCount, setPendingCount] = useState(0);
   const nextIdRef = useRef(0);
   const countRef = useRef(0);
-  countRef.current = images.length;
+  countRef.current = images.length + pendingCount;
 
   const addFiles = useCallback(async (files: File[]) => {
     const problems = files.map(getProblem).filter((p) => p !== null);
@@ -93,13 +96,16 @@ export function useImageAttachments(): ImageAttachments {
       );
     }
 
+    const taken = accepted.slice(0, room);
+    setPendingCount((count) => count + taken.length);
     const results = await Promise.allSettled(
-      accepted.slice(0, room).map(async (file) => ({
+      taken.map(async (file) => ({
         id: nextIdRef.current++,
         ...(await toOutgoingImage(file)),
         name: file.name,
       })),
     );
+    setPendingCount((count) => count - taken.length);
     if (results.some((r) => r.status === "rejected")) {
       problems.push("An image couldn't be read. Try adding it again.");
     }
@@ -120,5 +126,5 @@ export function useImageAttachments(): ImageAttachments {
     setProblem(null);
   }, []);
 
-  return { images, problem, addFiles, remove, clear };
+  return { images, pendingCount, problem, addFiles, remove, clear };
 }

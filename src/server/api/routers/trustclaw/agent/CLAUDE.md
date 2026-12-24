@@ -35,13 +35,13 @@ A message is a database row before anyone hears that it arrived. A run belongs t
 | Changes to messages, replies, notes and claims happen under `withInstanceLock` | `conversation/with-instance-lock.ts` |
 | One run per conversation. It is stale 45s after its last heartbeat, and whoever takes over clears `runId` on its replies | `conversation/claim-conversation.ts`, `run-status.ts` |
 | A call that changes something is stored before it starts, by a write that fails once `runId` is not ours. If that write fails, the call doesn't run | `run-recorder.ts` |
-| A stop, a newer message or the time limit lets a running change finish, and starts no other | `conversation/turn-control.ts` |
+| A stop, a newer message or the time limit lets a running change finish, and starts no other. A running read is left at once | `conversation/turn-control.ts` |
 | A reply that did something is never rerun. `didAct()` decides, for everyone | `conversation/did-act.ts` |
 | A turn takes the strictest guard of its messages, and passes it on to its continuations | `conversation/take-turn.ts`, `queue-note.ts` |
 | Notes have an id made from their reason, so the same thing is queued once | `conversation/queue-note.ts` |
 | Reactions never approve anything | `conversation/does-reaction-start-turn.ts` |
 
-`guard` is `none`, `ask` (changes are held for approval even in auto mode) or `strict` (also no memories, schedules or other lasting changes of its own). A tapped suggestion is `strict`, since an email may have shaped it.
+`guard` is `none`, `ask` (changes are held for approval even in auto mode) or `strict` (also no memories, schedules or other lasting changes of its own). A tapped suggestion and a panel's refresh are `strict`, since an email may have shaped them.
 
 ## Directory Structure
 
@@ -187,6 +187,6 @@ The compaction system is adapted from two open-source projects. All prompts and 
 |------|------|
 | `app/api/chat/route.ts` | `receiveMessage`, `startRun` |
 | `app/api/telegram-webhook/*` | `receiveMessage`, `startRun`, `answerWaiting` |
-| `app/api/cron/trustclaw/execute/route.ts` | `runScheduled`, `computeNextRunAt` |
+| `app/api/cron/trustclaw/execute/route.ts` | `runScheduled`, `computeNextRunSafe`, `handOver`, `runPostRunTasks` |
 | `app/api/cron/trustclaw/answer/route.ts` | `answerWaiting`, `deliverMissedReplies` |
 | `routers/conversation/ensure-answered.ts` | `answerWaiting` |

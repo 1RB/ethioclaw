@@ -27,11 +27,13 @@ import {
   toImageParts,
   type Patch,
 } from "./item-builder";
+import { getLostReason, LOGGED_OUT_KEY, type LostReason } from "./lost-session";
 import { mergeRows, removeRows, type Rows } from "./merge-rows";
 import { Outbox, type PostResult } from "./outbox";
 import type { OutboxEntry } from "./outbox-entry";
 import { ReactionOutbox, type PendingReaction } from "./reaction-outbox";
 import { markFresh, threadSignals, whenStill } from "./thread-signals";
+import { withTimeLimit } from "./with-time-limit";
 
 export type Utils = ReturnType<typeof trpc.useUtils>;
 
@@ -56,10 +58,14 @@ interface OpenStream {
   hasSettled: boolean;
 }
 
-function isUnreachable(error: unknown): boolean {
-  if (!(error instanceof TRPCClientError)) return true;
+function getStatus(error: unknown): number | undefined {
+  if (!(error instanceof TRPCClientError)) return undefined;
   const data = error.data as { httpStatus?: number } | null | undefined;
-  const status = data?.httpStatus;
+  return data?.httpStatus;
+}
+
+function isUnreachable(error: unknown): boolean {
+  const status = getStatus(error);
   return status === undefined || status >= 500 || status === 429;
 }
 
@@ -94,6 +100,7 @@ export class ConversationEngine {
   private olderCursor: string | null = null;
   private historyLoad: Promise<void> | null = null;
   private olderLoad: Promise<void> | null = null;
+  private hasOlderFailed = false;
 
   private stream: OpenStream | null = null;
   private live: LiveReply | null = null;
@@ -115,8 +122,10 @@ export class ConversationEngine {
   constructor(
     readonly instanceId: string,
     private utils: Utils,
+    /** Called once, when the server says this isn't the user's any more. */
+    private readonly onLost: (reason: LostReason) => void,
   ) {
-    this.api = new ChatApi();
+    this.api = new ChatApi(instanceId);
     const isOnline = () => navigator.onLine;
     this.outbox = new Outbox({
       instanceId,
@@ -145,6 +154,9 @@ export class ConversationEngine {
       void this.poll();
     };
     const handleOffline = () => this.publish();
+    const handleStorage = ({ key }: StorageEvent) => {
+      if (key === LOGGED_OUT_KEY) this.lose("logged_out");
+    };
     const handleUnload = (event: BeforeUnloadEvent) => {
       if (this.outbox.hasUnsavedImages()) event.preventDefault();
     };
@@ -154,6 +166,7 @@ export class ConversationEngine {
     window.addEventListener("pageshow", wake);
     window.addEventListener("offline", handleOffline);
     window.addEventListener("beforeunload", handleUnload);
+    window.addEventListener("storage", handleStorage);
 
     this.outbox.load();
     this.reactions.load();
@@ -168,6 +181,7 @@ export class ConversationEngine {
       window.removeEventListener("pageshow", wake);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("beforeunload", handleUnload);
+      window.removeEventListener("storage", handleStorage);
     };
   }
 
@@ -178,6 +192,10 @@ export class ConversationEngine {
     clearTimeout(this.pollTimer);
     this.stream?.controller.abort();
     this.outbox.entries = [];
+  }
+
+  private lose(reason: LostReason): void {
+    if (!this.isDisposed) this.onLost(reason);
   }
 
   private publish(): void {
@@ -210,6 +228,7 @@ export class ConversationEngine {
       cards: this.cards,
       hasOlder: this.olderCursor !== null,
       isLoadingOlder: this.olderLoad !== null,
+      hasOlderFailed: this.hasOlderFailed,
     });
   }
 
@@ -285,11 +304,14 @@ export class ConversationEngine {
     if (this.since === null) return this.loadHistory();
     const { stream } = this;
     try {
-      const changes = await this.utils.client.conversation.changes.query({
-        since: this.since,
-      });
+      const { since } = this;
+      const changes = await withTimeLimit((signal) =>
+        this.utils.client.conversation.changes.query({ since }, { signal }),
+      );
+      if (this.isDisposed) return;
       this.since = changes.since;
       this.failedPolls = 0;
+      this.hasOlderFailed = false;
       for (const { id } of changes.messages) {
         if (!this.rows.has(id) && !this.outbox.get(id)) markFresh(id);
       }
@@ -314,6 +336,8 @@ export class ConversationEngine {
       else this.kickPause = KICK_PAUSE_MS;
       if (changes.run) void this.resume(changes.run.runId);
     } catch (error) {
+      const lost = getLostReason(getStatus(error));
+      if (lost) return this.lose(lost);
       if (isUnreachable(error)) this.failedPolls++;
       this.publish();
     }
@@ -328,7 +352,13 @@ export class ConversationEngine {
 
   private async fetchHistory(): Promise<void> {
     try {
-      const page = await this.utils.conversation.history.fetch({});
+      const { history } = this.utils.conversation;
+      const page = await withTimeLimit((signal) => {
+        // Or trying again would wait for the same request
+        signal.addEventListener("abort", () => void history.cancel({}));
+        return history.fetch({});
+      });
+      if (this.isDisposed) return;
       this.since = page.since;
       this.failedPolls = 0;
       this.olderCursor = page.nextCursor;
@@ -346,6 +376,9 @@ export class ConversationEngine {
       // What is running, and every request that waits, is only in `changes`.
       this.schedulePoll(0);
     } catch (error) {
+      const lost = getLostReason(getStatus(error));
+      if (lost) return this.lose(lost);
+      if (this.isDisposed) return;
       conversationStore.setState({
         isLoading: false,
         error: error instanceof Error ? error : new Error("Loading failed"),
@@ -412,6 +445,7 @@ export class ConversationEngine {
   }
 
   loadOlder(): Promise<void> {
+    this.hasOlderFailed = false;
     this.olderLoad ??= this.fetchOlder().finally(() => {
       this.olderLoad = null;
       this.publish();
@@ -421,19 +455,22 @@ export class ConversationEngine {
   }
 
   private async fetchOlder(untilId?: string): Promise<void> {
-    if (!this.olderCursor) return;
+    const cursor = this.olderCursor;
+    if (!cursor) return;
     try {
-      const page = await this.utils.client.conversation.history.query({
-        cursor: this.olderCursor,
-        ...(untilId && { untilId, limit: PAGE_FOR_JUMPS }),
-      });
+      const page = await withTimeLimit((signal) =>
+        this.utils.client.conversation.history.query(
+          { cursor, ...(untilId && { untilId, limit: PAGE_FOR_JUMPS }) },
+          { signal },
+        ),
+      );
       if (!untilId) await whenStill();
       this.olderCursor = page.nextCursor;
       this.takePage(page);
       this.publish();
     } catch (error) {
       if (untilId) throw error;
-      // Scrolling up again tries again
+      this.hasOlderFailed = true;
     }
   }
 
@@ -496,8 +533,17 @@ export class ConversationEngine {
     return message && getExcerpt(message, quote.bubbleKey);
   }
 
+  /** An answer that comes after the end starts nothing any more. */
+  private async hear(request: Promise<ChatAnswer>): Promise<ChatAnswer> {
+    const answer = await request;
+    if (answer.type === "lost") this.lose(answer.reason);
+    if (!this.isDisposed || answer.type !== "stream") return answer;
+    answer.controller.abort();
+    return { type: "queued", message: null };
+  }
+
   private async post(entry: OutboxEntry): Promise<PostResult> {
-    const answer = await this.api.send(entry);
+    const answer = await this.hear(this.api.send(entry));
     if (answer.type === "stream") {
       this.follow(answer);
       return "accepted";
@@ -515,6 +561,7 @@ export class ConversationEngine {
       if (answer.reason) showErrorToast(answer.reason);
       return "refused";
     }
+    // Lost isn't refused: it stays unsent for whoever wrote it.
     return "unreachable";
   }
 
@@ -528,7 +575,7 @@ export class ConversationEngine {
 
   kick(): void {
     this.kickedAt = Date.now();
-    void this.api.kick().then((answer) => {
+    void this.hear(this.api.kick()).then((answer) => {
       if (answer.type === "stream") this.follow(answer);
       else this.schedulePoll(RUNNING_POLL_MS);
     });
@@ -558,7 +605,7 @@ export class ConversationEngine {
   private async resume(runId: string): Promise<void> {
     if (this.stream || this.resumedRunId === runId) return;
     this.resumedRunId = runId;
-    const answer = await this.api.resume(runId);
+    const answer = await this.hear(this.api.resume(runId));
     if (answer.type !== "stream") return;
     if (this.stream) answer.controller.abort();
     else this.follow(answer);
@@ -778,12 +825,12 @@ export class ConversationEngine {
     emoji,
   }: PendingReaction): Promise<PostResult> {
     try {
-      const { startsTurn, showCard } =
-        await this.utils.client.conversation.react.mutate({
-          id,
-          bubbleKey,
-          emoji,
-        });
+      const { startsTurn, showCard } = await withTimeLimit((signal) =>
+        this.utils.client.conversation.react.mutate(
+          { id, bubbleKey, emoji },
+          { signal },
+        ),
+      );
       if (showCard) {
         showInfoToast(
           "A reaction doesn't approve it. Use the button on the card.",
@@ -799,7 +846,9 @@ export class ConversationEngine {
       else void this.pollAfresh();
       return "accepted";
     } catch (error) {
-      return isUnreachable(error) ? "unreachable" : "refused";
+      const lost = getLostReason(getStatus(error));
+      if (lost) this.lose(lost);
+      return lost || isUnreachable(error) ? "unreachable" : "refused";
     }
   }
 

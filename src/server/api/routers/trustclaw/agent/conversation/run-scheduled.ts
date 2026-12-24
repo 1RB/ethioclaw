@@ -1,13 +1,11 @@
 import moment from "moment";
 import { continueAfterApprovals } from "../approvals/continue-after-approvals";
-import { runPostRunTasks } from "../compaction/run-post-run-tasks";
 import { loadScheduledContext } from "../context/load-turn-context";
 import { MAX_STEPS, runAgent } from "../run-agent";
 import { RunRecorder } from "../run-recorder";
 import { loadAgentInstance, openAppSession, setUpAgent } from "../setup";
 import type { RunStatus } from "../run-status";
 import { getNextCreatedAt } from "./add-message";
-import { answerWaiting } from "./answer-waiting";
 import { withInstanceLock } from "./with-instance-lock";
 
 const TIME_LIMIT_SECONDS = 240;
@@ -20,6 +18,10 @@ interface RunScheduledParams {
 export interface ScheduledOutcome {
   replyId: string;
   status: RunStatus;
+  /** Whether the conversation has something to answer because of it. */
+  isQueued: boolean;
+  /** The size of the last request to the model and its answer. */
+  contextTokens: number;
 }
 
 function addRows(instanceId: string, runId: string, prompt: string) {
@@ -57,7 +59,8 @@ function addRows(instanceId: string, runId: string, prompt: string) {
 /**
  * Runs scheduled tasks beside the conversation: it doesn't claim it, wait for it
  * or end for a new message. Its reply belongs to no turn and joins the thread at
- * the end once it is finished.
+ * the end once it is finished. What follows from it is left to the caller, who
+ * has to release the jobs first.
  */
 export async function runScheduled({
   instanceId,
@@ -120,10 +123,11 @@ export async function runScheduled({
     });
     return continueAfterApprovals(tx, { instanceId, target: { replyId } });
   });
-  if (closed.isOwned && closed.value.queued) await answerWaiting(instanceId);
-
   const usage = recorder.steps.at(-1)?.usage;
-  const contextTokens = (usage?.inputTokens ?? 0) + (usage?.outputTokens ?? 0);
-  if (contextTokens > 0) await runPostRunTasks(instanceId, contextTokens);
-  return { replyId, status };
+  return {
+    replyId,
+    status,
+    isQueued: closed.isOwned && closed.value.queued,
+    contextTokens: (usage?.inputTokens ?? 0) + (usage?.outputTokens ?? 0),
+  };
 }

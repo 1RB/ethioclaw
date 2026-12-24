@@ -12,7 +12,7 @@ const MIN_REMAINING_MS = 5 * 60 * 1000;
 export const linkTelegram = protectedProcedure.mutation(async ({ ctx }) => {
   if (!isTelegramConfigured()) {
     throw new TRPCError({
-      code: "PRECONDITION_FAILED",
+      code: "NOT_IMPLEMENTED",
       message: "Telegram is not configured on this deployment",
     });
   }

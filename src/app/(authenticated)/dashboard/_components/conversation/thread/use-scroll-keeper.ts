@@ -4,10 +4,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { setStillness } from "../store/thread-signals";
 import { ScrollKeeper, type ScrollState } from "./scroll-keeper";
 
-/** Runs a ScrollKeeper on two elements and says how it stands. */
+/** Runs a ScrollKeeper on the elements of the thread and says how it stands. */
 export function useScrollKeeper(onMove: () => void) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const rowsRef = useRef<HTMLDivElement>(null);
   const keeperRef = useRef<ScrollKeeper>(null);
   const onMoveRef = useRef(onMove);
   const [state, setState] = useState<ScrollState>({
@@ -21,10 +22,11 @@ export function useScrollKeeper(onMove: () => void) {
 
   // Before the layout effects of the first messages, which already use it.
   useLayoutEffect(() => {
-    if (!scrollerRef.current || !contentRef.current) return;
+    if (!scrollerRef.current || !contentRef.current || !rowsRef.current) return;
     const keeper = new ScrollKeeper(
       scrollerRef.current,
       contentRef.current,
+      rowsRef.current,
       (next) => {
         setState((last) =>
           last.isAtEnd === next.isAtEnd && last.isNearTop === next.isNearTop
@@ -46,5 +48,5 @@ export function useScrollKeeper(onMove: () => void) {
     return () => setStillness(null);
   }, []);
 
-  return { scrollerRef, contentRef, keeperRef, ...state };
+  return { scrollerRef, contentRef, rowsRef, keeperRef, ...state };
 }

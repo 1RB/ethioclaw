@@ -56,7 +56,7 @@ export function TimezoneSettings({
       {deviceTimezone && deviceTimezone !== selected && (
         <Button
           variant="ghost"
-          className="text-row mt-1 -ml-3 h-11 px-3 pointer-fine:h-9"
+          className="text-row mt-1 -ml-3 h-auto min-h-11 max-w-full px-3 text-left whitespace-normal pointer-fine:min-h-9"
           disabled={updateSettings.isPending}
           onClick={() => void handleChange(deviceTimezone)}
         >

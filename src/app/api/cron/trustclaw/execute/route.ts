@@ -2,13 +2,20 @@ import { after, NextResponse } from "next/server";
 import { Prisma } from "~/generated/prisma/client";
 import { z } from "zod";
 import { db } from "~/server/clients/db";
+import { runPostRunTasks } from "~/server/api/routers/trustclaw/agent/compaction/run-post-run-tasks";
 import { computeNextRunSafe } from "~/server/api/routers/trustclaw/agent/tools/cron-utils";
+import { handOver } from "~/server/api/routers/trustclaw/agent/conversation/hand-over";
 import { hasPendingApproval } from "~/server/api/routers/trustclaw/agent/conversation/has-pending-approval";
-import { runScheduled } from "~/server/api/routers/trustclaw/agent/conversation/run-scheduled";
+import {
+  runScheduled,
+  type ScheduledOutcome,
+} from "~/server/api/routers/trustclaw/agent/conversation/run-scheduled";
 import { deliverReply } from "~/server/api/routers/trustclaw/agent/telegram/deliver-reply";
 import { notifyInstance } from "~/server/push/notify-instance";
 import { authorizeCron } from "../authorize";
 import { executeJobInput, cronJobRow, type CronJobRow } from "./route.schema";
+
+const RELEASE_ATTEMPTS = 3;
 
 async function loadJobsFromDb(jobIds: string[]) {
   const rows = z.array(cronJobRow).parse(
@@ -57,34 +64,48 @@ async function releaseJobLocks(
   `;
 }
 
-async function executeJobs(
-  jobs: CronJobRow[],
-  invocationId: string,
-  nowOverride?: string,
-) {
-  const now = nowOverride ? new Date(nowOverride) : new Date();
-  const instanceId = jobs[0]!.instanceId;
-  const telegramChatId = jobs[0]!.telegramChatId;
+/** A finished job that stays locked runs again, so one failed write isn't the end. */
+async function releaseJobs(...params: Parameters<typeof releaseJobLocks>) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await releaseJobLocks(...params);
+      return;
+    } catch (error) {
+      console.error("[cron/execute] lock release failed:", error);
+      if (attempt === RELEASE_ATTEMPTS) return;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 500));
+    }
+  }
+}
 
+async function runJobs(jobs: CronJobRow[]): Promise<ScheduledOutcome | null> {
   try {
-    // Combine all prompts into a single user message
-    const combinedMessage = jobs
-      .map((j) => `<scheduled-task>\n${j.prompt}\n</scheduled-task>`)
-      .join("\n\n");
-
-    const { replyId, status } = await runScheduled({
-      instanceId,
-      prompt: combinedMessage,
+    return await runScheduled({
+      instanceId: jobs[0]!.instanceId,
+      // Combine all prompts into a single user message
+      prompt: jobs
+        .map((j) => `<scheduled-task>\n${j.prompt}\n</scheduled-task>`)
+        .join("\n\n"),
     });
+  } catch (error) {
+    console.error("[cron/execute] job execution failed:", error);
+    return null;
+  }
+}
 
-    // Release all job locks in a single query (each gets its own nextRunAt)
-    await releaseJobLocks(
-      jobs,
-      invocationId,
-      now,
-      status === "complete" ? undefined : "It broke off before it was finished",
-    );
+function getError(outcome: ScheduledOutcome | null): string | undefined {
+  if (!outcome) return "Scheduled task execution failed";
+  return outcome.status === "complete"
+    ? undefined
+    : "It broke off before it was finished";
+}
 
+/** Nothing here says anything about the jobs, which are released already. */
+async function followUp(
+  { instanceId, telegramChatId }: CronJobRow,
+  { replyId, isQueued, contextTokens }: ScheduledOutcome,
+) {
+  try {
     // Linked chats get the reply itself, with a link to what waits.
     if (telegramChatId) await deliverReply({ instanceId, replyId });
     else if (await hasPendingApproval(instanceId, replyId)) {
@@ -95,19 +116,22 @@ async function executeJobs(
       });
     }
   } catch (error) {
-    console.error("[cron/execute] job execution failed:", error);
-
-    try {
-      await releaseJobLocks(
-        jobs,
-        invocationId,
-        now,
-        "Scheduled task execution failed",
-      );
-    } catch (releaseError) {
-      console.error("[cron/execute] lock release failed:", releaseError);
-    }
+    console.error("[cron/execute] telling the user failed:", error);
   }
+  // A process of its own, since this one may have little time left.
+  if (isQueued) await handOver(instanceId);
+  if (contextTokens > 0) await runPostRunTasks(instanceId, contextTokens);
+}
+
+async function executeJobs(
+  jobs: CronJobRow[],
+  invocationId: string,
+  nowOverride?: string,
+) {
+  const now = nowOverride ? new Date(nowOverride) : new Date();
+  const outcome = await runJobs(jobs);
+  await releaseJobs(jobs, invocationId, now, getError(outcome));
+  if (outcome) await followUp(jobs[0]!, outcome);
 }
 
 export const maxDuration = 300;

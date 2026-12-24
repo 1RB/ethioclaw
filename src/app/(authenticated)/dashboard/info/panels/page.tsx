@@ -6,6 +6,8 @@ import { requireInstance } from "../../_components/require-instance";
 import { PageFrame } from "../../_components/shell/page-frame";
 import { PanelsClient } from "./_components/panels-client";
 
+export const metadata = { title: "Panels" };
+
 export default async function Page() {
   await requireInstance();
   void trpcServer.api.assistant.listPanels.prefetch();

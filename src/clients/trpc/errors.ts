@@ -16,6 +16,17 @@ export function isTrpcError(
   return error instanceof TRPCClientError;
 }
 
+function getCode(error: TRPCClientError<InferrableClientTypes>) {
+  return (error.data as { code?: string } | undefined)?.code;
+}
+
+/** Why the server refused. Every CONFLICT is thrown with a message written for the user. */
+export function getRefusal(error: unknown): string | null {
+  return isTrpcError(error) && getCode(error) === "CONFLICT"
+    ? error.message
+    : null;
+}
+
 export function parseTrpcError(error: unknown): {
   title: string;
   description?: string;
@@ -24,14 +35,11 @@ export function parseTrpcError(error: unknown): {
     "Something went wrong. Our team has been notified and we are on it!";
 
   if (isTrpcError(error)) {
-    const code = (error.data as Record<string, unknown> | undefined)?.code as
-      | string
-      | undefined;
+    const code = getCode(error);
     const friendlyTitle =
-      // Every CONFLICT is thrown with a message written for the user.
-      code === "CONFLICT"
-        ? error.message
-        : ((code ? CODE_DESCRIPTIONS[code] : undefined) ?? defaultMessage);
+      getRefusal(error) ??
+      (code ? CODE_DESCRIPTIONS[code] : undefined) ??
+      defaultMessage;
 
     return { title: friendlyTitle };
   }

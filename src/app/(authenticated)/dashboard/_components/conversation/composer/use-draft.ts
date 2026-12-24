@@ -31,6 +31,7 @@ function write(key: string, text: string): void {
 export function useDraft(instanceId: string) {
   const [text, setText] = useState("");
   const latestRef = useRef("");
+  const isKnownRef = useRef(false);
   const pendingRef = useRef<{ key: string; text: string } | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -46,8 +47,13 @@ export function useDraft(instanceId: string) {
       // Logged out: what was typed last mustn't be written after all was cleared.
       clearTimeout(timerRef.current);
       pendingRef.current = null;
+      if (isKnownRef.current) {
+        latestRef.current = "";
+        setText("");
+      }
       return;
     }
+    isKnownRef.current = true;
     // What was typed before this was known goes first.
     latestRef.current ||= read(getKey(instanceId));
     setText(latestRef.current);

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { trpc } from "~/clients/trpc";
 import { Button } from "~/components/ui/button";
 import { useConversation } from "../conversation/store/use-conversation";
+import { focusRegion } from "../shell/focus-region";
 import { ApprovalCardSkeleton } from "./approval-card.skeleton";
 import { DecidedApproval } from "./decided-approval";
 import { PendingApproval } from "./pending-approval";
@@ -31,6 +32,17 @@ export function ApprovalCard({ id, onDecided }: ApprovalCardProps) {
     if (status && liveStatus && liveStatus !== status) void refetch();
   }, [liveStatus, status, refetch]);
 
+  // Its buttons go once it is decided, and the focus with them
+  const cardRef = useRef<HTMLElement>(null);
+  const isDecidedHereRef = useRef(false);
+  const isPending = status === "pending";
+  useEffect(() => {
+    if (isPending || !isDecidedHereRef.current) return;
+    isDecidedHereRef.current = false;
+    if (document.activeElement !== document.body) return;
+    focusRegion(cardRef.current);
+  }, [isPending]);
+
   if (isLoading) return <ApprovalCardSkeleton />;
   if (!data) {
     return (
@@ -47,11 +59,18 @@ export function ApprovalCard({ id, onDecided }: ApprovalCardProps) {
 
   return (
     <article
+      ref={cardRef}
       aria-label={data.title}
-      className="border-border bg-card rounded-panel @container w-full min-w-0 border p-4"
+      className="border-border bg-card rounded-panel focus-visible:ring-ring @container w-full min-w-0 border p-4 outline-none focus-visible:ring-2"
     >
       {data.status === "pending" ? (
-        <PendingApproval approval={data} onDecided={onDecided} />
+        <PendingApproval
+          approval={data}
+          onDecide={() => {
+            isDecidedHereRef.current = true;
+          }}
+          onDecided={onDecided}
+        />
       ) : (
         <DecidedApproval approval={data} />
       )}

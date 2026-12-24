@@ -10,8 +10,8 @@ import { startRun } from "~/server/api/routers/trustclaw/agent/conversation/star
 import { getStreamContext } from "~/server/api/routers/trustclaw/agent/conversation/stream-store";
 import { withInstanceLock } from "~/server/api/routers/trustclaw/agent/conversation/with-instance-lock";
 import { db } from "~/server/clients/db";
-import { getInstanceId } from "./get-instance-id";
 import { readChatRequest } from "./read-chat-request";
+import { requireInstanceId } from "./require-instance-id";
 import { streamResponse } from "./stream-response";
 
 /** How long to wait for the process that is producing a stream to answer. */
@@ -28,8 +28,8 @@ function accepted(body: ChatAccepted): Response {
  * request that gets to run answers with a stream, every other one with 202.
  */
 export async function POST(request: Request) {
-  const instanceId = await getInstanceId(request);
-  if (!instanceId) return new Response("Unauthorized", { status: 401 });
+  const instanceId = await requireInstanceId(request);
+  if (instanceId instanceof Response) return instanceId;
 
   const body = await readChatRequest(request);
   if (body instanceof Response) return body;
@@ -95,8 +95,8 @@ export async function POST(request: Request) {
 
 /** Follows a run that is alive, from its start. 204 if that isn't possible. */
 export async function GET(request: Request) {
-  const instanceId = await getInstanceId(request);
-  if (!instanceId) return new Response("Unauthorized", { status: 401 });
+  const instanceId = await requireInstanceId(request);
+  if (instanceId instanceof Response) return instanceId;
 
   const runId = new URL(request.url).searchParams.get("runId");
   if (!runId) return new Response("Missing runId", { status: 400 });

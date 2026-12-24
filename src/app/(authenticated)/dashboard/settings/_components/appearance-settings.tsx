@@ -19,9 +19,16 @@ export function AppearanceSettings() {
       description="System follows your device. This is saved on this device only."
     >
       <Tabs value={theme} onValueChange={setTheme}>
-        <TabsList aria-label="Appearance" className="h-12.5! w-full p-0.5! pointer-fine:h-10!">
+        <TabsList
+          aria-label="Appearance"
+          className="h-12.5! w-full p-0.5! pointer-fine:h-10!"
+        >
           {THEMES.map(({ value, label }) => (
-            <TabsTrigger key={value} value={value}>
+            <TabsTrigger
+              key={value}
+              value={value}
+              className="px-[min(0.5rem,1vw)]"
+            >
               {label}
             </TabsTrigger>
           ))}

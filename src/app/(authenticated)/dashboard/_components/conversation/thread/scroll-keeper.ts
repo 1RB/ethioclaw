@@ -6,6 +6,13 @@ const END_REACH = 160;
 const FOLLOW_REACH = 8;
 const STILL_MS = 120;
 const GLIDE_MS = 280;
+/** Less than this isn't seen as a move. */
+const MIN_GLIDE = 4;
+/** After opening, cards and pictures still find their size. */
+const SETTLE_MS = 1_500;
+/** Scroll events this soon after the wheel or a key are the user's. */
+const INPUT_MS = 200;
+const SCROLL_KEY = /^(Arrow|Page|Home|End)/;
 const MAX_WAIT_MS = 3_000;
 
 export interface ScrollState {
@@ -17,46 +24,76 @@ interface Anchor {
   element: Element;
   /** From the top of what is visible. */
   top: number;
+  /** To the end of the thread. Changes only with what is in it. */
+  toEnd: number;
+}
+
+function hasReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /**
  * Decides where the thread is scrolled to. At the end it stays at the end, but
  * holds a long reply at its first line. Anywhere else, whatever is being read
  * stays where it is, no matter what loads, grows or goes above it. It works on
- * the elements directly, right after layout and before anything is painted.
+ * the elements directly, right after layout and before anything is painted. The
+ * position is always right at once, and the rows glide to where it puts them.
  */
 export class ScrollKeeper {
   private isFollowing = true;
+  /** Where a smooth way to the end leads. The end can move on meanwhile. */
+  private heading: number | null = null;
   /** The reply whose first line following stops at. */
   private heldRowId: string | null = null;
   private anchors: Anchor[] = [];
   private lastTop = 0;
+  private lastRoom = 0;
+  private lastWidth = 0;
+  private lastHeight = 0;
+  private openedAt = Infinity;
   /** Before whatever is changing right now. */
   private wasAtEnd = true;
   private lastScrollAt = 0;
+  private lastInputAt = 0;
   private isTouched = false;
   private readonly cleanUp: Array<() => void> = [];
 
   constructor(
     private readonly scroller: HTMLElement,
     private readonly content: HTMLElement,
+    /** At the end of the content, with one child per row. */
+    private readonly rows: HTMLElement,
     private readonly onChange: (state: ScrollState) => void,
   ) {
     const observer = new ResizeObserver(() => this.keep());
     observer.observe(scroller);
     observer.observe(content);
+    // While they are lower than the screen, the content stays as high as it is.
+    observer.observe(rows);
 
     const handleScroll = () => this.handleScroll();
     const handleTouch = ({ touches }: TouchEvent) => {
       this.isTouched = touches.length > 0;
+      if (this.isTouched) this.heading = null;
+    };
+    const handleInput = () => {
+      this.lastInputAt = performance.now();
+      this.heading = null;
+    };
+    const handleKey = ({ key }: KeyboardEvent) => {
+      if (SCROLL_KEY.test(key)) handleInput();
     };
     scroller.addEventListener("scroll", handleScroll, { passive: true });
+    scroller.addEventListener("wheel", handleInput, { passive: true });
+    scroller.addEventListener("keydown", handleKey);
     for (const type of ["touchstart", "touchend", "touchcancel"] as const) {
       scroller.addEventListener(type, handleTouch, { passive: true });
     }
     this.cleanUp.push(() => {
       observer.disconnect();
       scroller.removeEventListener("scroll", handleScroll);
+      scroller.removeEventListener("wheel", handleInput);
+      scroller.removeEventListener("keydown", handleKey);
       for (const type of ["touchstart", "touchend", "touchcancel"] as const) {
         scroller.removeEventListener(type, handleTouch);
       }
@@ -67,16 +104,32 @@ export class ScrollKeeper {
     this.cleanUp.forEach((clean) => clean());
   }
 
+  /** Starts at the first new message if they don't all fit, or else at the end. */
+  open(firstNew: Element | null): void {
+    this.openedAt = performance.now();
+    if (firstNew && !this.fitsFrom(firstNew)) this.toElement(firstNew, "top");
+    else this.toEnd();
+  }
+
   /** Puts the position right after anything changed. */
   keep(): void {
     if (this.scroller.clientHeight === 0) return;
-    if (this.isFollowing) this.moveTo(this.getFollowTop());
-    else {
-      const anchor = this.anchors.find(({ element }) => element.isConnected);
-      if (anchor) {
-        const moved = this.getTop(anchor.element) - anchor.top;
-        if (Math.abs(moved) >= 0.5)
-          this.moveTo(this.scroller.scrollTop + moved);
+    const anchor = this.getAnchor();
+    if (this.isFollowing) {
+      // What only changes the room, such as the keyboard, takes the rows along.
+      const hasChanged =
+        anchor &&
+        performance.now() - this.openedAt > SETTLE_MS &&
+        Math.abs(this.getToEnd(anchor.element) - anchor.toEnd) >= 0.5 &&
+        this.scroller.clientWidth === this.lastWidth;
+      this.moveTo(this.getFollowTop());
+      if (hasChanged) this.glideFrom(anchor);
+    } else if (anchor) {
+      const moved = this.getTop(anchor.element) - anchor.top;
+      if (Math.abs(moved) >= 0.5) {
+        this.moveTo(this.scroller.scrollTop + moved);
+        // That ended the smooth way there.
+        if (this.heading !== null) return this.toEnd();
       }
     }
     this.remember();
@@ -84,30 +137,23 @@ export class ScrollKeeper {
 
   toEnd({ isSmooth = false } = {}): void {
     this.heldRowId = null;
-    if (isSmooth && this.getDistance() < 3 * this.scroller.clientHeight) {
+    if (
+      isSmooth &&
+      !hasReducedMotion() &&
+      this.getDistance() < 3 * this.scroller.clientHeight
+    ) {
       // Taken up again on arrival
       this.isFollowing = false;
-      this.scroller.scrollTo({ top: this.getEnd(), behavior: "smooth" });
+      this.heading = this.getEnd();
+      this.scroller.scrollTo({ top: this.heading, behavior: "smooth" });
       return;
     }
+    this.heading = null;
     this.isFollowing = true;
-    this.keep();
-  }
-
-  /**
-   * For a message that was just added at the end: instead of jumping there, what
-   * is above it glides up.
-   */
-  glideToEnd(): void {
-    const before = this.scroller.scrollTop;
-    this.toEnd();
-    const distance = this.scroller.scrollTop - before;
-    if (distance < 1 || distance > this.scroller.clientHeight / 2) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    this.content.animate(
-      [{ transform: `translateY(${distance}px)` }, { transform: "none" }],
-      { duration: GLIDE_MS, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-    );
+    const anchor = this.getAnchor();
+    this.moveTo(this.getFollowTop());
+    if (anchor) this.glideFrom(anchor);
+    this.remember();
   }
 
   /** From now on, following goes no further than the first line of this reply. */
@@ -122,6 +168,7 @@ export class ScrollKeeper {
     const room = this.scroller.clientHeight - height;
     const gap = place === "center" ? Math.max(TOP_GAP, room / 2) : TOP_GAP;
     this.isFollowing = false;
+    this.heading = null;
     this.moveTo(this.scroller.scrollTop + this.getTop(element) - gap);
     this.remember();
   }
@@ -162,12 +209,25 @@ export class ScrollKeeper {
     const { scrollTop } = this.scroller;
     // Our own moves are known already.
     if (Math.abs(scrollTop - this.lastTop) < 0.5) return;
+    // Where the content shrinks or the room grows, the browser moves it too.
+    const hasNewSize =
+      this.content.offsetHeight !== this.lastHeight ||
+      this.scroller.clientHeight !== this.lastRoom;
+    const isInput =
+      this.isTouched || performance.now() - this.lastInputAt < INPUT_MS;
+    if (this.isFollowing && hasNewSize && !isInput) return this.keep();
+
     this.lastScrollAt = performance.now();
+    if (this.heading !== null && scrollTop >= this.heading - 1) {
+      this.remember();
+      return this.toEnd();
+    }
     const distance = this.getDistance();
     const isDown = scrollTop > this.lastTop;
     // Bouncing back from past the end goes up, but is still the end.
     if (distance <= 1 || (isDown && distance <= FOLLOW_REACH)) {
       this.isFollowing = true;
+      this.heading = null;
       this.heldRowId = null;
     } else if (!isDown) {
       this.isFollowing = false;
@@ -175,11 +235,44 @@ export class ScrollKeeper {
     this.remember();
   }
 
-  private getTop(element: Element): number {
-    // Against the content, so that a content on the move doesn't count.
+  /** Lets the rows start where they were, so that nothing jumps. */
+  private glideFrom({ element, top }: Anchor): void {
+    const distance = top - this.getTop(element);
+    if (
+      Math.abs(distance) < MIN_GLIDE ||
+      Math.abs(distance) > this.scroller.clientHeight / 2 ||
+      this.isTouched ||
+      hasReducedMotion()
+    ) {
+      return;
+    }
+    // Added to the glides that still run, so they flow into each other.
+    this.rows.animate(
+      { transform: [`translateY(${distance}px)`, "translateY(0)"] },
+      {
+        duration: GLIDE_MS,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        composite: "add",
+      },
+    );
+  }
+
+  private getAnchor(): Anchor | undefined {
+    return this.anchors.find(({ element }) => element.isConnected);
+  }
+
+  private getToEnd(element: Element): number {
+    // Against the rows, so that a glide doesn't count.
     return (
-      element.getBoundingClientRect().top -
-      this.content.getBoundingClientRect().top -
+      this.rows.getBoundingClientRect().bottom -
+      element.getBoundingClientRect().top
+    );
+  }
+
+  private getTop(element: Element): number {
+    return (
+      this.content.getBoundingClientRect().height -
+      this.getToEnd(element) -
       this.scroller.scrollTop
     );
   }
@@ -215,28 +308,33 @@ export class ScrollKeeper {
   /** Notes what is being read: the first block in sight and the row it is in. */
   private remember(): void {
     this.lastTop = this.scroller.scrollTop;
+    this.lastRoom = this.scroller.clientHeight;
+    this.lastWidth = this.scroller.clientWidth;
+    this.lastHeight = this.content.offsetHeight;
     const distance = this.getEnd() - this.lastTop;
     this.wasAtEnd = distance <= FOLLOW_REACH;
     this.onChange({
       isAtEnd: distance <= END_REACH,
       isNearTop: this.isNearTop(),
     });
-    // Following needs none, and this runs with every word that comes in.
-    if (this.isFollowing) {
-      this.anchors = [];
-      return;
-    }
-    const row = this.findFirstInSight([
-      ...this.content.querySelectorAll("[data-row]"),
-    ]);
+    // The browser keeps this list up to date, so scrolling searches nothing.
+    const row = this.findFirstInSight(this.rows.children);
     const block =
-      row && this.findFirstInSight([...row.querySelectorAll("[data-block]")]);
+      row && this.findFirstInSight(row.querySelectorAll("[data-block]"));
     this.anchors = [block, row].flatMap((element) =>
-      element ? [{ element, top: this.getTop(element) }] : [],
+      element
+        ? [
+            {
+              element,
+              top: this.getTop(element),
+              toEnd: this.getToEnd(element),
+            },
+          ]
+        : [],
     );
   }
 
-  private findFirstInSight(elements: Element[]): Element | undefined {
+  private findFirstInSight(elements: ArrayLike<Element>): Element | undefined {
     let low = 0;
     let high = elements.length;
     while (low < high) {

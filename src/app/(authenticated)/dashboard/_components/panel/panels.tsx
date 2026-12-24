@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect } from "react";
 import { trpc } from "~/clients/trpc";
 import { cn } from "~/lib/utils";
 import { SectionError } from "../info/section-error";
@@ -18,6 +19,15 @@ export function Panels({ now }: { now: number }) {
       refetchInterval: 60_000,
     },
   );
+
+  // The router looks for the panel in the address before the list is there
+  const isListed = !isLoading && data !== undefined;
+  useLayoutEffect(() => {
+    if (!isListed || !location.hash) return;
+    document
+      .getElementById(location.hash.slice(1))
+      ?.scrollIntoView({ block: "start" });
+  }, [isListed]);
 
   if (isLoading) return <PanelsSkeleton />;
   if (!data) {

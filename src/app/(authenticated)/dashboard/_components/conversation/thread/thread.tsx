@@ -11,6 +11,7 @@ import { useConversationActions } from "../store/use-conversation-actions";
 import { EmptyThread } from "./empty-thread";
 import { JumpButton } from "./jump-button";
 import { LiveAnnouncer } from "./live-announcer";
+import { StopLane } from "./stop-lane";
 import { ThreadFooter } from "./thread-footer";
 import { ThreadRow } from "./thread-row";
 import { getRow, useRowIds } from "./thread-rows";
@@ -27,11 +28,13 @@ export function Thread({ assistantName }: { assistantName: string }) {
   const isLoading = useConversation((state) => state.isLoading);
   const error = useConversation((state) => state.error);
   const hasOlder = useConversation((state) => state.hasOlder);
+  const isLoadingOlder = useConversation((state) => state.isLoadingOlder);
+  const hasOlderFailed = useConversation((state) => state.hasOlderFailed);
   const isRunning = useConversation(({ run }) => run !== null);
   const { loadOlder } = useConversationActions();
 
   const checkRef = useRef<() => void>(null);
-  const { scrollerRef, contentRef, keeperRef, isAtEnd, isNearTop } =
+  const { scrollerRef, contentRef, rowsRef, keeperRef, isAtEnd, isNearTop } =
     useScrollKeeper(() => checkRef.current?.());
   const { hidden, check } = useHiddenCards(keeperRef);
 
@@ -80,9 +83,7 @@ export function Thread({ assistantName }: { assistantName: string }) {
 
     if (isReady && !openedRef.current && newId !== undefined) {
       openedRef.current = true;
-      const line = contentRef.current?.querySelector("[data-new-line]");
-      if (line && !keeper.fitsFrom(line)) keeper.toElement(line, "top");
-      else keeper.toEnd();
+      keeper.open(rowsRef.current?.querySelector("[data-new-line]") ?? null);
       lastIdRef.current = lastId;
       return;
     }
@@ -92,19 +93,30 @@ export function Thread({ assistantName }: { assistantName: string }) {
     if (isAdded && isFresh(lastId)) {
       const last = getRow(lastId)?.message;
       if (last?.delivery) {
-        keeper.glideToEnd();
+        keeper.toEnd();
         return;
       }
       if (last?.role === "assistant") keeper.hold(lastId);
     }
     keeper.keep();
-  }, [ids, lastId, isReady, newId, keeperRef, contentRef]);
+  }, [ids, lastId, isReady, newId, keeperRef, rowsRef]);
 
   useEffect(() => {
     // Opening the thread passes by the top before it is at the end.
     if (!isReady || !isNearTop || !hasOlder) return;
+    // A page can be too low to leave the top, so the next one follows at once.
+    if (isLoadingOlder || hasOlderFailed) return;
     if (keeperRef.current?.isNearTop()) void loadOlder();
-  }, [isReady, isNearTop, hasOlder, loadOlder, keeperRef, ids]);
+  }, [
+    isReady,
+    isNearTop,
+    hasOlder,
+    isLoadingOlder,
+    hasOlderFailed,
+    loadOlder,
+    keeperRef,
+    ids,
+  ]);
 
   useMarkRead(isReady && isAtEnd);
   useJumps(keeperRef, isReady);
@@ -130,11 +142,24 @@ export function Thread({ assistantName }: { assistantName: string }) {
         >
           <div
             ref={contentRef}
-            className="[&_[data-highlighted]]:ring-ring/50 relative mx-auto flex min-h-full max-w-[46rem] flex-col justify-end overflow-clip px-3 pb-3 md:px-4 [&_[data-bubble]]:transition-shadow [&_[data-bubble]]:duration-200 [&_[data-highlighted]]:ring-4"
+            className="[&_[data-highlighted]]:ring-ring/50 relative mx-auto flex min-h-full max-w-[46rem] flex-col justify-end overflow-clip px-3 md:px-4 [&_[data-bubble]]:transition-shadow [&_[data-bubble]]:duration-200 [&_[data-highlighted]]:ring-4"
           >
             {hasOlder && (
               <div className="flex h-14 items-center justify-center">
-                <Spinner className="text-muted-foreground size-5" />
+                {hasOlderFailed ? (
+                  <button
+                    type="button"
+                    onClick={() => void loadOlder()}
+                    className="press text-muted-foreground text-detail focus-visible:ring-ring h-11 rounded-full px-4 outline-none focus-visible:ring-2"
+                  >
+                    Couldn&apos;t load older messages.{" "}
+                    <span className="text-foreground font-medium">
+                      Try again
+                    </span>
+                  </button>
+                ) : (
+                  <Spinner className="text-muted-foreground size-5" />
+                )}
               </div>
             )}
             {isLoading && <ThreadSkeleton />}
@@ -150,15 +175,18 @@ export function Thread({ assistantName }: { assistantName: string }) {
             {isReady && ids.length === 0 && (
               <EmptyThread assistantName={assistantName} />
             )}
-            {ids.map((id) => (
-              <ThreadRow
-                key={id}
-                id={id}
-                isLast={id === lastId}
-                startsNew={id === newId}
-              />
-            ))}
-            <ThreadFooter />
+            <div ref={rowsRef} className="relative shrink-0 pb-3">
+              {ids.map((id) => (
+                <ThreadRow
+                  key={id}
+                  id={id}
+                  isLast={id === lastId}
+                  startsNew={id === newId}
+                />
+              ))}
+              <ThreadFooter />
+            </div>
+            <StopLane />
           </div>
         </div>
         {jumpButton && !hasBar && (

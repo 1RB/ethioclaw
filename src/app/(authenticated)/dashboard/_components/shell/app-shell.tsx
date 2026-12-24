@@ -10,6 +10,7 @@ import { KeyboardShell } from "./keyboard-shell";
 import { LeavingScreen } from "./leaving-screen";
 import { INFO_PATH, THREAD_PATH } from "./screens";
 import { ShellContext, type Shell } from "./shell-context";
+import { useScreenFocus } from "./use-screen-focus";
 import { useScreenStack } from "./use-screen-stack";
 
 const SLIDE =
@@ -55,6 +56,17 @@ export function AppShell({
   }, [router]);
 
   const paneRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const sideRef = useRef<HTMLDivElement>(null);
+  useScreenFocus({
+    depth,
+    isPaneOpen,
+    isThreadCovered,
+    mainRef,
+    sideRef,
+    paneRef,
+  });
+
   const returnFocusRef = useRef<Element | null>(null);
 
   // A covered thread can't hold the focus, so it moves along and comes back.
@@ -99,9 +111,10 @@ export function AppShell({
       <KeyboardShell>
         <div className="relative flex h-full overflow-clip">
           <main
+            ref={mainRef}
             inert={isThreadCovered}
             className={cn(
-              "min-w-0 flex-1 max-lg:absolute max-lg:inset-0",
+              "min-w-0 flex-1 outline-none max-lg:absolute max-lg:inset-0",
               isMoving && SLIDE,
               depth > 0 && "max-lg:-translate-x-1/5",
               depth > 0 && !isMoving && "max-lg:invisible",
@@ -110,6 +123,7 @@ export function AppShell({
             {conversation}
           </main>
           <div
+            ref={sideRef}
             className={cn(
               "border-border max-lg:contents lg:relative lg:w-[400px] lg:shrink-0 lg:border-l",
               depth === 0 &&

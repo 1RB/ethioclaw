@@ -153,9 +153,13 @@ export class TurnControl {
   private makeRoom() {
     const { recorder } = this.params;
     if (!recorder.hasStarted) this.abort("dropped");
-    else if (recorder.isWriting) {
+    else if (recorder.isRunningCalls && !recorder.isRunningChanges) {
+      // Nothing is lost by leaving a read, which can take a minute. Its step has
+      // said all it will, so waiting for the end of a bubble would be no use.
+      this.abort("unread");
+    } else if (recorder.isWriting) {
       recorder.endAtBubble(() => this.abort("unread"));
-    } else if (!recorder.isRunningCalls) this.abort("unread");
-    // A call that is running finishes. `hasUnread` ends the turn after its step.
+    } else if (!recorder.isRunningChanges) this.abort("unread");
+    // A change that is running finishes. `hasUnread` ends the turn after its step.
   }
 }

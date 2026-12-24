@@ -21,6 +21,7 @@ import {
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Spinner } from "~/components/ui/spinner";
+import { forgetEngine } from "../../_components/conversation/store/engine";
 import { SettingsSection } from "./settings-section";
 
 const CONFIRM_TEXT = "delete my assistant";
@@ -41,6 +42,8 @@ export function DangerZone() {
       // trpcToastOnError already told the user
       return;
     }
+    // Or its next request is refused, which would reload the page and lose the toast.
+    forgetEngine();
     showSuccessToast("Your assistant was deleted");
     // Stale, not refetched: this screen's queries have nothing left to load.
     void utils.invalidate(undefined, { refetchType: "none" });

@@ -4,6 +4,8 @@ import { HydrationGate } from "~/components/core/hydration-gate";
 import { OnboardingClient } from "./_components/onboarding/onboarding-client";
 import { OnboardingSkeleton } from "./_components/onboarding/onboarding.skeleton";
 
+export const metadata = { title: { absolute: "EthioClaw" } };
+
 /** Only onboarding. With an assistant, the layout shows the conversation. */
 export default async function Page() {
   const status = await trpcServer.api.trustclaw.getStatus();

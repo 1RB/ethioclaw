@@ -1,13 +1,19 @@
 import Image from "next/image";
 import { X } from "lucide-react";
+import { Spinner } from "~/components/ui/spinner";
 import type { ImageAttachment } from "./use-image-attachments";
 
 interface ComposerImagesProps {
   images: ImageAttachment[];
+  pendingCount: number;
   onRemove: (id: number) => void;
 }
 
-export function ComposerImages({ images, onRemove }: ComposerImagesProps) {
+export function ComposerImages({
+  images,
+  pendingCount,
+  onRemove,
+}: ComposerImagesProps) {
   return (
     <ul className="flex gap-2 overflow-x-auto px-3 pb-2">
       {images.map(({ id, data, name }) => (
@@ -30,6 +36,14 @@ export function ComposerImages({ images, onRemove }: ComposerImagesProps) {
               <X className="size-3.5" />
             </span>
           </button>
+        </li>
+      ))}
+      {Array.from({ length: pendingCount }, (_, i) => (
+        <li
+          key={`pending-${i}`}
+          className="bg-muted rounded-control flex size-18 shrink-0 items-center justify-center"
+        >
+          <Spinner className="text-muted-foreground size-5" />
         </li>
       ))}
     </ul>

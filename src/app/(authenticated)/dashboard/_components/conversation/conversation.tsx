@@ -8,7 +8,7 @@ import { MessageSheets } from "./actions/message-sheets";
 import { Composer } from "./composer/composer";
 import { Header } from "./header";
 import { SearchOverlay } from "./search/search-overlay";
-import { connectEngine } from "./store/engine";
+import { connectEngine, forgetEngine } from "./store/engine";
 import { Thread } from "./thread/thread";
 import { useDeepLink } from "./thread/use-deep-link";
 import { useTitleCount } from "./thread/use-title-count";
@@ -23,6 +23,8 @@ interface ConversationProps {
 export function Conversation({ instanceId, assistantName }: ConversationProps) {
   const utils = trpc.useUtils();
   useEffect(() => connectEngine(instanceId, utils), [instanceId, utils]);
+  // It only goes away together with the assistant, which may get a successor.
+  useEffect(() => forgetEngine, []);
   useDeepLink();
   useOpenFromNotification();
   useTitleCount();

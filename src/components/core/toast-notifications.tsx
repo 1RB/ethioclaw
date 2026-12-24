@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { parseTrpcError } from "~/clients/trpc/errors";
+import { ActionToast } from "./action-toast";
 import { UndoToast } from "./undo-toast";
 
 export function showSuccessToast(message: string) {
@@ -30,6 +31,34 @@ export function showTrpcErrorToast(error: unknown) {
 
 export function trpcToastOnError(error: unknown) {
   showTrpcErrorToast(error);
+}
+
+interface ActionToastOptions {
+  message: string;
+  action: string;
+  onAction: () => void;
+}
+
+/** Stays until it is dismissed. For something that failed and can be done again. */
+export function showActionToast({
+  message,
+  action,
+  onAction,
+}: ActionToastOptions) {
+  toast.custom(
+    (id) => (
+      <ActionToast
+        message={message}
+        action={action}
+        onAction={() => {
+          toast.dismiss(id);
+          onAction();
+        }}
+        onDismiss={() => toast.dismiss(id)}
+      />
+    ),
+    { duration: Infinity },
+  );
 }
 
 interface UndoToastOptions {

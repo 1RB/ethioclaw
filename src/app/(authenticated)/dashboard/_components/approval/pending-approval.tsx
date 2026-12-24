@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { RouterOutputs } from "~/clients/trpc";
 import { useMediaQuery } from "~/components/core/use-media-query";
 import { Button } from "~/components/ui/button";
@@ -19,6 +20,8 @@ import { useDecideApproval, type Decision } from "./use-decide-approval";
 
 interface PendingApprovalProps {
   approval: RouterOutputs["assistant"]["getApproval"];
+  /** At once, before the answer is saved. */
+  onDecide: () => void;
   onDecided?: (decision: Decision) => void;
 }
 
@@ -27,8 +30,14 @@ const NO_EDITS: ApprovalEdit[] = [];
 const isSamePlace = (a: ApprovalEdit, b: ApprovalEdit) =>
   a.call === b.call && a.key.join("\n") === b.key.join("\n");
 
-export function PendingApproval({ approval, onDecided }: PendingApprovalProps) {
+export function PendingApproval({
+  approval,
+  onDecide,
+  onDecided,
+}: PendingApprovalProps) {
   const { id, slugs, toolName, input, inputHash, app, wasEdited } = approval;
+  const fieldsRef = useRef<HTMLDivElement>(null);
+  const editRef = useRef<HTMLButtonElement>(null);
   const [isEditing, setIsEditing] = useState(false);
   const usesSheet = useMediaQuery("(width < 64rem), (pointer: coarse)");
   const edits = useCardDrafts(({ drafts }) => drafts[id]) ?? NO_EDITS;
@@ -49,9 +58,23 @@ export function PendingApproval({ approval, onDecided }: PendingApprovalProps) {
 
   const handleChange = (edit: ApprovalEdit) =>
     setDraft(id, [...edits.filter((other) => !isSamePlace(other, edit)), edit]);
+  const handleDecide = (decision: "approve" | "deny") => {
+    onDecide();
+    void decide(decision, edits);
+  };
+  // In place, the button that was pressed goes away with the focus on it
+  const handleEdit = () => {
+    flushSync(() => setIsEditing(true));
+    fieldsRef.current
+      ?.querySelector("textarea")
+      ?.focus({ preventScroll: true });
+  };
   const handleCancel = () => {
-    clearDraft(id);
-    setIsEditing(false);
+    flushSync(() => {
+      clearDraft(id);
+      setIsEditing(false);
+    });
+    editRef.current?.focus({ preventScroll: true });
   };
 
   const editor = <ApprovalEditor calls={calls} onChange={handleChange} />;
@@ -60,7 +83,7 @@ export function PendingApproval({ approval, onDecided }: PendingApprovalProps) {
       size="touch"
       className="min-w-0 flex-1"
       disabled={deciding !== null}
-      onClick={() => void decide("approve", edits)}
+      onClick={() => handleDecide("approve")}
     >
       <span className="truncate">{describeVerb(slugs, calls.length)}</span>
     </Button>
@@ -83,7 +106,7 @@ export function PendingApproval({ approval, onDecided }: PendingApprovalProps) {
         title={title}
         isEdited={wasEdited || edits.length > 0}
       />
-      <div className="mt-4">
+      <div ref={fieldsRef} className="mt-4">
         {isEditing && !usesSheet ? editor : <ApprovalCalls calls={calls} />}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -96,9 +119,10 @@ export function PendingApproval({ approval, onDecided }: PendingApprovalProps) {
           <ApprovalButtons
             verb={describeVerb(slugs, calls.length)}
             deciding={deciding}
-            onApprove={() => void decide("approve", edits)}
-            onSkip={() => void decide("deny", edits)}
-            onEdit={isEditable ? () => setIsEditing(true) : undefined}
+            onApprove={() => handleDecide("approve")}
+            onSkip={() => handleDecide("deny")}
+            onEdit={isEditable ? handleEdit : undefined}
+            editRef={editRef}
           />
         )}
       </div>

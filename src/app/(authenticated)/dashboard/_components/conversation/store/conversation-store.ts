@@ -14,6 +14,7 @@ export const EMPTY_CONVERSATION: ConversationState = {
   error: null,
   hasOlder: false,
   isLoadingOlder: false,
+  hasOlderFailed: false,
 };
 
 export const conversationStore = createStore<ConversationState>(

@@ -43,11 +43,12 @@ export async function resolveAction(
         select: { key: true, title: true, refreshPrompt: true },
       });
       if (!panel) return { status: "not_found" };
+      // An email the assistant read may have shaped how it is built.
       return ok(
         `Refresh the panel "${panel.title}" with current data and save it with panel_save under the key "${panel.key}".${
           panel.refreshPrompt ? ` How it is built: ${panel.refreshPrompt}` : ""
         }`,
-        "ask",
+        "strict",
       );
     }
     case "brief":

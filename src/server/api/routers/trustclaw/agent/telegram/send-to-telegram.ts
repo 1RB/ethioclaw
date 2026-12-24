@@ -1,4 +1,5 @@
 import { sendTelegramMessage } from "~/server/clients/telegram";
+import { withoutRemoteMedia } from "~/server/clients/without-remote-media";
 
 const MAX_CHARS = 32_768;
 
@@ -7,7 +8,8 @@ export async function sendToTelegram(
   chatId: string,
   text: string,
 ): Promise<void> {
-  let rest = text.trim();
+  // Before cutting, since it can make the text longer than a message may be.
+  let rest = withoutRemoteMedia(text).trim();
   while (rest) {
     const end =
       rest.length <= MAX_CHARS

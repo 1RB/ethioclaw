@@ -106,8 +106,8 @@ export function createDelegateTool({
       }
 
       await crewRecorder.settleCalls(SETTLE_LIMIT_MS);
-      // A call that still runs goes on being recorded on the row of its own.
-      if (!crewRecorder.isRunningCalls) {
+      // A change that still runs goes on being recorded on the row of its own.
+      if (!crewRecorder.isRunningChanges) {
         recorder.onceRecorded(toolCallId, journal.discard);
       }
 

@@ -6,6 +6,8 @@ import { PageFrame } from "../_components/shell/page-frame";
 import { ActivityList } from "./_components/activity-list";
 import { ActivityListSkeleton } from "./_components/activity-list.skeleton";
 
+export const metadata = { title: "Activity" };
+
 export default async function Page() {
   await requireInstance();
   void trpcServer.api.assistant.getActivity.prefetchInfinite({ limit: 40 });

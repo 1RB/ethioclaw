@@ -30,8 +30,8 @@ export function LogOutButton() {
       );
       return;
     }
-    await stopDevicePush();
     clearLocalConversation();
+    await stopDevicePush();
     // A full page load instead of the router, on purpose: it drops the query
     // cache, the conversation and the router cache, so the next person to log in
     // here never sees this account's data.

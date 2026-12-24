@@ -211,7 +211,7 @@ export async function runTurn({
   telegram?.stop();
   const { ending } = control;
   const status = getStatus(ending, hasFailed, recorder);
-  if (recorder.isRunningCalls) {
+  if (recorder.isRunningChanges) {
     // Shown at once. What the call came to is part of it once that is known.
     await recorder.mark(status);
     await recorder.settleCalls(SETTLE_LIMIT_MS);

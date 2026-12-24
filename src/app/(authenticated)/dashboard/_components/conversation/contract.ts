@@ -85,6 +85,8 @@ export interface ConversationState {
   error: Error | null;
   hasOlder: boolean;
   isLoadingOlder: boolean;
+  /** Until the connection is back, or `loadOlder` is called again. */
+  hasOlderFailed: boolean;
 }
 
 export interface ConversationActions {
@@ -120,7 +122,10 @@ export interface ComposerUi {
     | { type: "edit"; messageId: string }
     | { type: "reply"; target: BubbleTarget };
   /** The menu measures the live element of its target. Never keep a rect here. */
-  menu: { target: BubbleTarget; input: "touch" | "pointer" | "keyboard" } | null;
+  menu: {
+    target: BubbleTarget;
+    input: "touch" | "pointer" | "keyboard";
+  } | null;
   sheet: {
     type: "steps" | "versions" | "text" | "request";
     target: BubbleTarget;

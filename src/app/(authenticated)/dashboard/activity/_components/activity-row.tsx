@@ -26,8 +26,8 @@ export function ActivityRow({ item }: { item: ActivityItem }) {
   const outcome = OUTCOMES[item.outcome];
 
   return (
-    <li className="flex items-start justify-between gap-4 py-3">
-      <div className="min-w-0">
+    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3">
+      <div className="min-w-0 grow basis-32">
         <p className="text-row font-medium break-words">{item.title}</p>
         {item.detail && (
           <p className="text-muted-foreground text-row mt-0.5 line-clamp-2 break-words">

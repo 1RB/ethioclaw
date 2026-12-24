@@ -88,5 +88,12 @@ export async function queueNote(
     guard,
     needsReply: true,
   });
+  if (!isNew && reason.type === "keep_going") {
+    // A stop before its reply began set it aside. This asks for it again.
+    await tx.message.updateMany({
+      where: { id, needsReply: false, answeredById: null },
+      data: { needsReply: true },
+    });
+  }
   return { id, isNew };
 }

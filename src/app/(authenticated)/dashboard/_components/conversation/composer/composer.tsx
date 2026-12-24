@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp, Check, Mic } from "lucide-react";
-import { showTrpcErrorToast } from "~/components/core/toast-notifications";
+import { getRefusal } from "~/clients/trpc/errors";
+import { showActionToast } from "~/components/core/toast-notifications";
 import { useMediaQuery } from "~/components/core/use-media-query";
 import { cn } from "~/lib/utils";
 import { MAX_MESSAGE_CHARS } from "~/server/api/routers/conversation/send-message.schema";
@@ -63,7 +64,8 @@ export function Composer() {
   } = useDraft(instanceId);
   const [caret, setCaret] = useState(0);
   const attachments = useImageAttachments();
-  const { images } = attachments;
+  const { images, pendingCount } = attachments;
+  const imageCount = images.length + pendingCount;
 
   // The draft and its photos wait underneath while another message is edited.
   const [editedText, setEditedText] = useState("");
@@ -116,13 +118,13 @@ export function Composer() {
     !isTooLong &&
     (isEditing
       ? hasText && shown.trim() !== savedText?.trim()
-      : hasText || images.length > 0);
+      : pendingCount === 0 && (hasText || images.length > 0));
   const state = getComposerState({
     isEditing,
     isReplying: mode.type === "reply",
     canSubmit,
     hasText,
-    images: images.length,
+    images: imageCount,
     isListening,
     canDictate: canUseSpeech,
     hasDone,
@@ -174,11 +176,15 @@ export function Composer() {
     try {
       await edit(id, next);
     } catch (error) {
-      showTrpcErrorToast(error);
-      if (useComposerUi.getState().mode.type !== "new") return;
-      startEdit(id);
-      setOpenedId(id);
-      setEditedText(next);
+      showActionToast({
+        message: getRefusal(error) ?? "Your edit wasn't saved.",
+        action: "Edit again",
+        onAction: () => {
+          startEdit(id);
+          setOpenedId(id);
+          setEditedText(next);
+        },
+      });
     }
   };
 
@@ -330,7 +336,11 @@ export function Composer() {
         />
       )}
       {state.thumbnails > 0 && (
-        <ComposerImages images={images} onRemove={attachments.remove} />
+        <ComposerImages
+          images={images}
+          pendingCount={pendingCount}
+          onRemove={attachments.remove}
+        />
       )}
 
       <div className="relative flex items-end gap-1">
@@ -340,7 +350,7 @@ export function Composer() {
         )}
         <div
           className={cn(
-            "border-input bg-card focus-within:border-muted-foreground rounded-field relative flex min-w-0 flex-1 items-end border transition-colors",
+            "border-input bg-card focus-within:border-muted-foreground rounded-field @container relative flex min-w-0 flex-1 items-end border transition-colors",
             isDragging && !isEditing && "border-signal ring-signal ring-1",
           )}
         >
@@ -372,9 +382,12 @@ export function Composer() {
             }
             autoCapitalize="sentences"
             rows={1}
-            className="text-bubble placeholder:text-muted-foreground block max-h-[8.125rem] min-w-0 flex-1 resize-none overscroll-contain bg-transparent py-2.5 pr-4 pl-4 outline-none pointer-fine:max-h-[12.25rem]"
+            className="text-bubble placeholder:text-muted-foreground block max-h-[8.125rem] min-w-0 flex-1 resize-none overscroll-contain bg-transparent px-[min(1rem,5vw)] py-2.5 outline-none pointer-fine:max-h-[12.25rem]"
           />
-          {state.inField === "mic" && <div className="-ml-3">{micButton}</div>}
+          {/* With large text, the words need the room more */}
+          {state.inField === "mic" && (
+            <div className="-ml-3 @max-[9rem]:hidden">{micButton}</div>
+          )}
           {state.inField === "send" && (
             <div className="-ml-3">{sendButton}</div>
           )}

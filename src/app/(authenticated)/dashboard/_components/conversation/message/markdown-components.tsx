@@ -80,7 +80,7 @@ export const MARKDOWN_COMPONENTS: Components = {
     </th>
   ),
   td: ({ children }) => (
-    <td className="border-input/60 min-w-20 border-b py-1.5 pr-4 align-top last:pr-0">
+    <td className="border-input/60 border-b py-1.5 pr-4 align-top last:pr-0">
       {children}
     </td>
   ),
