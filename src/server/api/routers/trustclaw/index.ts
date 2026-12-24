@@ -11,6 +11,8 @@ import { toggleCronJob } from "./toggleCronJob";
 import { deleteCronJob } from "./deleteCronJob";
 import { getHistory } from "./getHistory";
 import { getStreamingMessage } from "./getStreamingMessage";
+import { getReply } from "./getReply";
+import { stopRun } from "./stopRun";
 import { getMemories } from "./getMemories";
 import { getIntegrationAuthLinks } from "./getIntegrationAuthLinks";
 import { saveOnboardingState } from "./saveOnboardingState";
@@ -31,6 +33,8 @@ export const trustclawRouter = router({
   deleteCronJob,
   getHistory,
   getStreamingMessage,
+  getReply,
+  stopRun,
   getMemories,
   getIntegrationAuthLinks,
   saveOnboardingState,

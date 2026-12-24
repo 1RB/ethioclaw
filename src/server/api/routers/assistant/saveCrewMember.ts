@@ -2,9 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { protectedProcedure } from "~/server/api/trpc";
 import { db } from "~/server/clients/db";
 import { requireInstance } from "./require-instance";
-import { saveCrewMemberInput } from "./saveCrewMember.schema";
-
-const MAX_CREW = 12;
+import { MAX_CREW, saveCrewMemberInput } from "./saveCrewMember.schema";
 
 export const saveCrewMember = protectedProcedure
   .input(saveCrewMemberInput)
@@ -37,7 +35,7 @@ export const saveCrewMember = protectedProcedure
 
     if (crew.length >= MAX_CREW) {
       throw new TRPCError({
-        code: "BAD_REQUEST",
+        code: "CONFLICT",
         message: `A crew can have up to ${MAX_CREW} members`,
       });
     }

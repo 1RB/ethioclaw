@@ -11,15 +11,15 @@ import { useImageAttachments } from "./composer/use-image-attachments";
 import { useImageDrop } from "./composer/use-image-drop";
 import { getApprovalIds } from "./get-approval-ids";
 import { getClosingText } from "./get-message-text";
-import { isBusy } from "./is-busy";
+import { PendingPrompts } from "./pending-prompts";
 import { ChatThread } from "./thread/chat-thread";
 import { ToolDetailsSheet } from "./tool-details/tool-details-sheet";
-import { usePendingPrompt } from "./use-pending-prompt";
+import { usePendingPrompts } from "./use-pending-prompts";
 import { VoiceMode } from "./voice/voice-mode";
 
 interface ChatViewProps {
   history: UIMessage[];
-  streamId: string | null;
+  run: RouterOutputs["trustclaw"]["getStreamingMessage"];
   isSynced: boolean;
   onLoadOlder: () => void;
   isLoadingOlder: boolean;
@@ -27,7 +27,7 @@ interface ChatViewProps {
 
 export function ChatView({
   history,
-  streamId,
+  run,
   isSynced,
   onLoadOlder,
   isLoadingOlder,
@@ -35,14 +35,17 @@ export function ChatView({
   const {
     messages,
     status,
+    busy,
     error,
+    isStillRunning,
     canSendPrompt,
+    isPaused,
     sendMessage,
     appendMessage,
     retry,
     stop,
-  } = useChatHook({ history, streamId, isSynced });
-  usePendingPrompt(canSendPrompt, sendMessage);
+  } = useChatHook({ history, run, isSynced });
+  const pending = usePendingPrompts(canSendPrompt, sendMessage);
 
   const attachments = useImageAttachments();
   const { isDragging, dropProps } = useImageDrop(attachments.addFiles);
@@ -57,7 +60,7 @@ export function ChatView({
     [appendMessage],
   );
   const handleKeepGoing = useCallback(
-    () => sendMessage("I approved that. Keep going."),
+    () => void sendMessage("I approved that. Keep going."),
     [sendMessage],
   );
   const handleOpenDetails = useCallback((toolCallId: string) => {
@@ -65,7 +68,6 @@ export function ChatView({
     setDetailsOpen(true);
   }, []);
 
-  const busy = isBusy(status);
   const lastMessage = messages[messages.length - 1];
   const lastReply = lastMessage?.role === "assistant" ? lastMessage : undefined;
 
@@ -95,7 +97,21 @@ export function ChatView({
         )}
       </div>
 
-      {error && <ChatError error={error} onRetry={retry} />}
+      {(error !== undefined || isStillRunning) && (
+        <ChatError
+          error={error}
+          isStillRunning={isStillRunning}
+          onRetry={retry}
+        />
+      )}
+      {pending.prompts.length > 0 && (
+        <PendingPrompts
+          prompts={pending.prompts}
+          isPaused={isPaused}
+          onSend={pending.send}
+          onCancel={pending.remove}
+        />
+      )}
       <Composer
         busy={busy}
         attachments={attachments}

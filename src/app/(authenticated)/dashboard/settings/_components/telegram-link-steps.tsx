@@ -13,11 +13,13 @@ import { Spinner } from "~/components/ui/spinner";
 interface TelegramLinkStepsProps {
   token: string;
   botUsername: string;
+  minutesLeft: number;
 }
 
 export function TelegramLinkSteps({
   token,
   botUsername,
+  minutesLeft,
 }: TelegramLinkStepsProps) {
   const [copied, setCopied] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
@@ -55,7 +57,8 @@ export function TelegramLinkSteps({
           @{botUsername}
           <ExternalLink className="size-3" />
         </Link>{" "}
-        on Telegram within 15 minutes.
+        on Telegram within {minutesLeft}{" "}
+        {minutesLeft === 1 ? "minute" : "minutes"}.
       </p>
       <div className="bg-muted flex items-center gap-2 rounded-md py-1 pr-1 pl-3">
         <code className="min-w-0 flex-1 text-sm break-all">{command}</code>

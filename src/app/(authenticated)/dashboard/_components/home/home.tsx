@@ -1,6 +1,7 @@
 "use client";
 
 import { trpc } from "~/clients/trpc";
+import { TimezoneOffer } from "../../settings/_components/timezone-offer";
 import { PageFrame } from "../shell/page-frame";
 import { Approvals } from "./approvals";
 import { AskBox } from "./ask-box";
@@ -41,6 +42,7 @@ export function Home({ initialNow }: { initialNow: number }) {
     >
       <div className="space-y-12">
         <AskBox assistantName={data?.assistantName ?? "your assistant"} />
+        {data && <TimezoneOffer savedTimezone={data.timezone} />}
         {approvals.data ? (
           <Approvals pending={approvals.data} />
         ) : (

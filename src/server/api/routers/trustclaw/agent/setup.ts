@@ -1,5 +1,5 @@
-import { ToolLoopAgent, stepCountIs } from "ai";
-import type { StepResult, SystemModelMessage, ToolSet } from "ai";
+import { stepCountIs } from "ai";
+import type { SystemModelMessage, ToolLoopAgent, ToolSet } from "ai";
 import { db } from "~/server/clients/db";
 import { resolveModel } from "~/server/clients/ai-model";
 import { createComposioClient } from "~/server/clients/composio";
@@ -14,7 +14,6 @@ import { pruneContext } from "./context/context-pruning";
 import {
   loadContextMessages,
   buildContext,
-  toPrismaJson,
   runPostResponseTasks,
   sanitizeString,
   deepSanitize,
@@ -23,9 +22,12 @@ import {
   DEFAULT_COMPACTION_SETTINGS,
   type CompactionSettings,
 } from "./context/token-estimation";
-import { toMessageParts } from "./to-message-parts";
-import { clearStreamingMessage } from "~/server/clients/redis";
-import type { ReconstructedMessage } from "./types";
+import { claimRun, type ClaimedRun } from "./claim-run";
+import { RecordedAgent } from "./recorded-agent";
+import { RunRecorder } from "./run-recorder";
+import type { ReconstructedMessage, StoredUserPart } from "./types";
+
+const MAX_STEPS = 100;
 
 type MessageSource = "web" | "telegram" | "cron";
 
@@ -60,35 +62,94 @@ function sanitizeToolResults(tools: ToolSet): ToolSet {
 interface PrepareAgentRunParams {
   instanceId: string;
   userMessage: string;
-  userContentParts?: Array<
-    { type: "text"; text: string } | { type: "image"; image: string } | { type: "audio"; audio: string }
-  >;
+  userContentParts?: StoredUserPart[];
   source: MessageSource;
   userMessageType?: "hidden";
+  /** Sending an id that is already recorded retries that message. */
+  userMessageId?: string;
+  runId?: string;
+  /** Runs once the run has ended, in whatever way, and that is saved. */
+  onSettled?: () => Promise<void>;
 }
 
 interface PrepareAgentRunResult {
   agent: ToolLoopAgent;
   messages: ReconstructedMessage[];
+  /** The row the reply is saved to. */
+  replyId: string;
 }
 
 type PrepareResult = { status: "ready"; result: PrepareAgentRunResult };
 
-export async function prepareAgentRun(
-  params: PrepareAgentRunParams,
-): Promise<PrepareResult> {
-  const { instanceId, userMessage, userContentParts, source, userMessageType } = params;
+/** Throws a RunConflictError for a retry that must not run. */
+export async function prepareAgentRun({
+  instanceId,
+  userMessage,
+  userContentParts,
+  source,
+  userMessageType,
+  userMessageId,
+  runId = crypto.randomUUID(),
+  onSettled,
+}: PrepareAgentRunParams): Promise<PrepareResult> {
+  const instance = await findInstance(instanceId);
+  if (!instance) {
+    throw new Error("Instance not found");
+  }
 
-  const instance = await db.composioClawInstance.findUnique({
-    where: { id: instanceId },
+  const run = await claimRun({
+    instanceId,
+    runId,
+    userMessageId,
+    userParts: userContentParts?.length
+      ? userContentParts
+      : [{ type: "text", text: userMessage }],
+    source,
+    userMessageType,
+  });
+  const recorder = new RunRecorder({
+    messageId: run.replyId,
+    runId,
+    maxSteps: MAX_STEPS,
+    onSettled,
+  });
+
+  try {
+    const result = await buildRun({ instance, run, recorder, source });
+    return { status: "ready", result: { ...result, replyId: run.replyId } };
+  } catch (error) {
+    await recorder.interrupt();
+    throw error;
+  }
+}
+
+function findInstance(id: string) {
+  return db.composioClawInstance.findUnique({
+    where: { id },
     include: {
       crew: { select: { name: true, role: true }, orderBy: { createdAt: "asc" } },
     },
   });
+}
 
-  if (!instance) {
-    throw new Error("Instance not found");
-  }
+interface BuildRunParams {
+  instance: NonNullable<Awaited<ReturnType<typeof findInstance>>>;
+  run: ClaimedRun;
+  recorder: RunRecorder;
+  source: MessageSource;
+}
+
+async function buildRun({
+  instance,
+  run,
+  recorder,
+  source,
+}: BuildRunParams): Promise<Omit<PrepareAgentRunResult, "replyId">> {
+  const instanceId = instance.id;
+  const userMessage = run.userParts
+    .flatMap((part) => (part.type === "text" ? [part.text] : []))
+    .join("\n")
+    .trim();
 
   const user = await db.user.findUnique({
     where: { id: instance.userId },
@@ -116,12 +177,14 @@ export async function prepareAgentRun(
   const dbMessages = await loadContextMessages(
     instanceId,
     instance.lastCompactionAt,
+    // Already recorded, but the message is added as the current one below.
+    [run.userMessageId, run.replyId],
   );
   const aiMessages = buildContext(
     dbMessages,
     instance.lastCompactionSummary,
     userMessage,
-    userContentParts,
+    run.userParts,
   );
 
   const contextWindow = getContextWindow(instance.anthropicModel);
@@ -139,20 +202,6 @@ export async function prepareAgentRun(
       },
     };
   }
-
-  const dbUserContent = userContentParts && userContentParts.length > 0
-    ? userContentParts
-    : [{ type: "text", text: userMessage }];
-
-  await db.message.create({
-    data: {
-      instanceId,
-      role: "user",
-      content: dbUserContent,
-      source,
-      ...(userMessageType && { messageType: userMessageType }),
-    },
-  });
 
   const composio = createComposioClient();
   const session = await composio.create(instance.userId, {
@@ -172,7 +221,7 @@ export async function prepareAgentRun(
     }),
   );
 
-  const allTools: ToolSet = {
+  const allTools = recorder.recordTools({
     ...appTools,
     ...sanitizeToolResults(
       createCustomTools({
@@ -183,77 +232,29 @@ export async function prepareAgentRun(
         hasCrew: instance.crew.length > 0,
       }),
     ),
-  };
-
-  // Pre-create assistant message row so we can update it in onFinish
-  const assistantMessageRow = await db.message.create({
-    data: {
-      instanceId,
-      role: "assistant",
-      content: toPrismaJson([]),
-      source,
-      inputTokens: 0,
-      outputTokens: 0,
-      cacheReadTokens: 0,
-      cacheWriteTokens: 0,
-    },
   });
 
-  const finishedSteps: StepResult<ToolSet>[] = [];
+  const agent = new RecordedAgent(
+    {
+      model,
+      instructions: {
+        role: "system",
+        content: systemPrompt,
+        providerOptions: {
+          anthropic: { cacheControl: { type: "ephemeral" } },
+        },
+      } satisfies SystemModelMessage,
+      tools: allTools,
+      stopWhen: stepCountIs(MAX_STEPS),
+      onStepFinish: (step) => recorder.finishStep(step),
+      onFinish: async ({ totalUsage }) => {
+        await recorder.finish(totalUsage);
 
-  const agent = new ToolLoopAgent({
-    model,
-    instructions: {
-      role: "system",
-      content: systemPrompt,
-      providerOptions: {
-        anthropic: { cacheControl: { type: "ephemeral" } },
-      },
-    } satisfies SystemModelMessage,
-    tools: allTools,
-    stopWhen: stepCountIs(100),
-    // Saved after every step so a stopped, failed or timed-out run still leaves
-    // a record of the actions it already took.
-    onStepFinish: async (step) => {
-      finishedSteps.push(step);
-      try {
-        await db.message.update({
-          where: { id: assistantMessageRow.id },
-          data: { content: toPrismaJson(toMessageParts(finishedSteps)) },
-        });
-      } catch (error) {
-        console.error("[agent/onStepFinish] saving progress failed:", error);
-      }
-    },
-    onFinish: async (result) => {
-      try {
-        const { totalUsage, steps } = result;
-        const inputTokens = totalUsage.inputTokens ?? 0;
-        const outputTokens = totalUsage.outputTokens ?? 0;
-        const cacheReadTokens =
-          totalUsage.inputTokenDetails?.cacheReadTokens ?? 0;
-        const cacheWriteTokens =
-          totalUsage.inputTokenDetails?.cacheWriteTokens ?? 0;
-
-        // Update the pre-created assistant message with final content + totals
-        await db.message.update({
-          where: { id: assistantMessageRow.id },
-          data: {
-            content: toPrismaJson(toMessageParts(steps)),
-            inputTokens,
-            outputTokens,
-            cacheReadTokens,
-            cacheWriteTokens,
-          },
-        });
-
-        // Fire-and-forget post-response tasks
-        const totalContextTokens = inputTokens + outputTokens;
         const settings: CompactionSettings = {
           contextWindow,
           ...DEFAULT_COMPACTION_SETTINGS,
         };
-
+        // Fire-and-forget post-response tasks
         void runPostResponseTasks({
           instanceId,
           instance: {
@@ -263,30 +264,17 @@ export async function prepareAgentRun(
             lastCompactionSummary: instance.lastCompactionSummary,
             lastCompactionAt: instance.lastCompactionAt,
           },
-          contextTokens: totalContextTokens,
+          contextTokens:
+            (totalUsage.inputTokens ?? 0) + (totalUsage.outputTokens ?? 0),
           settings,
           prunedMessages,
         });
-      } catch (error) {
-        console.error("[agent/onFinish] post-stream processing failed:", error);
-      } finally {
-        await clearStreamingMessage(instanceId).catch((error) =>
-          console.error(
-            "[agent/onFinish] clearStreamingMessage failed:",
-            error,
-          ),
-        );
-      }
+      },
     },
-  });
+    recorder,
+  );
 
-  return {
-    status: "ready",
-    result: {
-      agent,
-      messages: prunedMessages,
-    },
-  };
+  return { agent, messages: prunedMessages };
 }
 
 export type {

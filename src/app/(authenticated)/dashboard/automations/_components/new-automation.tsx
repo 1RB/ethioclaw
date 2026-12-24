@@ -1,10 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { trpc } from "~/clients/trpc";
 import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
 import { useAskAssistant } from "../../_components/use-ask-assistant";
+import { getTimezoneOffer } from "../../settings/_components/account-timezone";
+import { TimezoneOffer } from "../../settings/_components/timezone-offer";
+import { useDeviceTimezone } from "../../settings/_components/use-device-timezone";
 
 const EXAMPLES = [
   "Every weekday at 5 PM, list the emails I still need to answer",
@@ -17,6 +21,22 @@ export function NewAutomation() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const ask = useAskAssistant();
   const trimmed = text.trim();
+  const { data } = trpc.trustclaw.getInstance.useQuery();
+  const deviceTimezone = useDeviceTimezone();
+
+  const submit = () => {
+    if (!trimmed) return;
+    // Until a timezone is chosen the account's is UTC, which isn't what someone
+    // means by "5 PM". The same goes for one that hasn't loaded.
+    const timezone = getTimezoneOffer(data?.timezone ?? "UTC", deviceTimezone);
+    ask(
+      `Set up a scheduled task for this: ${trimmed}${
+        timezone
+          ? `\n\nMy timezone is ${timezone}. Schedule it in that one, unless I named another.`
+          : ""
+      }`,
+    );
+  };
 
   return (
     <section>
@@ -28,11 +48,16 @@ export function NewAutomation() {
       <p className="text-muted-foreground mt-1 max-w-prose text-sm">
         Say what should happen and when. Your assistant sets it up in chat.
       </p>
+      {data && (
+        <div className="mt-4 empty:hidden">
+          <TimezoneOffer savedTimezone={data.timezone} />
+        </div>
+      )}
       <form
         className="mt-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (trimmed) ask(`Set up a scheduled task for this: ${trimmed}`);
+          submit();
         }}
       >
         <Textarea

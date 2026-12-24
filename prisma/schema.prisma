@@ -27,6 +27,13 @@ enum MessageType {
   hidden
 }
 
+enum MessageRunStatus {
+  running
+  complete
+  stopped
+  failed
+}
+
 enum ApprovalMode {
   ask
   auto
@@ -254,6 +261,15 @@ model Message {
   source      MessageSource @default(web)
   messageType MessageType   @default(regular)
 
+  // How the run that writes this reply is going. Read it with getRunStatus: a
+  // killed process leaves "running" behind, which an old heartbeat gives away.
+  runStatus   MessageRunStatus @default(complete)
+  // The attempt allowed to write this reply. A retry replaces it.
+  runId       String?
+  heartbeatAt DateTime?
+  // The user message this reply answers
+  replyToId   String?
+
   inputTokens      Int?
   outputTokens     Int?
   cacheReadTokens  Int?
@@ -263,6 +279,8 @@ model Message {
   instance  ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
 
   @@index([instanceId, createdAt])
+  @@index([replyToId])
+  @@index([runId])
   @@map("composio_claw_message")
 }
 

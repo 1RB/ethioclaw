@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { RouterInputs, RouterOutputs } from "~/clients/trpc";
 import { Button } from "~/components/ui/button";
+import { usePendingPromptStore } from "../pending-prompt-store";
 import { useAskAssistant } from "../use-ask-assistant";
 import { HomeSection } from "./home-section";
 import { ToDoItem } from "./to-do-item";
@@ -17,6 +18,7 @@ export function ToDoList({ suggestions }: { suggestions: Suggestion[] }) {
   const [showAll, setShowAll] = useState(false);
   const askAssistant = useAskAssistant();
   const resolveSuggestion = useResolveSuggestion();
+  const { prompts, remove } = usePendingPromptStore();
 
   if (suggestions.length === 0) return null;
 
@@ -28,9 +30,12 @@ export function ToDoList({ suggestions }: { suggestions: Suggestion[] }) {
     }
   };
 
-  const handleRun = ({ id, prompt }: Suggestion) => {
-    void resolve({ id, status: "done" });
-    askAssistant(prompt);
+  const getQueued = (id: string) => prompts.find((p) => p.suggestionId === id);
+
+  const handleDismiss = (id: string) => {
+    const queued = getQueued(id);
+    if (queued) remove(queued.id);
+    void resolve({ id, status: "dismissed" });
   };
 
   return (
@@ -41,10 +46,10 @@ export function ToDoList({ suggestions }: { suggestions: Suggestion[] }) {
             <ToDoItem
               key={suggestion.id}
               suggestion={suggestion}
-              onRun={() => handleRun(suggestion)}
-              onDismiss={() =>
-                void resolve({ id: suggestion.id, status: "dismissed" })
-              }
+              isQueued={getQueued(suggestion.id) !== undefined}
+              // Chat marks it done once the prompt is actually sent.
+              onRun={() => askAssistant(suggestion.prompt, suggestion.id)}
+              onDismiss={() => handleDismiss(suggestion.id)}
             />
           ),
         )}

@@ -32,7 +32,8 @@ function joinText(before: string, after: string): string {
 interface ComposerProps {
   busy: boolean;
   attachments: ImageAttachments;
-  onSend: (text: string, images: ImageAttachment[]) => void;
+  /** Returns false when it was not sent, so the draft is kept. */
+  onSend: (text: string, images: ImageAttachment[]) => boolean;
   onStop: () => void;
   onOpenVoice: () => void;
 }
@@ -96,7 +97,7 @@ export function Composer({
 
   const handleSend = () => {
     if (!canSend) return;
-    onSend(draft, images);
+    if (!onSend(draft, images)) return;
     dictation.cancel();
     setText("");
     setCaret(0);

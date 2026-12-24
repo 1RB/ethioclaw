@@ -11,22 +11,14 @@ import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
 import { SettingsSection } from "./settings-section";
 import { TelegramLinkSteps } from "./telegram-link-steps";
+import { useTelegramLink } from "./use-telegram-link";
 
 export function TelegramSettings() {
   const utils = trpc.useUtils();
-  const linkTelegram = trpc.trustclaw.linkTelegram.useMutation({
-    onError: trpcToastOnError,
-  });
-  const token = linkTelegram.data?.token ?? null;
-  const botUsername = linkTelegram.data?.botUsername ?? null;
+  const { isLinked, link, isExpired, isCreating, createLink, reset } =
+    useTelegramLink();
+  const token = link?.token ?? null;
 
-  // Polls only while waiting for the user to message the bot.
-  const { data } = trpc.trustclaw.getInstance.useQuery(undefined, {
-    refetchInterval: token ? 3000 : false,
-  });
-  const isLinked = !!data?.instance?.telegramChatId;
-
-  const { reset } = linkTelegram;
   useEffect(() => {
     if (isLinked && token) {
       showSuccessToast("Telegram is connected");
@@ -41,14 +33,6 @@ export function TelegramSettings() {
       await utils.trustclaw.getInstance.invalidate();
     },
   });
-
-  const handleLink = async () => {
-    try {
-      await linkTelegram.mutateAsync();
-    } catch {
-      // trpcToastOnError already told the user
-    }
-  };
 
   const handleUnlink = async () => {
     try {
@@ -84,18 +68,25 @@ export function TelegramSettings() {
             isPending={unlinkTelegram.isPending}
           />
         </div>
-      ) : token && botUsername ? (
-        <TelegramLinkSteps token={token} botUsername={botUsername} />
+      ) : link ? (
+        <TelegramLinkSteps {...link} />
       ) : (
-        <Button
-          variant="outline"
-          className="h-11 sm:h-9"
-          disabled={linkTelegram.isPending}
-          onClick={() => void handleLink()}
-        >
-          {linkTelegram.isPending && <Spinner />}
-          Connect Telegram
-        </Button>
+        <div className="space-y-3">
+          {isExpired && (
+            <p role="status" className="text-sm">
+              That link expired before it was used.
+            </p>
+          )}
+          <Button
+            variant="outline"
+            className="h-11 sm:h-9"
+            disabled={isCreating}
+            onClick={() => void createLink()}
+          >
+            {isCreating && <Spinner />}
+            {isExpired ? "Create a new link" : "Connect Telegram"}
+          </Button>
+        </div>
       )}
     </SettingsSection>
   );

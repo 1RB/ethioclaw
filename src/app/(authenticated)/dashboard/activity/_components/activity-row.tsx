@@ -1,6 +1,7 @@
 import moment from "moment";
 import type { RouterOutputs } from "~/clients/trpc";
 import { cn } from "~/lib/utils";
+import { INTERRUPTED_MESSAGE } from "~/server/api/routers/assistant/get-approval-state";
 
 type ActivityItem = RouterOutputs["assistant"]["getActivity"]["items"][number];
 
@@ -8,6 +9,8 @@ const OUTCOMES = {
   done: { label: "Done", className: "text-muted-foreground" },
   failed: { label: "Failed", className: "text-destructive" },
   held: { label: "Held for your OK", className: "text-muted-foreground" },
+  running: { label: "Running now", className: "text-muted-foreground" },
+  interrupted: { label: "Interrupted", className: "text-destructive" },
   skipped: { label: "Skipped", className: "text-muted-foreground" },
   expired: { label: "Expired", className: "text-muted-foreground" },
 } as const;
@@ -30,12 +33,16 @@ export function ActivityRow({ item }: { item: ActivityItem }) {
             {item.detail}
           </p>
         )}
+        {item.outcome === "interrupted" && (
+          <p className="mt-0.5 text-sm">{INTERRUPTED_MESSAGE}</p>
+        )}
         <p className="text-muted-foreground mt-1 text-xs">
           <time dateTime={moment(item.at).toISOString()}>
             {moment(item.at).format("h:mm A")}
           </time>
           {" · "}
           {SOURCES[item.source]}
+          {item.member && ` · By ${item.member}`}
           {item.approved && " · You approved"}
         </p>
       </div>

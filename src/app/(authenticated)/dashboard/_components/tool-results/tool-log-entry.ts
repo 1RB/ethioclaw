@@ -10,6 +10,9 @@ const approvalRequired = z.object({
   approvalId: z.string().min(1),
 });
 
+const MAY_HAVE_RUN =
+  "Stopped before it reported back. It may or may not have gone through.";
+
 export type ToolPart = DynamicToolUIPart | ToolUIPart;
 
 export interface ToolLogEntry {
@@ -50,7 +53,14 @@ export function toLogEntry(part: ToolPart, isLive: boolean): ToolLogEntry {
     return { ...entry, status: "error", error: part.errorText };
   }
   if (part.state !== "output-available") {
-    return { ...entry, status: isLive ? "executing" : "stopped" };
+    if (isLive) return { ...entry, status: "executing" };
+    // Without its full input a call never started, so there is nothing to doubt.
+    const mayHaveRun = part.state === "input-available";
+    return {
+      ...entry,
+      status: "stopped",
+      error: mayHaveRun ? MAY_HAVE_RUN : null,
+    };
   }
   if (approvalRequired.safeParse(part.output).success) {
     return { ...entry, status: "held", result: part.output };

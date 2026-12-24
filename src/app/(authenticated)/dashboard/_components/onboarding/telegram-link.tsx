@@ -8,9 +8,14 @@ import { Button } from "~/components/ui/button";
 interface TelegramLinkProps {
   token: string;
   botUsername: string;
+  minutesLeft: number;
 }
 
-export function TelegramLink({ token, botUsername }: TelegramLinkProps) {
+export function TelegramLink({
+  token,
+  botUsername,
+  minutesLeft,
+}: TelegramLinkProps) {
   const [copied, setCopied] = useState(false);
   const command = `/start ${token}`;
 
@@ -35,8 +40,11 @@ export function TelegramLink({ token, botUsername }: TelegramLinkProps) {
         </a>
       </Button>
       <p className="text-muted-foreground mt-4 leading-relaxed">
-        Press Start in the chat. This page updates when it&apos;s linked. The
-        link works for 15 minutes.
+        Press Start in the chat. This page updates when it&apos;s linked.{" "}
+        <span aria-live="off">
+          The link works for {minutesLeft} more{" "}
+          {minutesLeft === 1 ? "minute" : "minutes"}.
+        </span>
       </p>
       <p className="text-muted-foreground mt-4">
         On another device, send this to @{botUsername}:

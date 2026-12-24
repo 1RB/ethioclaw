@@ -7,9 +7,11 @@ import { Button } from "~/components/ui/button";
 import { toLogEntry } from "../../tool-results/tool-log-entry";
 import { CopyButton } from "../copy-button";
 import { getMessageText } from "../get-message-text";
+import { getRunStatus } from "../get-run-status";
 import type { ThreadActions } from "../thread/thread-context";
 import { ActivityGroup } from "./activity-group";
 import { MarkdownText } from "./markdown-text";
+import { RunNote } from "./run-note";
 import { segmentParts } from "./segment-parts";
 import { ThinkingIndicator } from "./thinking-indicator";
 import { ToolAttachment } from "./tool-attachment";
@@ -45,6 +47,8 @@ export function AssistantMessage({
   const segments = segmentParts(message.parts);
   const hidden = hiddenApprovals.split(",");
   const text = getMessageText(message);
+  const runStatus = getRunStatus(message);
+  const isRunning = isLive || runStatus === "running";
 
   const last = segments[segments.length - 1];
   const isBetweenSteps =
@@ -61,7 +65,7 @@ export function AssistantMessage({
         ) : (
           <div key={i} className="space-y-3">
             <ActivityGroup
-              entries={segment.parts.map((part) => toLogEntry(part, isLive))}
+              entries={segment.parts.map((part) => toLogEntry(part, isRunning))}
               onOpenDetails={onOpenDetails}
             />
             {segment.parts.map((part) => (
@@ -77,6 +81,7 @@ export function AssistantMessage({
       )}
 
       {isBetweenSteps && <ThinkingIndicator />}
+      {!isLive && <RunNote status={runStatus} />}
 
       {!isLive && isLast && isApprovedOutcome(message) && (
         <Button

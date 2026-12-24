@@ -4,9 +4,11 @@ import type { Prisma } from "~/generated/prisma/client";
 import type {
   ReconstructedMessage,
   JsonValue,
+  StoredUserPart,
   ToolResultOutput,
   UserContentPart,
 } from "../types";
+import { getRunStatus, type RunStatus } from "../run-status";
 import {
   shouldCompact,
   shouldFlushMemory,
@@ -104,6 +106,7 @@ export function toPrismaJson(value: unknown): Prisma.InputJsonValue {
 export async function loadContextMessages(
   instanceId: string,
   lastCompactionAt: Date | null,
+  excludedIds: string[] = [],
 ) {
   // Prisma applies `take` at the database query level, so ordering matters
   // when more than MESSAGE_SAFETY_CAP regular messages exist since the last
@@ -114,6 +117,7 @@ export async function loadContextMessages(
     where: {
       instanceId,
       messageType: "regular",
+      id: { notIn: excludedIds },
       ...(lastCompactionAt ? { createdAt: { gte: lastCompactionAt } } : {}),
     },
     orderBy: { createdAt: "desc" },
@@ -121,6 +125,8 @@ export async function loadContextMessages(
     select: {
       role: true,
       content: true,
+      runStatus: true,
+      heartbeatAt: true,
     },
   });
   return rows.reverse();
@@ -130,9 +136,7 @@ export function buildContext(
   dbMessages: Awaited<ReturnType<typeof loadContextMessages>>,
   lastCompactionSummary: string | null,
   userMessage: string,
-  userContentParts?: Array<
-    { type: "text"; text: string } | { type: "image"; image: string } | { type: "audio"; audio: string }
-  >,
+  userContentParts?: StoredUserPart[],
 ): ReconstructedMessage[] {
   const aiMessages = deepSanitize(reconstructMessages(dbMessages));
 
@@ -168,11 +172,37 @@ const dynamicToolPartSchema = z.object({
   output: z.unknown().optional(),
 });
 
+const RUN_NOTES: Record<Exclude<RunStatus, "complete">, string> = {
+  running: "[This reply is still being worked on in another run.]",
+  stopped: "[This reply was stopped before it was finished.]",
+  failed: "[This reply broke off with an error before it was finished.]",
+};
+
+/** For a call that was cut off, says so instead of passing on an empty result. */
+function toHistoryOutput({
+  toolName,
+  state,
+  output,
+}: z.infer<typeof dynamicToolPartSchema>): ToolResultOutput {
+  if (state === "output-available") {
+    const record = toPlainRecordSafe(output);
+    if (toolName !== "delegate" || "error" in record) {
+      return toToolResultOutput(output);
+    }
+    // Kept for Activity only; the crew member's result covers it here.
+    const { calls: _calls, ...result } = record;
+    return toToolResultOutput(result);
+  }
+  return toToolResultOutput({
+    ...toPlainRecordSafe(output),
+    status: "unknown",
+    message:
+      "This call was interrupted and may or may not have completed. Before doing it again, check whether it went through, or ask the user.",
+  });
+}
+
 export function reconstructMessages(
-  messages: Array<{
-    role: string;
-    content: unknown;
-  }>,
+  messages: Awaited<ReturnType<typeof loadContextMessages>>,
 ): ReconstructedMessage[] {
   const result: ReconstructedMessage[] = [];
 
@@ -183,10 +213,13 @@ export function reconstructMessages(
     const parsed = contentSchema.safeParse(contentArray);
     const contentParts = parsed.success ? parsed.data : [];
 
-    const textContent = contentParts
-      .filter((p) => p.type === "text" && p.text)
-      .map((p) => p.text!)
-      .join("\n");
+    const status = role === "assistant" ? getRunStatus(msg) : "complete";
+    const textContent = [
+      ...contentParts.flatMap((p) =>
+        p.type === "text" && p.text ? [p.text] : [],
+      ),
+      ...(status === "complete" ? [] : [RUN_NOTES[status]]),
+    ].join("\n");
 
     if (role === "user") {
       const parts = contentParts
@@ -250,7 +283,7 @@ export function reconstructMessages(
         type: "tool-result" as const,
         toolCallId: tc.toolCallId,
         toolName: tc.toolName,
-        output: toToolResultOutput(tc.output),
+        output: toHistoryOutput(tc),
       })),
     });
   }

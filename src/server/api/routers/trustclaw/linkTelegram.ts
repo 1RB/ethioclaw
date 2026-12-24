@@ -6,6 +6,8 @@ import { env } from "~/env";
 import { isTelegramConfigured } from "~/server/clients/telegram";
 
 const LINK_TOKEN_TTL_MS = 15 * 60 * 1000;
+/** A token with less time left than this is replaced, not handed out again. */
+const MIN_REMAINING_MS = 5 * 60 * 1000;
 
 export const linkTelegram = protectedProcedure.mutation(async ({ ctx }) => {
   if (!isTelegramConfigured()) {
@@ -42,16 +44,21 @@ export const linkTelegram = protectedProcedure.mutation(async ({ ctx }) => {
       });
     }
 
-    const hasValidToken =
-      instance.telegramLinkToken &&
-      instance.telegramLinkTokenExpiresAt &&
-      instance.telegramLinkTokenExpiresAt > new Date();
+    const { telegramLinkToken, telegramLinkTokenExpiresAt } = instance;
+    const remainingMs = telegramLinkTokenExpiresAt
+      ? telegramLinkTokenExpiresAt.getTime() - Date.now()
+      : 0;
 
-    if (hasValidToken) {
+    if (
+      telegramLinkToken &&
+      telegramLinkTokenExpiresAt &&
+      remainingMs > MIN_REMAINING_MS
+    ) {
       return {
-        token: instance.telegramLinkToken,
+        token: telegramLinkToken,
         botUsername: env.TELEGRAM_BOT_USERNAME,
-        expiresAt: instance.telegramLinkTokenExpiresAt,
+        expiresAt: telegramLinkTokenExpiresAt,
+        expiresInMs: remainingMs,
       };
     }
 
@@ -70,6 +77,8 @@ export const linkTelegram = protectedProcedure.mutation(async ({ ctx }) => {
       token,
       botUsername: env.TELEGRAM_BOT_USERNAME,
       expiresAt,
+      // A duration, so the browser's clock doesn't have to match ours.
+      expiresInMs: LINK_TOKEN_TTL_MS,
     };
   });
 });

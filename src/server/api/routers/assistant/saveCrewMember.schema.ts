@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const MAX_CREW = 12;
+
 export const saveCrewMemberInput = z.object({
   id: z.string().min(1).optional(),
   name: z

@@ -25,6 +25,9 @@ export const deleteInstance = protectedProcedure.mutation(async ({ ctx }) => {
       where: { instanceId: instance.id },
     });
     await tx.$queryRaw`DELETE FROM composio_claw_memory WHERE "instanceId" = ${instance.id}`;
+    // Belongs to the user, so it doesn't go with the instance. Left behind, its
+    // answers would shape the next assistant.
+    await tx.onboardingState.deleteMany({ where: { userId } });
     await tx.composioClawInstance.delete({
       where: { id: instance.id },
     });

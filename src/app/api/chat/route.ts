@@ -2,18 +2,26 @@ import { smoothStream, UI_MESSAGE_STREAM_HEADERS } from "ai";
 import { z } from "zod";
 import { auth } from "~/server/auth";
 import { db } from "~/server/clients/db";
+import { getActiveRun } from "~/server/api/routers/trustclaw/agent/active-run";
+import { RunConflictError } from "~/server/api/routers/trustclaw/agent/run-conflict-error";
 import { prepareAgentRun } from "~/server/api/routers/trustclaw/agent/setup";
-import {
-  clearStreamingMessage,
-  setStreamingMessage,
-  getStreamingMessage,
-} from "~/server/clients/redis";
+import type { StoredUserPart } from "~/server/api/routers/trustclaw/agent/types";
+import { trackStreamingRun } from "./track-streaming-run";
 import { getStreamContext } from "./stream-store";
 import { TRPCError } from "@trpc/server";
+
+/** How long to wait for the process that is producing a stream to answer. */
+const RESUME_TIMEOUT_MS = 3_000;
 
 const chatRequestBody = z.object({
   messages: z.array(
     z.object({
+      // Becomes the row's id, so a message that is sent twice is recorded once.
+      id: z
+        .string()
+        .regex(/^[\w-]{16,64}$/)
+        .optional()
+        .catch(undefined),
       role: z.enum(["user", "assistant", "system"]),
       content: z.string().optional(),
       parts: z.array(z.record(z.unknown())).optional(),
@@ -61,9 +69,7 @@ export async function POST(request: Request) {
 
   // Extract text and image parts from the message
   let userText = "";
-  const userContentParts: Array<
-    { type: "text"; text: string } | { type: "image"; image: string } | { type: "audio"; audio: string }
-  > = [];
+  const userContentParts: StoredUserPart[] = [];
 
   if (lastUserMessage?.parts) {
     for (const part of lastUserMessage.parts) {
@@ -93,31 +99,36 @@ export async function POST(request: Request) {
     return new Response("Empty message", { status: 400 });
   }
 
-  const prepareResult = await prepareAgentRun({
-    instanceId,
-    userMessage: userText.trim(),
-    userContentParts,
-    source: "web",
-  });
-
-  const { agent, messages } = prepareResult.result;
-
   const streamId = crypto.randomUUID();
-  await setStreamingMessage(instanceId, streamId);
+  const run = trackStreamingRun(instanceId, streamId);
 
-  // onFinish does not run for a stopped reply, so release the stream here.
-  request.signal.addEventListener("abort", () => {
-    void clearStreamingMessage(instanceId).catch((error) =>
-      console.error("[chat] clearStreamingMessage failed:", error),
-    );
-  });
+  let prepareResult;
+  try {
+    prepareResult = await prepareAgentRun({
+      instanceId,
+      userMessage: userText.trim(),
+      userContentParts,
+      userMessageId: lastUserMessage?.id,
+      source: "web",
+      runId: streamId,
+      onSettled: run.end,
+    });
+  } catch (error) {
+    if (error instanceof RunConflictError) {
+      return new Response(error.message, { status: 409 });
+    }
+    throw error;
+  }
+
+  const { agent, messages, replyId } = prepareResult.result;
+  await run.start(replyId);
 
   // agent.stream() returns streamText() result - supports toUIMessageStreamResponse
-  // Pass request.signal so the agent stops when the client disconnects (stop button)
+  // It stops when the client disconnects, or when any visit asks it to by id.
   const result = await agent.stream({
     prompt: messages,
     experimental_transform: smoothStream(),
-    abortSignal: request.signal,
+    abortSignal: AbortSignal.any([request.signal, run.stopSignal]),
   });
 
   const streamContext = getStreamContext();
@@ -125,13 +136,18 @@ export async function POST(request: Request) {
     headers: {
       "X-Stream-Id": streamId,
     },
+    // Gives the reply its row's id in the browser too. The SDK only sends an id
+    // when it is told about earlier messages.
+    originalMessages: [],
+    generateMessageId: () => replyId,
     ...(streamContext
       ? {
           consumeSseStream: ({ stream }) => {
-            void streamContext.createNewResumableStream(
-              streamId,
-              () => stream,
-            );
+            streamContext
+              .createNewResumableStream(streamId, () => stream)
+              .catch((error) =>
+                console.error("[chat] publishing the stream failed:", error),
+              );
           },
         }
       : {}),
@@ -149,8 +165,8 @@ export async function GET(request: Request) {
     return new Response("Missing streamId", { status: 400 });
   }
 
-  const activeStreamId = await getStreamingMessage(instanceId);
-  if (activeStreamId !== streamId) {
+  const active = await getActiveRun(instanceId);
+  if (active?.streamId !== streamId) {
     return new Response("Stream not found or not yours", { status: 404 });
   }
 
@@ -158,7 +174,13 @@ export async function GET(request: Request) {
   if (!streamContext) {
     return new Response("Stream resumption not available", { status: 204 });
   }
-  const stream = await streamContext.resumeExistingStream(streamId);
+  // Resuming never settles when the process behind the stream was killed.
+  const stream = await Promise.race([
+    streamContext.resumeExistingStream(streamId),
+    new Promise<null>((resolve) =>
+      setTimeout(() => resolve(null), RESUME_TIMEOUT_MS),
+    ),
+  ]);
   if (!stream) {
     return new Response("Stream already completed", { status: 204 });
   }

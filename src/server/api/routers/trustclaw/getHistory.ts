@@ -1,5 +1,6 @@
 import { protectedProcedure } from "~/server/api/trpc";
 import { db } from "~/server/clients/db";
+import { getRunStatus } from "./agent/run-status";
 import { getHistoryInput } from "./getHistory.schema";
 
 export const getHistory = protectedProcedure
@@ -31,6 +32,8 @@ export const getHistory = protectedProcedure
         source: true,
         inputTokens: true,
         outputTokens: true,
+        runStatus: true,
+        heartbeatAt: true,
         createdAt: true,
       },
     });
@@ -42,7 +45,12 @@ export const getHistory = protectedProcedure
     }
 
     return {
-      messages: messages.reverse(),
+      messages: messages
+        .reverse()
+        .map(({ heartbeatAt, runStatus, ...message }) => ({
+          ...message,
+          runStatus: getRunStatus({ runStatus, heartbeatAt }),
+        })),
       nextCursor,
     };
   });

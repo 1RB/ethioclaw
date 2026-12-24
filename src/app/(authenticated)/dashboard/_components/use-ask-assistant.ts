@@ -4,16 +4,16 @@ import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { usePendingPromptStore } from "./pending-prompt-store";
 
-/** Opens chat and sends the prompt there. */
+/** Opens chat and sends the prompt there, once chat is free. */
 export function useAskAssistant() {
   const router = useRouter();
-  const setPrompt = usePendingPromptStore((s) => s.setPrompt);
+  const addPrompt = usePendingPromptStore((s) => s.add);
 
   return useCallback(
-    (prompt: string) => {
-      setPrompt(prompt);
+    (prompt: string, suggestionId?: string) => {
+      addPrompt({ prompt, suggestionId });
       router.push("/dashboard/chat");
     },
-    [router, setPrompt],
+    [router, addPrompt],
   );
 }

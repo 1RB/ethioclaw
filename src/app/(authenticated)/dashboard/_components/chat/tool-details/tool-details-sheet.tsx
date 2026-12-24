@@ -13,6 +13,7 @@ import {
 import { getMultiExecInfo } from "../../tool-results/multi-exec/schema";
 import { toLogEntry } from "../../tool-results/tool-log-entry";
 import { describeSlug } from "~/server/api/routers/trustclaw/agent/approvals/describe-slug";
+import { getRunStatus } from "../get-run-status";
 import { describeStep } from "../assistant-message/describe-step";
 import { MarkdownText } from "../assistant-message/markdown-text";
 import { getToolDetails } from "./get-details";
@@ -46,7 +47,11 @@ export function ToolDetailsSheet({
       const part = message.parts
         .filter(isToolUIPart)
         .find((p) => p.toolCallId === toolCallId);
-      if (part) return toLogEntry(part, isBusy && message === last);
+      if (!part) continue;
+      return toLogEntry(
+        part,
+        (isBusy && message === last) || getRunStatus(message) === "running",
+      );
     }
     return null;
   }, [messages, toolCallId, isBusy, open]);

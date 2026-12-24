@@ -5,7 +5,10 @@ import { Plus } from "lucide-react";
 import { trpc } from "~/clients/trpc";
 import { ErrorDisplay } from "~/components/core/error-display";
 import { Button } from "~/components/ui/button";
-import type { SaveCrewMemberInput } from "~/server/api/routers/assistant/saveCrewMember.schema";
+import {
+  MAX_CREW,
+  type SaveCrewMemberInput,
+} from "~/server/api/routers/assistant/saveCrewMember.schema";
 import { PageFrame } from "../../_components/shell/page-frame";
 import { CrewEditor } from "./crew-editor";
 import { CrewEmpty } from "./crew-empty";
@@ -20,6 +23,8 @@ export function CrewClient() {
   const { data, isLoading, error, refetch } =
     trpc.assistant.listCrew.useQuery();
 
+  const isFull = (data?.length ?? 0) >= MAX_CREW;
+
   const edit = (next: SaveCrewMemberInput) => {
     setDraft(next);
     setOpen(true);
@@ -32,6 +37,8 @@ export function CrewClient() {
       action={
         <Button
           className="h-11 sm:h-9"
+          disabled={isFull}
+          aria-describedby={isFull ? "crew-full" : undefined}
           onClick={() => edit(BLANK_CREW_MEMBER)}
         >
           <Plus />
@@ -39,6 +46,12 @@ export function CrewClient() {
         </Button>
       }
     >
+      {isFull && (
+        <p id="crew-full" className="mb-6 text-sm">
+          Your crew is full. It can have up to {MAX_CREW} members, so remove
+          one to add someone new.
+        </p>
+      )}
       {isLoading ? (
         <CrewListSkeleton />
       ) : error && !data ? (

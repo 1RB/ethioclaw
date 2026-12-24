@@ -18,6 +18,9 @@ export type UserContentPart =
   | { type: "text"; text: string }
   | { type: "image"; image: string };
 
+/** User content as it is stored. Audio reaches the model only as a note. */
+export type StoredUserPart = UserContentPart | { type: "audio"; audio: string };
+
 export type ReconstructedMessage =
   | { role: "user"; content: string | UserContentPart[]; providerOptions?: ProviderOptions }
   | {

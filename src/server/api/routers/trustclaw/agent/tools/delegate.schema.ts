@@ -10,3 +10,18 @@ export const delegateSchema = z.object({
 });
 
 export type DelegateInput = z.infer<typeof delegateSchema>;
+
+/** One thing a crew member did, kept short because it is stored in the thread. */
+export const delegateCall = z.object({
+  title: z.string(),
+  detail: z.string().nullable(),
+  outcome: z.enum(["done", "failed"]),
+  approvalId: z.string().optional(),
+});
+
+export type DelegateCall = z.infer<typeof delegateCall>;
+
+export const delegateRecord = z.object({
+  member: z.string(),
+  calls: z.array(delegateCall),
+});

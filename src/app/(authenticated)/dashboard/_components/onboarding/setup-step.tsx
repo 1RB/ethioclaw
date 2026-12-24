@@ -67,6 +67,11 @@ export function SetupStep({ defaultValues, onCreated }: SetupStepProps) {
         ...values,
         name: values.name.trim() || DEFAULT_NAME,
         currentStep: "apps",
+        // An earlier setup asked for these. Nothing shows them anymore, so an old
+        // answer must not shape the new assistant unseen.
+        personality: "",
+        emoji: "",
+        lore: "",
       });
       await createInstance.mutateAsync({
         anthropicModel: values.anthropicModel,

@@ -1,11 +1,40 @@
 import { protectedProcedure } from "~/server/api/trpc";
 import { db } from "~/server/clients/db";
-import { describeToolUse } from "./describe-tool-use";
-import { activityToolPart, getActivityInput } from "./getActivity.schema";
-import { getToolFailure } from "./get-tool-failure";
+import { getActivityEntries } from "./get-activity-entries";
+import { getActivityInput } from "./getActivity.schema";
+import { getApprovalState } from "./get-approval-state";
 import { requireInstance } from "./require-instance";
 
-type Outcome = "done" | "failed" | "held" | "skipped" | "expired";
+type Outcome =
+  | "done"
+  | "failed"
+  | "held"
+  | "running"
+  | "interrupted"
+  | "skipped"
+  | "expired";
+
+/** null when the entry for the approved call's actual run says it instead. */
+function getHeldOutcome(
+  approval: Parameters<typeof getApprovalState>[0] | undefined,
+): Outcome | null {
+  if (!approval) return "expired";
+  const state = getApprovalState(approval);
+  switch (state) {
+    case "approved":
+    case "failed":
+      return null;
+    case "pending":
+      return "held";
+    case "executing":
+      return "running";
+    case "denied":
+      return "skipped";
+    case "expired":
+    case "interrupted":
+      return state;
+  }
+}
 
 export const getActivity = protectedProcedure
   .input(getActivityInput)
@@ -25,58 +54,35 @@ export const getActivity = protectedProcedure
     const hasMore = messages.length > input.limit;
     const page = messages.slice(0, input.limit);
 
-    const heldIds = page.flatMap(({ content }) =>
-      (Array.isArray(content) ? content : []).flatMap((part) => {
-        const parsed = activityToolPart.safeParse(part);
-        const id = parsed.success ? parsed.data.output.approvalId : null;
-        return typeof id === "string" ? [id] : [];
-      }),
+    const entries = page.flatMap((message) =>
+      getActivityEntries(message.content)
+        .map((entry) => ({
+          ...entry,
+          source: message.source,
+          at: message.createdAt,
+        }))
+        .reverse(),
     );
     const approvals = new Map(
       (
         await db.approval.findMany({
-          where: { instanceId, id: { in: heldIds } },
-          select: { id: true, status: true, expiresAt: true },
+          where: {
+            instanceId,
+            id: { in: entries.flatMap((e) => e.approvalId ?? []) },
+          },
+          select: { id: true, status: true, expiresAt: true, decidedAt: true },
         })
       ).map((approval) => [approval.id, approval]),
     );
 
-    const items = page.flatMap((message) => {
-      const parts: unknown[] = Array.isArray(message.content)
-        ? message.content
-        : [];
-      return parts
-        .flatMap((part) => {
-          const parsed = activityToolPart.safeParse(part);
-          if (!parsed.success) return [];
-          const call = parsed.data;
-          const description = describeToolUse(call.toolName, call.input);
-          let outcome: Outcome = getToolFailure(call.output) ? "failed" : "done";
-          if (call.output.status === "approval_required") {
-            const approval = approvals.get(String(call.output.approvalId));
-            // An approved call is listed by the entry for its actual run.
-            if (approval && ["approved", "failed"].includes(approval.status)) {
-              return [];
-            }
-            outcome =
-              approval?.status === "denied"
-                ? "skipped"
-                : approval && approval.expiresAt > new Date()
-                  ? "held"
-                  : "expired";
-          }
-          return [
-            {
-              id: call.toolCallId,
-              ...description,
-              outcome,
-              approved: call.toolCallId.startsWith("approval-"),
-              source: message.source,
-              at: message.createdAt,
-            },
-          ];
-        })
-        .reverse();
+    const items = entries.flatMap(({ approvalId, failed, ...entry }) => {
+      const outcome =
+        approvalId === null
+          ? failed
+            ? "failed"
+            : "done"
+          : getHeldOutcome(approvals.get(approvalId));
+      return outcome ? [{ ...entry, outcome }] : [];
     });
 
     return {

@@ -41,7 +41,8 @@ export function OnboardingClient({
   return (
     <Onboarding
       hasExistingInstance={hasExistingInstance}
-      savedState={data?.onboardingState ?? null}
+      // After a delete the cache can still hold the old assistant's answers.
+      savedState={hasOnboardingState ? (data?.onboardingState ?? null) : null}
       finishing={finishing}
       onComplete={() => startTransition(() => router.refresh())}
     />

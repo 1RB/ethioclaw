@@ -11,11 +11,18 @@ import {
 
 interface ToDoItemProps {
   suggestion: RouterOutputs["assistant"]["getHome"]["suggestions"][number];
+  /** True while its prompt waits in chat for its turn. */
+  isQueued: boolean;
   onRun: () => void;
   onDismiss: () => void;
 }
 
-export function ToDoItem({ suggestion, onRun, onDismiss }: ToDoItemProps) {
+export function ToDoItem({
+  suggestion,
+  isQueued,
+  onRun,
+  onDismiss,
+}: ToDoItemProps) {
   const { title, detail, actionLabel, prompt } = suggestion;
 
   return (
@@ -31,9 +38,12 @@ export function ToDoItem({ suggestion, onRun, onDismiss }: ToDoItemProps) {
           <Button
             variant="outline"
             className="h-11 max-w-full shadow-none md:h-9"
+            disabled={isQueued}
             onClick={onRun}
           >
-            <span className="truncate">{actionLabel}</span>
+            <span className="truncate">
+              {isQueued ? "Waiting in chat" : actionLabel}
+            </span>
           </Button>
           <Button
             variant="ghost"

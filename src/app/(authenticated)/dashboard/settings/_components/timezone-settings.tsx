@@ -8,6 +8,7 @@ import {
 } from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
+import { CHOSEN_UTC } from "./account-timezone";
 import { SettingsSection } from "./settings-section";
 import { TimezoneSelect } from "./timezone-select";
 import { useDeviceTimezone } from "./use-device-timezone";
@@ -20,7 +21,8 @@ export function TimezoneSettings({
   const [edited, setEdited] = useState<string | null>(null);
   const deviceTimezone = useDeviceTimezone();
   const utils = trpc.useUtils();
-  const selected = edited ?? currentTimezone;
+  const current = currentTimezone === CHOSEN_UTC ? "UTC" : currentTimezone;
+  const selected = edited ?? current;
 
   const updateSettings = trpc.trustclaw.updateSettings.useMutation({
     onError: trpcToastOnError,
@@ -32,7 +34,9 @@ export function TimezoneSettings({
 
   const handleSave = async () => {
     try {
-      await updateSettings.mutateAsync({ timezone: selected });
+      await updateSettings.mutateAsync({
+        timezone: selected === "UTC" ? CHOSEN_UTC : selected,
+      });
       setEdited(null);
       showSuccessToast("Timezone updated");
     } catch {
@@ -54,7 +58,7 @@ export function TimezoneSettings({
         <Button
           variant="outline"
           className="h-11 sm:h-9"
-          disabled={selected === currentTimezone || updateSettings.isPending}
+          disabled={selected === current || updateSettings.isPending}
           onClick={() => void handleSave()}
         >
           {updateSettings.isPending && <Spinner />}

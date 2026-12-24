@@ -44,7 +44,9 @@ export function ActivityList() {
   }
 
   const items = data?.pages.flatMap((page) => page.items) ?? [];
-  const failed = items.filter((item) => item.outcome === "failed");
+  const failed = items.filter(
+    ({ outcome }) => outcome === "failed" || outcome === "interrupted",
+  );
   const oldest = items[items.length - 1];
   const waiting = approvals?.length ?? 0;
   const loadMoreProps = {
