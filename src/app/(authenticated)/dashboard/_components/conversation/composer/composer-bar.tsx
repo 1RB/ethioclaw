@@ -41,7 +41,7 @@ export function ComposerBar({ bar, target, onClose }: ComposerBarProps) {
   const Icon = isEdit ? Pencil : Reply;
 
   return (
-    <div className="flex items-center gap-3 pb-1 pl-3 transition-opacity duration-120 starting:opacity-0">
+    <div className="border-border flex items-center gap-3 border-b py-0.5 pl-4 transition-opacity duration-120 starting:opacity-0">
       <Icon aria-hidden className="text-muted-foreground size-4 shrink-0" />
       <div className="text-detail min-w-0 flex-1 py-1">
         <p className="font-semibold">

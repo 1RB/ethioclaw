@@ -124,7 +124,7 @@ export function FirstMessageField({
           <span className="inline-block">Just an email and a password.</span>
         </p>
       )}
-      <div className="border-input bg-card focus-within:border-muted-foreground rounded-field flex items-end border transition-colors">
+      <div className="glass rounded-field glass-focus flex items-end pr-1">
         <textarea
           ref={fieldRef}
           aria-label="Message"
@@ -147,8 +147,8 @@ export function FirstMessageField({
           disabled={!isHydrated || !hasText}
           onClick={submit}
           className={cn(
-            "press bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-accent disabled:text-muted-foreground focus-visible:ring-ring relative m-0.5 flex size-10 shrink-0 items-center justify-center rounded-full outline-none after:absolute after:-inset-0.5 focus-visible:ring-2 focus-visible:ring-offset-2 [&_svg]:size-5",
-            isLarge && "m-2 size-11",
+            "press bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-accent disabled:text-muted-foreground focus-visible:ring-ring relative my-1 flex size-9 shrink-0 items-center justify-center rounded-full outline-none after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-offset-2 [&_svg]:size-5",
+            isLarge && "m-1.5 size-11",
           )}
         >
           <ArrowUp />

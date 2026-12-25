@@ -25,19 +25,19 @@ import { joinText } from "./join-text";
 import { MentionList } from "./mention-list";
 import { MoreControl } from "./more-control";
 import type { MoreAction } from "./more-menu";
+import { useComposerHeight } from "./use-composer-height";
 import { useCrewMentions } from "./use-crew-mentions";
 import { useDictation } from "./use-dictation";
 import { useDraft } from "./use-draft";
 import { useEditLast } from "./use-edit-last";
 import { useFileDrop } from "./use-file-drop";
 import { IMAGE_TYPES, useImageAttachments } from "./use-image-attachments";
-import { useToastInset } from "./use-toast-inset";
 
 const keepFocus = (event: React.MouseEvent) => event.preventDefault();
 
 const endMode = () => useComposerUi.setState({ mode: { type: "new" } });
 
-/** The one-row composer with its bars and thumbnails. It reports its height to `setToastInset`. */
+/** Floats over the messages. What is answered, edited or attached opens inside of its field. */
 export function Composer({ userId }: { userId: string }) {
   const { send, edit, composing } = useConversationActions();
   const instanceId = useConversation((state) => state.instanceId);
@@ -57,7 +57,7 @@ export function Composer({ userId }: { userId: string }) {
   const cameraRef = useRef<HTMLInputElement>(null);
   const listId = useId();
   const isTouch = useMediaQuery("(pointer: coarse)");
-  useToastInset(rootRef);
+  useComposerHeight(rootRef);
 
   const {
     text: draft,
@@ -323,109 +323,116 @@ export function Composer({ userId }: { userId: string }) {
       ref={rootRef}
       role="group"
       aria-label="New message"
-      className="mx-auto w-full max-w-[46rem] shrink-0 px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] group-data-[keyboard=open]/shell:pb-2 md:px-4 md:pb-[max(1rem,env(safe-area-inset-bottom))]"
+      className="composer-fade pointer-events-none absolute inset-x-0 bottom-0 z-20"
     >
-      {problem && (
-        <p role="alert" className="text-destructive text-detail px-3 pb-2">
-          {problem}
-        </p>
-      )}
-      {!isEditing && <FeedbackChips />}
-      {state.bar && barTarget && (
-        <ComposerBar
-          key={`${state.bar}-${barTarget.messageId}`}
-          bar={state.bar}
-          target={barTarget}
-          onClose={() => {
-            endMode();
-            focusComposer();
-          }}
-        />
-      )}
-      {state.thumbnails > 0 && (
-        <ComposerImages
-          images={images}
-          pendingCount={pendingCount}
-          onRemove={attachments.remove}
-        />
-      )}
-
-      <div className="relative flex items-end gap-1">
-        {mentions.isOpen && <MentionList id={listId} mentions={mentions} />}
-        {state.leading === "plus" && (
-          <MoreControl canTalk={canUseSpeech} onPick={handleMore} />
+      <div className="mx-auto w-full max-w-[46rem] px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] group-data-[keyboard=open]/shell:pb-2 md:px-4 md:pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {problem && (
+          <p
+            role="alert"
+            className="glass text-destructive text-detail rounded-field pointer-events-auto mb-2 w-fit px-4 py-2"
+          >
+            {problem}
+          </p>
         )}
-        <div
-          className={cn(
-            "border-input bg-card focus-within:border-muted-foreground rounded-field @container relative flex min-w-0 flex-1 items-end border transition-colors",
-            isDragging && !isEditing && "border-signal ring-signal ring-1",
+        {!isEditing && <FeedbackChips />}
+        <div className="relative flex items-end gap-2">
+          {mentions.isOpen && <MentionList id={listId} mentions={mentions} />}
+          {state.leading === "plus" && (
+            <MoreControl canTalk={canUseSpeech} onPick={handleMore} />
           )}
-        >
-          <textarea
-            ref={fieldRef}
-            value={shown}
-            onChange={({ target }) =>
-              change(target.value, target.selectionStart)
-            }
-            onSelect={({ currentTarget }) =>
-              setCaret(currentTarget.selectionStart)
-            }
-            onKeyDown={handleKeyDown}
-            onPaste={handlePaste}
-            placeholder={
-              isDragging && !isEditing
-                ? "Drop photos to add them"
-                : isListening
-                  ? "Listening…"
-                  : isPastingEmail && !isEditing
-                    ? "Paste an email here"
-                    : "Message"
-            }
-            aria-label={isEditing ? "Edit message" : "Message"}
-            aria-autocomplete="list"
-            aria-controls={mentions.isOpen ? listId : undefined}
-            aria-activedescendant={
-              mentions.isOpen && mentions.matches.length > 0
-                ? `${listId}-${mentions.activeIndex}`
-                : undefined
-            }
-            autoCapitalize="sentences"
-            rows={1}
-            className="text-bubble placeholder:text-muted-foreground block max-h-[8.125rem] min-w-0 flex-1 resize-none overscroll-contain bg-transparent px-[min(1rem,5vw)] py-2.5 outline-none pointer-fine:max-h-[12.25rem]"
-          />
-          {/* With large text, the words need the room more */}
-          {state.inField === "mic" && (
-            <div className="-ml-3 @max-[9rem]:hidden">{micButton}</div>
-          )}
-          {state.inField === "send" && (
-            <div className="-ml-3">{sendButton}</div>
-          )}
+          <div
+            className={cn(
+              "glass rounded-field glass-focus @container pointer-events-auto relative min-w-0 flex-1 overflow-hidden",
+              isDragging && !isEditing && "ring-signal ring-2",
+            )}
+          >
+            {state.bar && barTarget && (
+              <ComposerBar
+                key={`${state.bar}-${barTarget.messageId}`}
+                bar={state.bar}
+                target={barTarget}
+                onClose={() => {
+                  endMode();
+                  focusComposer();
+                }}
+              />
+            )}
+            {state.thumbnails > 0 && (
+              <ComposerImages
+                images={images}
+                pendingCount={pendingCount}
+                onRemove={attachments.remove}
+              />
+            )}
+            <div className="flex items-end pr-1">
+              <textarea
+                ref={fieldRef}
+                value={shown}
+                onChange={({ target }) =>
+                  change(target.value, target.selectionStart)
+                }
+                onSelect={({ currentTarget }) =>
+                  setCaret(currentTarget.selectionStart)
+                }
+                onKeyDown={handleKeyDown}
+                onPaste={handlePaste}
+                placeholder={
+                  isDragging && !isEditing
+                    ? "Drop photos to add them"
+                    : isListening
+                      ? "Listening…"
+                      : isPastingEmail && !isEditing
+                        ? "Paste an email here"
+                        : "Message"
+                }
+                aria-label={isEditing ? "Edit message" : "Message"}
+                aria-autocomplete="list"
+                aria-controls={mentions.isOpen ? listId : undefined}
+                aria-activedescendant={
+                  mentions.isOpen && mentions.matches.length > 0
+                    ? `${listId}-${mentions.activeIndex}`
+                    : undefined
+                }
+                autoCapitalize="sentences"
+                rows={1}
+                className="text-bubble placeholder:text-muted-foreground block max-h-[8.125rem] min-w-0 flex-1 resize-none overscroll-contain bg-transparent py-2.5 pr-2 pl-[min(1rem,5vw)] outline-none pointer-fine:max-h-[12.25rem]"
+              />
+              {/* With large text, the words need the room more */}
+              {state.inField === "mic" && (
+                <div className="@max-[11rem]:hidden">{micButton}</div>
+              )}
+              {state.inField === "send" && (
+                <div className="@max-[11rem]:hidden">{sendButton}</div>
+              )}
+              {state.trailing === "mic" && micButton}
+              {(state.trailing === "send" ||
+                state.trailing === "send_disabled") &&
+                sendButton}
+              {state.trailing === "done" && (
+                <button
+                  type="button"
+                  onMouseDown={keepFocus}
+                  onClick={dictation.stop}
+                  className="press bg-signal text-signal-foreground focus-visible:ring-ring text-row relative my-1 ml-1 h-9 shrink-0 rounded-full px-4 font-medium outline-none after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-offset-2 @max-[11rem]:px-3"
+                >
+                  Done
+                </button>
+              )}
+              {(state.trailing === "save" ||
+                state.trailing === "save_disabled") && (
+                <ComposerButton
+                  label="Save"
+                  look="solid"
+                  disabled={state.trailing === "save_disabled"}
+                  onMouseDown={keepFocus}
+                  onClick={submit}
+                >
+                  <Check />
+                </ComposerButton>
+              )}
+            </div>
+          </div>
         </div>
-
-        {state.trailing === "mic" && micButton}
-        {(state.trailing === "send" || state.trailing === "send_disabled") &&
-          sendButton}
-        {state.trailing === "done" && (
-          <button
-            type="button"
-            onMouseDown={keepFocus}
-            onClick={dictation.stop}
-            className="press bg-signal text-signal-foreground focus-visible:ring-ring h-11 shrink-0 rounded-full px-4 text-base font-medium outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-          >
-            Done
-          </button>
-        )}
-        {(state.trailing === "save" || state.trailing === "save_disabled") && (
-          <ComposerButton
-            label="Save"
-            look="solid"
-            disabled={state.trailing === "save_disabled"}
-            onMouseDown={keepFocus}
-            onClick={submit}
-          >
-            <Check />
-          </ComposerButton>
-        )}
       </div>
 
       <input

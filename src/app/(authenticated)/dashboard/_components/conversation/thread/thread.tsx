@@ -131,18 +131,18 @@ export function Thread({ assistantName }: { assistantName: string }) {
 
   return (
     <>
-      <div className="relative min-h-0 flex-1">
+      <div className={cn("absolute inset-0", hasBar && "[--waiting-bar:3rem]")}>
         <div
           ref={scrollerRef}
           role="log"
           aria-live="off"
           aria-label="Messages"
           tabIndex={0}
-          className="scroll-pt-chat-header h-full overflow-x-hidden overflow-y-auto overscroll-contain outline-none [overflow-anchor:none]"
+          className="scroll-pt-chat-header scroll-pb-composer h-full overflow-x-hidden overflow-y-auto overscroll-contain outline-none [overflow-anchor:none]"
         >
           <div
             ref={contentRef}
-            className="[&_[data-highlighted]]:ring-ring/50 pt-chat-header relative mx-auto flex min-h-full max-w-[46rem] flex-col justify-end overflow-clip px-3 md:px-4 [&_[data-bubble]]:transition-shadow [&_[data-bubble]]:duration-200 [&_[data-highlighted]]:ring-4"
+            className="[&_[data-highlighted]]:ring-ring/50 pt-chat-header pb-composer relative mx-auto flex min-h-full max-w-[46rem] flex-col justify-end overflow-clip px-3 md:px-4 [&_[data-bubble]]:transition-shadow [&_[data-bubble]]:duration-200 [&_[data-highlighted]]:ring-4"
           >
             {hasOlder && (
               <div className="flex h-14 items-center justify-center">
@@ -192,9 +192,9 @@ export function Thread({ assistantName }: { assistantName: string }) {
         {jumpButton && !hasBar && (
           <div
             className={cn(
-              "pointer-events-none absolute inset-x-0 z-20 mx-auto flex max-w-[46rem] justify-end px-1.5 *:pointer-events-auto md:px-2.5",
+              "bottom-composer pointer-events-none absolute inset-x-0 z-20 mx-auto flex max-w-[46rem] justify-end px-2 md:px-4",
               // Stop has the corner
-              isRunning ? "bottom-16" : "bottom-3",
+              isRunning ? "mb-16" : "mb-3",
             )}
           >
             {jumpButton}
@@ -203,7 +203,7 @@ export function Thread({ assistantName }: { assistantName: string }) {
         <LiveAnnouncer assistantName={assistantName} />
       </div>
       {hasBar && (
-        <div className="mx-auto flex w-full max-w-[46rem] shrink-0 items-center gap-2 px-2 pt-1 md:px-4">
+        <div className="pointer-events-none absolute inset-x-0 bottom-(--composer) z-20 mx-auto flex w-full max-w-[46rem] items-center gap-2 px-2 md:px-4">
           <WaitingBar cards={hidden} />
           {jumpButton}
         </div>

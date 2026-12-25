@@ -357,17 +357,63 @@
   );
 }
 
+/* The composer floats too. It says how high it is in `--composer`. */
+@utility pb-composer {
+  padding-bottom: calc(var(--composer, 3.75rem) + var(--waiting-bar, 0px));
+}
+
+@utility scroll-pb-composer {
+  scroll-padding-bottom: calc(
+    var(--composer, 3.75rem) + var(--waiting-bar, 0px) + 0.25rem
+  );
+}
+
+@utility bottom-composer {
+  bottom: calc(var(--composer, 3.75rem) + var(--waiting-bar, 0px));
+}
+
+@utility bottom-composer-gap {
+  bottom: calc(
+    var(--composer, 3.75rem) + var(--waiting-bar, 0px) + 0.625rem
+  );
+}
+
+/* Dense beside the field, where scraps of text would only distract. */
+@utility composer-fade {
+  background: linear-gradient(
+    to top,
+    var(--background) calc(env(safe-area-inset-bottom) + 0.5rem),
+    color-mix(in oklab, var(--background) 90%, transparent)
+      calc(env(safe-area-inset-bottom) + 2.25rem),
+    transparent calc(env(safe-area-inset-bottom) + 3.75rem)
+  );
+}
+
+@utility glass-focus {
+  &:focus-within {
+    --glass-line: color-mix(
+      in oklab,
+      var(--muted-foreground) 60%,
+      transparent
+    );
+  }
+}
+
 /* What floats over the messages and lets them shimmer through. */
 @utility glass {
   /* Enough to read on, also where the blur is weak */
   background-color: color-mix(in oklab, var(--popover) 86%, transparent);
   box-shadow:
-    inset 0 0 0 1px var(--border),
+    inset 0 0 0 1px var(--glass-line, var(--border)),
     0 2px 12px rgb(0 0 0 / 0.07);
   backdrop-filter: blur(20px) saturate(1.6);
   @media (prefers-reduced-transparency: reduce) {
     background-color: var(--popover);
     backdrop-filter: none;
+  }
+  /* It takes the shadow away, and the edge with it */
+  @media (forced-colors: active) {
+    border: 1px solid CanvasText;
   }
 }
 

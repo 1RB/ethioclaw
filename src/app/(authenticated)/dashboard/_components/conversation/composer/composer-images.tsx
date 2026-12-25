@@ -15,7 +15,7 @@ export function ComposerImages({
   onRemove,
 }: ComposerImagesProps) {
   return (
-    <ul className="flex gap-2 overflow-x-auto px-3 pb-2">
+    <ul className="flex gap-2 overflow-x-auto px-3 pt-3 pb-1">
       {images.map(({ id, data, name }) => (
         <li key={id} className="relative shrink-0">
           <Image

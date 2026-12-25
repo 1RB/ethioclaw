@@ -21,6 +21,9 @@ import { MoreMenu, type MoreAction } from "./more-menu";
 /** After the thread had its turn, and before anyone gets to the +. */
 const PRELOAD_MS = 1_000;
 
+const PLUS =
+  "glass text-foreground pointer-events-auto my-0 size-11 after:inset-0";
+
 interface MoreControlProps {
   canTalk: boolean;
   onPick: (action: MoreAction) => void;
@@ -58,7 +61,7 @@ export function MoreControl({ canTalk, onPick }: MoreControlProps) {
     return (
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         <PopoverTrigger asChild>
-          <ComposerButton label="Add and more">
+          <ComposerButton label="Add and more" className={PLUS}>
             <Plus className="size-6!" />
           </ComposerButton>
         </PopoverTrigger>
@@ -82,6 +85,7 @@ export function MoreControl({ canTalk, onPick }: MoreControlProps) {
     <>
       <ComposerButton
         label="Add and more"
+        className={PLUS}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onPointerDown={preloadResponsiveSheet}

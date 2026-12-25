@@ -15,7 +15,10 @@ export function ConversationSkeleton() {
       </div>
       <div className="pb-safe">
         <div className="mx-auto w-full max-w-[46rem] px-2 pt-1 pb-2 md:px-4 md:pb-4">
-          <Skeleton className="h-11 w-full rounded-full" />
+          <div className="flex gap-2">
+            <Skeleton className="size-11 rounded-full" />
+            <Skeleton className="h-11 flex-1 rounded-full" />
+          </div>
         </div>
       </div>
     </div>

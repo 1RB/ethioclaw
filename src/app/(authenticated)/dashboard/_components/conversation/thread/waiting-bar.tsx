@@ -26,7 +26,7 @@ export function WaitingBar({ cards }: WaitingBarProps) {
     <button
       type="button"
       onClick={handleReview}
-      className="press bg-secondary text-secondary-foreground rounded-control focus-visible:ring-ring flex h-11 min-w-0 flex-1 items-center gap-3 px-4 text-left outline-none [--press-scale:0.99] focus-visible:ring-2"
+      className="press glass text-foreground focus-visible:ring-ring pointer-events-auto flex h-11 min-w-0 flex-1 items-center gap-3 rounded-full px-4 text-left outline-none [--press-scale:0.99] focus-visible:ring-2"
     >
       <span className="bg-signal size-2 shrink-0 rounded-full" />
       <span className="text-row min-w-0 flex-1 truncate">

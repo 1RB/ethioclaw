@@ -6,7 +6,7 @@ interface ComposerButtonProps extends ComponentProps<"button"> {
   look?: "quiet" | "solid";
 }
 
-/** 40px to look at, 44px to hit. */
+/** 36px to look at, 44px to hit. */
 export function ComposerButton({
   label,
   look = "quiet",
@@ -19,7 +19,7 @@ export function ComposerButton({
       aria-label={label}
       title={label}
       className={cn(
-        "press focus-visible:ring-ring relative my-0.5 flex size-10 shrink-0 items-center justify-center rounded-full outline-none after:absolute after:-inset-0.5 focus-visible:ring-2 focus-visible:ring-offset-2 [&_svg]:size-5",
+        "press focus-visible:ring-ring relative my-1 flex size-9 shrink-0 items-center justify-center rounded-full outline-none after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-offset-2 [&_svg]:size-5",
         look === "solid"
           ? "bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-accent disabled:text-muted-foreground"
           : "text-muted-foreground hover:bg-accent hover:text-foreground",

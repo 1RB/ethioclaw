@@ -36,9 +36,9 @@ export function StopLane() {
   return (
     <div
       ref={laneRef}
-      className="pointer-events-none absolute right-1.5 bottom-2.5 flex min-h-11 items-end md:right-2.5"
+      className="bottom-composer pointer-events-none absolute right-1.5 mb-2.5 flex min-h-11 items-end md:right-2.5"
     >
-      <div className="pointer-events-auto sticky bottom-2.5">
+      <div className="bottom-composer-gap pointer-events-auto sticky">
         <StopButton />
       </div>
     </div>
