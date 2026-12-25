@@ -1,11 +1,9 @@
 "use client";
 
-import { ApprovalCard } from "../../approval/approval-card";
 import { BriefCard } from "../../brief/brief-card";
 import { LivePanel } from "../../panel/live-panel";
-import { HoverActions } from "../actions/hover-actions";
-import { MessageGestures } from "../actions/message-gestures";
 import type { ThreadItem } from "../contract";
+import { CardBlock } from "./card-block";
 import { ConnectCard } from "./connect-card";
 import { ConnectionActions } from "./connection-actions";
 import type { ReplyBlock as Block } from "./get-reply-blocks";
@@ -21,25 +19,7 @@ interface ReplyBlockProps {
 export function ReplyBlock({ message, block }: ReplyBlockProps) {
   switch (block.type) {
     case "card":
-      return (
-        <div className="group/bubble relative max-w-[40rem]">
-          <MessageGestures
-            message={message}
-            bubbleKey=""
-            approvalId={block.approvalId}
-            className="rounded-panel w-full"
-          >
-            <ApprovalCard id={block.approvalId} />
-          </MessageGestures>
-          <div className="absolute top-2 right-2">
-            <HoverActions
-              message={message}
-              bubbleKey=""
-              approvalId={block.approvalId}
-            />
-          </div>
-        </div>
-      );
+      return <CardBlock message={message} approvalId={block.approvalId} />;
     case "panel":
       return (
         <div className="max-w-[40rem]">

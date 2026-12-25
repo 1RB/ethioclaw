@@ -13,7 +13,7 @@ const HINTS: Record<DevicePush, string | null> = {
   blocked:
     "Notifications are blocked. Allow them for this site in your browser's settings, then come back.",
   needs_install:
-    "Tap Share, then Add to Home Screen. Open EthioClaw from there and turn on notifications here.",
+    "Tap Share, then Add to Home Screen. Open claw.et from there and turn on notifications here.",
   unsupported: "This browser can't show notifications.",
 };
 

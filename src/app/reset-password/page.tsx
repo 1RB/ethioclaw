@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: PageProps) {
     return (
       <div className="h-dvh">
         <ErrorDisplay
-          message="We can't reach the server right now. Check your connection and try again."
+          message="Can't reach the server. Check your connection and try again."
           retryText="Try again"
           onRetry="refresh"
         />

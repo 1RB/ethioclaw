@@ -1,10 +1,11 @@
 "use client";
 
 import { useLayoutEffect, useRef, type RefObject } from "react";
+import { glide } from "~/app/(authenticated)/dashboard/_components/conversation/thread/glide";
 
 /**
- * Keeps the end of the thread in view. What was there glides to its new place,
- * from wherever it is at that moment, so a second message can interrupt the first.
+ * Keeps the end of the thread in view. What was there glides to its new place on
+ * the app's clock, and a second message can come in the middle of the first.
  */
 export function useGlide(
   scrollerRef: RefObject<HTMLElement | null>,
@@ -20,18 +21,8 @@ export function useGlide(
     const grown = heightRef.current === null ? 0 : height - heightRef.current;
     heightRef.current = height;
     if (grown === 0) return;
-
-    const { transform } = getComputedStyle(list);
-    const from =
-      transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
     // The scroller is reversed, so 0 is its end.
     scroller.scrollTop = 0;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    list.style.transition = "none";
-    list.style.transform = `translateY(${from + grown}px)`;
-    list.getBoundingClientRect();
-    list.style.transition = "transform 410ms var(--spring-ui)";
-    list.style.transform = "translateY(0)";
+    glide(list, grown);
   });
 }

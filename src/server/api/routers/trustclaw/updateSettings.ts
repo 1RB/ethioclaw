@@ -15,7 +15,7 @@ export const updateSettings = protectedProcedure
     if (!instance) {
       throw new TRPCError({
         code: "NOT_FOUND",
-        message: "EthioClaw instance not found",
+        message: "Your assistant wasn't found",
       });
     }
 

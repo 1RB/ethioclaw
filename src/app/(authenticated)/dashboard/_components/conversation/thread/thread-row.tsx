@@ -3,6 +3,7 @@ import { cn } from "~/lib/utils";
 import { AssistantMessage } from "../message/assistant-message";
 import { UserMessage } from "../message/user-message";
 import { isFresh } from "../store/thread-signals";
+import { HelloCat } from "./hello-cat";
 import { NewLine } from "./new-line";
 import { useRow } from "./thread-rows";
 import { TimeLine } from "./time-line";
@@ -11,6 +12,8 @@ interface ThreadRowProps {
   id: string;
   isLast: boolean;
   startsNew: boolean;
+  /** The greeting, for someone who hasn't written yet. */
+  isHello: boolean;
 }
 
 /** One message with what stands above it. It renders again only if it changed itself. */
@@ -18,6 +21,7 @@ export const ThreadRow = memo(function ThreadRow({
   id,
   isLast,
   startsNew,
+  isHello,
 }: ThreadRowProps) {
   const row = useRow(id);
   if (!row) return null;
@@ -53,23 +57,26 @@ export const ThreadRow = memo(function ThreadRow({
             {source}
           </p>
         )}
-        {isMine ? (
-          <UserMessage
-            message={message}
-            isNew={isNew}
-            isLast={isLast}
-            joinsAbove={joinsAbove}
-            joinsBelow={joinsBelow}
-          />
-        ) : (
-          <AssistantMessage
-            message={message}
-            blocks={blocks}
-            isNew={isNew}
-            joinsAbove={joinsAbove}
-            joinsBelow={joinsBelow}
-          />
-        )}
+        <div className="relative">
+          <HelloCat isHere={isHello} />
+          {isMine ? (
+            <UserMessage
+              message={message}
+              isNew={isNew}
+              isLast={isLast}
+              joinsAbove={joinsAbove}
+              joinsBelow={joinsBelow}
+            />
+          ) : (
+            <AssistantMessage
+              message={message}
+              blocks={blocks}
+              isNew={isNew}
+              joinsAbove={joinsAbove}
+              joinsBelow={joinsBelow}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

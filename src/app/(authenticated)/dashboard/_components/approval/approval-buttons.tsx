@@ -1,5 +1,9 @@
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
+import { cn } from "~/lib/utils";
+
+/** The one button that says yes. In dark mode it is the only thing in Tomato. */
+export const OK_BUTTON = "bg-ok text-ok-foreground hover:bg-ok/90";
 
 interface ApprovalButtonsProps {
   verb: string;
@@ -26,7 +30,7 @@ export function ApprovalButtons({
     <>
       <Button
         size="touch"
-        className="min-w-0 flex-1 @max-[17rem]:basis-full"
+        className={cn(OK_BUTTON, "min-w-0 flex-1 @max-[17rem]:basis-full")}
         disabled={isBusy}
         onClick={onApprove}
       >

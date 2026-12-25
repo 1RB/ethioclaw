@@ -35,6 +35,21 @@ export function getRow(id: string | undefined): Row | undefined {
   return id === undefined ? undefined : rowsStore.getState().byId.get(id);
 }
 
+/** Every request the thread shows, from the top down. */
+export function listCardIds(): string[] {
+  const { ids, byId } = rowsStore.getState();
+  return ids.flatMap((id) =>
+    (byId.get(id)?.blocks ?? []).flatMap((block) =>
+      block.type === "card" ? [block.approvalId] : [],
+    ),
+  );
+}
+
+/** Also called when only what is in a row changed. */
+export function onRowsChange(listener: () => void): () => void {
+  return rowsStore.subscribe(listener);
+}
+
 /** Changes only when a row comes or goes, not while one of them grows. */
 export function useRowIds(): string[] {
   return useStore(rowsStore, ({ ids }) => ids);

@@ -3,22 +3,22 @@ import { LegalLayout } from "~/app/_components/legal-layout";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
-  description: "The terms governing your use of EthioClaw.",
+  description: "The terms governing your use of claw.et.",
 };
 
 export default function TermsPage() {
   return (
     <LegalLayout title="Terms of Service" lastUpdated="May 26, 2026">
       <p>
-        These Terms of Service (&ldquo;Terms&rdquo;) govern your access to and use of the EthioClaw
-        platform and services (&ldquo;Service&rdquo;), operated by EthioClaw (&ldquo;we,&rdquo;
+        These Terms of Service (&ldquo;Terms&rdquo;) govern your access to and use of the claw.et
+        platform and services (&ldquo;Service&rdquo;), operated by claw.et (&ldquo;we,&rdquo;
         &ldquo;us,&rdquo; or &ldquo;our&rdquo;). By accessing or using the Service, you agree to be
         bound by these Terms. If you do not agree, you may not use the Service.
       </p>
 
       <h2>1. Description of Service</h2>
       <p>
-        EthioClaw is an autonomous AI agent platform that connects to third-party services
+        claw.et is an autonomous AI agent platform that connects to third-party services
         via OAuth on your behalf. The Service allows you to delegate tasks to an AI agent
         that can read, write, and interact with connected tools according to your instructions.
       </p>
@@ -71,7 +71,7 @@ export default function TermsPage() {
       <h2>5. Intellectual Property</h2>
       <p>
         The Service, including all software, designs, text, graphics, and other content, is
-        owned by EthioClaw and protected by intellectual property laws. You are granted a limited,
+        owned by claw.et and protected by intellectual property laws. You are granted a limited,
         non-exclusive, non-transferable license to use the Service for its intended purpose.
       </p>
       <p>
@@ -82,7 +82,7 @@ export default function TermsPage() {
 
       <h2>6. Limitation of Liability</h2>
       <p>
-        To the maximum extent permitted by law, EthioClaw and its affiliates shall not be
+        To the maximum extent permitted by law, claw.et and its affiliates shall not be
         liable for any indirect, incidental, special, consequential, or punitive damages, including
         but not limited to loss of profits, data, use, or goodwill, arising out of or in connection
         with your use of the Service.
@@ -125,7 +125,7 @@ export default function TermsPage() {
 
       <h2>9. Indemnification</h2>
       <p>
-        You agree to indemnify and hold harmless EthioClaw and its affiliates, officers,
+        You agree to indemnify and hold harmless claw.et and its affiliates, officers,
         employees, and agents from any claims, damages, losses, liabilities, and expenses
         (including reasonable attorneys&rsquo; fees) arising out of or related to your use of
         the Service, your violation of these Terms, or your violation of any third-party rights.
@@ -134,7 +134,7 @@ export default function TermsPage() {
       <h2>10. Governing Law</h2>
       <p>
         These Terms shall be governed by and construed in accordance with the laws of the
-        jurisdiction in which EthioClaw is established, without regard to its conflict of law
+        jurisdiction in which claw.et is established, without regard to its conflict of law
         provisions. Any disputes arising under these Terms shall be resolved in the competent
         courts of that jurisdiction.
       </p>

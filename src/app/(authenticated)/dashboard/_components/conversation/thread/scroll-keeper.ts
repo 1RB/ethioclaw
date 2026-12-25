@@ -16,6 +16,13 @@ const SETTLE_MS = 1_500;
 const INPUT_MS = 200;
 const SCROLL_KEY = /^(Arrow|Page|Home|End)/;
 const MAX_WAIT_MS = 3_000;
+/** How far the arrow to the end reaches up, also where it stands above Stop. */
+const CORNER = 108;
+/** The buttons of a request that waits, and the cat on it. */
+export const DECIDE_BUTTONS = "[data-decide]";
+const PERCH = "[data-perch]";
+/** Heights of the cat until it is above the header too, not only behind it. */
+const OUT_OF_SIGHT = 2.4;
 
 export interface ScrollState {
   isAtEnd: boolean;
@@ -206,6 +213,14 @@ export class ScrollKeeper {
     );
   }
 
+  /** Whether it is where the arrow to the end stands. */
+  isInCorner(element: Element): boolean {
+    const top = this.getTop(element);
+    const bottom = this.covered + this.getRoom();
+    const { height } = element.getBoundingClientRect();
+    return top < bottom && top + height > bottom - CORNER;
+  }
+
   /** Whether everything from this element on fits on the screen. */
   fitsFrom(element: Element): boolean {
     this.measureCover();
@@ -329,13 +344,28 @@ export class ScrollKeeper {
       this.heldRowId &&
       this.content.querySelector(`[data-row="${CSS.escape(this.heldRowId)}"]`);
     if (!held) return end;
-    return Math.min(
-      end,
-      Math.max(
-        0,
-        this.scroller.scrollTop + this.getTop(held) - this.covered - TOP_GAP,
-      ),
-    );
+    const first =
+      this.scroller.scrollTop + this.getTop(held) - this.covered - TOP_GAP;
+    return Math.min(end, Math.max(0, first, this.getButtonsTop(held)));
+  }
+
+  /**
+   * How far a reply has to go up so that the buttons of its request are above the
+   * field. A request higher than the screen loses its top to that, never them.
+   */
+  private getButtonsTop(row: Element): number {
+    const buttons = row.querySelector(DECIDE_BUTTONS);
+    if (!buttons) return 0;
+    const at = (element: Element) =>
+      this.scroller.scrollTop + this.getTop(element);
+    const { height } = buttons.getBoundingClientRect();
+    const top = at(buttons) + height + TOP_GAP - this.covered - this.getRoom();
+    const perch = row.querySelector(PERCH);
+    if (!perch) return top;
+    // Half behind the header is worse than gone
+    const cat = at(perch) - this.covered;
+    const gone = cat + OUT_OF_SIGHT * perch.getBoundingClientRect().height;
+    return cat < top && top < gone ? gone : top;
   }
 
   private moveTo(top: number): void {

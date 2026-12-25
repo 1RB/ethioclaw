@@ -94,7 +94,7 @@ export function SignInPage({ canResetPassword, helloOrigin }: SignInPageProps) {
             </button>
           ) : (
             <>
-              New to EthioClaw?
+              New to claw.et?
               <Link href="/login?mode=register" className={LINK}>
                 Start here
               </Link>

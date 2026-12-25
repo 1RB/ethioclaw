@@ -1,7 +1,7 @@
 import { endHelloSessions } from "~/server/hello/end-hello-sessions";
 import { isHelloConfigured } from "~/server/hello/is-hello-configured";
 
-/** hello calls this when someone signs out there or disconnects EthioClaw. */
+/** hello calls this when someone signs out there or disconnects claw.et. */
 export async function POST(request: Request): Promise<Response> {
   if (!isHelloConfigured()) return new Response(null, { status: 404 });
   const form = await request.formData().catch(() => null);

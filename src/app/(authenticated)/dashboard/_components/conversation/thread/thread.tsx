@@ -35,7 +35,7 @@ export function Thread({ assistantName }: { assistantName: string }) {
   const checkRef = useRef<() => void>(null);
   const { scrollerRef, contentRef, rowsRef, keeperRef, isAtEnd, isNearTop } =
     useScrollKeeper(() => checkRef.current?.());
-  const { hidden, check } = useHiddenCards(keeperRef);
+  const { hidden, hasButtonsInCorner, check } = useHiddenCards(keeperRef);
 
   const lastId = ids[ids.length - 1];
   const isReady = !isLoading && !error;
@@ -56,6 +56,9 @@ export function Thread({ assistantName }: { assistantName: string }) {
   }
   // Whoever answers has read them
   if (newId && getRow(lastId)?.message.delivery) setNewId(null);
+
+  const hasWrittenNothing =
+    !hasOlder && !ids.some((id) => getRow(id)?.message.role === "user");
 
   // How much has come in below since the end was last in sight
   const [seenId, setSeenId] = useState<string>();
@@ -149,7 +152,7 @@ export function Thread({ assistantName }: { assistantName: string }) {
         >
           <div
             ref={contentRef}
-            className="[&_[data-highlighted]]:ring-ring/50 pt-chat-header pb-composer relative mx-auto flex min-h-full max-w-[46rem] flex-col justify-end overflow-clip px-3 md:px-4 [&_[data-bubble]]:transition-shadow [&_[data-bubble]]:duration-200 [&_[data-highlighted]]:ring-4"
+            className="[&_[data-highlighted]]:ring-ring/50 pt-chat-header pb-composer relative mx-auto flex min-h-full max-w-[46rem] flex-col justify-end overflow-clip px-3 md:px-4 [&_[data-bubble]]:transition-shadow [&_[data-bubble]]:duration-200 [&_[data-highlighted]:not([data-approval-id])]:ring-4"
           >
             {hasOlder && (
               <div className="flex h-14 items-center justify-center">
@@ -173,7 +176,7 @@ export function Thread({ assistantName }: { assistantName: string }) {
             {error && (
               <div>
                 <ErrorDisplay
-                  message="Your messages couldn't be loaded. You can still write, and it will be sent."
+                  message="Your messages didn't load. You can still write and send."
                   retryText="Try again"
                   onRetry={() => getEngine().retryHistory()}
                 />
@@ -195,13 +198,14 @@ export function Thread({ assistantName }: { assistantName: string }) {
                   id={id}
                   isLast={id === lastId}
                   startsNew={id === newId}
+                  isHello={hasWrittenNothing && id === ids[0]}
                 />
               ))}
               <ThreadFooter />
             </div>
           </div>
         </div>
-        {jumpButton && !hasBar && (
+        {jumpButton && !hasBar && !hasButtonsInCorner && (
           <div
             className={cn(
               "bottom-composer pointer-events-none absolute inset-x-0 z-20 mx-auto flex max-w-[46rem] justify-end px-2 md:px-4",

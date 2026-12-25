@@ -1,6 +1,7 @@
 "use client";
 
 import { PanelRight, Search } from "lucide-react";
+import { useStore } from "zustand";
 import {
   ChatHeader,
   ChatIdentity,
@@ -12,6 +13,7 @@ import { cn } from "~/lib/utils";
 import { useShell } from "../shell/shell-context";
 import { useComposerUi } from "./store/use-composer-ui";
 import { useConversation } from "./store/use-conversation";
+import { workSignals } from "./store/work-signals";
 import { useWidthGlide } from "./use-width-glide";
 
 /** Who this is and what it is doing. It opens Info. */
@@ -19,8 +21,11 @@ export function Header({ assistantName }: { assistantName: string }) {
   const { isPaneOpen, openInfo, closePane } = useShell();
   const isOnline = useConversation((state) => state.isOnline);
   const label = useConversation(({ run }) => run?.label ?? null);
+  const hasWorkingCat = useStore(workSignals, (state) => state.hasWorkingCat);
   const waiting = useConversation(({ pending }) => pending.length);
-  const status = isOnline ? (label ?? "AI assistant") : "Offline";
+  // The cat below says the same, where it is in sight
+  const work = hasWorkingCat ? null : label;
+  const status = isOnline ? (work ?? "AI assistant") : "Offline";
 
   const capsuleRef = useWidthGlide<HTMLButtonElement>(
     `${assistantName} ${status}`,
@@ -71,11 +76,10 @@ export function Header({ assistantName }: { assistantName: string }) {
         <ChatIdentity
           name={assistantName}
           status={status}
-          isWorking={isOnline && label !== null}
           hasMore
           badge={
             waiting > 0 && (
-              <span className="bg-signal ring-background absolute top-0 right-0 size-2.5 rounded-full ring-2">
+              <span className="bg-signal ring-popover absolute -right-px -bottom-px size-2 rounded-full ring-2">
                 <span className="sr-only">
                   {waiting === 1
                     ? "One thing waits for you."

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ThemeToggle } from "~/components/core/theme-toggle";
-import { EthioClawBrand } from "./ethioclaw-brand";
+import { SiteBrand } from "./site-brand";
 import { NavAccountLink } from "./nav-account-link";
 
 const LINKS = [
@@ -13,7 +13,7 @@ export function LandingNav() {
   return (
     <header className="bg-background sticky top-0 z-50">
       <div className="mx-auto flex min-h-16 max-w-[112rem] flex-wrap items-center justify-between gap-4 px-[min(1.25rem,5.2vw)] md:px-10">
-        <EthioClawBrand size="md" logoLink="/" className="min-h-11" />
+        <SiteBrand size="md" logoLink="/" className="min-h-11" />
         <nav
           aria-label="Page sections"
           className="text-muted-foreground hidden items-center gap-1 text-sm md:flex"

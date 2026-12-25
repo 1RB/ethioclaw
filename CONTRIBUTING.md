@@ -1,13 +1,13 @@
-# Contributing to EthioClaw
+# Contributing to claw.et
 
-Thanks for wanting to help! Whether you're fixing a bug, building a new feature, or improving the docs - contributions are welcome.
+Bug fixes, features and better docs are all welcome.
 
 ## Getting started
 
 1. **Fork** the repo and clone your fork:
 
    ```bash
-   git clone https://github.com/<your-username>/trustclaw && cd trustclaw
+   git clone https://github.com/<your-username>/ethioclaw && cd ethioclaw
    ```
 
 2. **Install dependencies:**
@@ -22,7 +22,7 @@ Thanks for wanting to help! Whether you're fixing a bug, building a new feature,
    cp .env.example .env
    ```
 
-   Fill in `DATABASE_URL` (Postgres + pgvector), `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `ANTHROPIC_API_KEY` ([Claude Console](https://platform.claude.com)), and `COMPOSIO_API_KEY` (free at [Composio](https://dashboard.composio.dev/login?next=%2F~%2Fproject%2Fsettings%2Fapi-keys&flow=developer)).
+   Fill in `DATABASE_URL` (Postgres + pgvector), `BETTER_AUTH_SECRET` and `CRON_SECRET` (`openssl rand -base64 32` for each), `ANTHROPIC_API_KEY` ([Claude Console](https://platform.claude.com)), and `COMPOSIO_API_KEY` (free at [Composio](https://dashboard.composio.dev/login?next=%2F~%2Fproject%2Fsettings%2Fapi-keys&flow=developer)).
 
 4. **Apply the schema and run the dev server:**
 
@@ -55,7 +55,7 @@ The full architecture and conventions live in [`CLAUDE.md`](./CLAUDE.md). The hi
 - `src/components/ui/` - shadcn primitives
 - `src/components/core/` - shared core components
 - `prisma/schema.prisma` - database schema (Postgres + pgvector)
-- `cli/` - the `trustclaw deploy` CLI (separate package)
+- `cli/` - the deploy command of TrustClaw, which this project grew out of. It doesn't deploy claw.et
 
 ## Coding conventions
 
@@ -77,11 +77,9 @@ A few things we care about (full list in [`CLAUDE.md`](./CLAUDE.md)):
 3. Run `pnpm check` (typecheck + lint) before pushing.
 4. Open a PR with a clear title and a short description of what changed and why.
 
-If your change touches the deploy flow (anything in `cli/`), please also test it end-to-end with `pnpm cli:deploy` against a fresh Vercel project.
-
 ## Reporting bugs / requesting features
 
-Open an [issue](https://github.com/ComposioHQ/trustclaw/issues). For bugs, include:
+Open an [issue](https://github.com/1RB/ethioclaw/issues). For bugs, include:
 
 - What you expected to happen
 - What actually happened

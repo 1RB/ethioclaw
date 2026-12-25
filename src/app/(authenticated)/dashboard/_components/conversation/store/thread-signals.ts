@@ -20,6 +20,18 @@ export function isFresh(id: string): boolean {
   return freshIds.has(id);
 }
 
+const knownCardIds = new Set<string>();
+
+/** For requests that were there before the thread was opened, or were shown once. */
+export function noteKnownCards(ids: string[]): void {
+  ids.forEach((id) => knownCardIds.add(id));
+}
+
+/** Whether a request comes in just now. Only then does the cat run in with it. */
+export function isNewCard(id: string): boolean {
+  return !knownCardIds.has(id);
+}
+
 let waitForStillness: () => Promise<void> = () => Promise.resolve();
 
 /**

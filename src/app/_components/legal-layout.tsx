@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Button } from "~/components/ui/button";
-import { EthioClawBrand } from "./ethioclaw-brand";
+import { SiteBrand } from "./site-brand";
 import { SiteFooter } from "./site-footer";
 
 interface LegalLayoutProps {
@@ -10,12 +10,16 @@ interface LegalLayoutProps {
   children: ReactNode;
 }
 
-export function LegalLayout({ title, lastUpdated, children }: LegalLayoutProps) {
+export function LegalLayout({
+  title,
+  lastUpdated,
+  children,
+}: LegalLayoutProps) {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-border border-b">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 md:px-8">
-          <EthioClawBrand size="md" logoLink="/" className="min-h-11" />
+          <SiteBrand size="md" logoLink="/" className="min-h-11" />
           <Button asChild variant="outline" className="h-11 shadow-none md:h-9">
             <Link href="/login">Sign in</Link>
           </Button>

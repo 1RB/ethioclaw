@@ -71,7 +71,7 @@ export function MessageStatus({ message, isLast }: MessageStatusProps) {
     !isLast || isWorking
       ? null
       : delivery === "offline"
-        ? "Waiting for connection"
+        ? "Sends when you're online"
         : isSlow && isUnderWay
           ? delivery === "sent"
             ? "Sent"

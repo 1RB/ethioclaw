@@ -4,7 +4,7 @@ import { bubbleKey, threadMessage } from "./thread-message";
 
 export const MAX_MESSAGE_CHARS = 50_000;
 export const MAX_MESSAGE_IMAGES = 5;
-export const RELOAD_TO_SEND = "EthioClaw was updated. Reload to send this.";
+export const RELOAD_TO_SEND = "claw.et was updated. Reload to send this.";
 
 /**
  * Something tapped rather than typed. The server writes the full request from

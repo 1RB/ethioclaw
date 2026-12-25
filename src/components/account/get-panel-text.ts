@@ -32,7 +32,7 @@ export function getPanelText(
   }
   if (getStarter(message.start)?.needsApp) {
     return {
-      heading: "First, make an EthioClaw account",
+      heading: "First, make a claw.et account",
       line: "Next you'll connect Gmail on Google's own page. I never see your Google password.",
       submitLabel: "Create account",
     };

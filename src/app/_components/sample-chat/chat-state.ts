@@ -207,7 +207,7 @@ function unsend(state: ChatState, id: number): ChatState {
   if (target?.kind !== "me") return state;
   const { line, leadsTo: kind } = target;
   const card = kind && getCard(state.items, kind);
-  const isDone = card?.status === "done" || card?.status === "working";
+  const isDone = !!card && ["working", "done"].includes(card.status);
 
   return {
     ...state,

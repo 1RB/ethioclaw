@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { cn } from "~/lib/utils";
-import { AgentMark } from "./agent-mark";
+import { CatAvatar } from "~/components/cat/cat-avatar";
 
 /** The shapes that float over the messages. */
 export const HEADER_CAPSULE =
@@ -39,7 +39,6 @@ export function ChatHeader({ actions, className, children }: ChatHeaderProps) {
 interface ChatIdentityProps {
   name: string;
   status: string;
-  isWorking?: boolean;
   /** Whether it leads somewhere. */
   hasMore?: boolean;
   badge?: ReactNode;
@@ -49,14 +48,13 @@ interface ChatIdentityProps {
 export function ChatIdentity({
   name,
   status,
-  isWorking,
   hasMore,
   badge,
 }: ChatIdentityProps) {
   return (
     <>
-      <span className="bg-primary text-primary-foreground relative flex size-9 shrink-0 items-center justify-center rounded-full">
-        <AgentMark size={20} working={isWorking} />
+      <span className="relative shrink-0">
+        <CatAvatar size={36} />
         {badge}
       </span>
       <span className="min-w-0">

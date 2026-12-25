@@ -9,7 +9,7 @@ export async function requireInstance(userId: string) {
   if (!instance) {
     throw new TRPCError({
       code: "NOT_FOUND",
-      message: "EthioClaw instance not found",
+      message: "Your assistant wasn't found",
     });
   }
   return instance;

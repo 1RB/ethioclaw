@@ -33,8 +33,14 @@ import { mergeRows, removeRows, type Rows } from "./merge-rows";
 import { Outbox, type PostResult } from "./outbox";
 import type { OutboxEntry } from "./outbox-entry";
 import { ReactionOutbox, type PendingReaction } from "./reaction-outbox";
-import { markFresh, threadSignals, whenStill } from "./thread-signals";
+import {
+  markFresh,
+  noteKnownCards,
+  threadSignals,
+  whenStill,
+} from "./thread-signals";
 import { withTimeLimit } from "./with-time-limit";
+import { setGoingOn } from "./work-signals";
 
 export type Utils = ReturnType<typeof trpc.useUtils>;
 
@@ -238,6 +244,7 @@ export class ConversationEngine {
       this.stopping = null;
     }
     const run = this.getRun();
+    if (run) setGoingOn(false);
     const isSameRun =
       run?.runId === state.run?.runId &&
       run?.replyId === state.run?.replyId &&
@@ -415,6 +422,7 @@ export class ConversationEngine {
   }
 
   private takePage({ messages, cards }: HistoryOutput): void {
+    noteKnownCards(cards.map(({ id }) => id));
     this.take(messages);
     this.takeCards(cards);
   }
@@ -599,11 +607,14 @@ export class ConversationEngine {
     this.outbox.discard(id);
   }
 
-  kick(): void {
+  kick({ willGoOn = false } = {}): void {
     this.kickedAt = Date.now();
+    if (willGoOn) setGoingOn(true);
     void this.hear(this.api.kick()).then((answer) => {
-      if (answer.type === "stream") this.follow(answer);
-      else this.schedulePoll(RUNNING_POLL_MS);
+      if (answer.type === "stream") return this.follow(answer);
+      this.schedulePoll(RUNNING_POLL_MS);
+      // Someone else carries it, or nothing comes. The next look tells
+      if (willGoOn) setTimeout(() => setGoingOn(false), 2 * RUNNING_POLL_MS);
     });
   }
 

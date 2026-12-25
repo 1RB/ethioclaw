@@ -1,22 +1,36 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { trpc } from "~/clients/trpc";
 import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
+import {
+  isNewCard,
+  noteKnownCards,
+} from "../conversation/store/thread-signals";
 import { useConversation } from "../conversation/store/use-conversation";
+import { noteCardOnScreen } from "../conversation/thread/cat-card";
 import { focusRegion } from "../shell/focus-region";
+import { ApprovalCat } from "./approval-cat";
 import { ApprovalCardSkeleton } from "./approval-card.skeleton";
+import type { CardStep } from "./card-step";
 import { DecidedApproval } from "./decided-approval";
 import { PendingApproval } from "./pending-approval";
 import type { Decision } from "./use-decide-approval";
 
 interface ApprovalCardProps {
   id: string;
+  /** The cat sits on the newest request of the thread. */
+  hasCat?: boolean;
   onDecided?: (decision: Decision) => void;
 }
 
 /** A request, from waiting until it was sent, skipped or didn't work. */
-export function ApprovalCard({ id, onDecided }: ApprovalCardProps) {
+export function ApprovalCard({
+  id,
+  hasCat = false,
+  onDecided,
+}: ApprovalCardProps) {
   const { data, isLoading, refetch } = trpc.assistant.getApproval.useQuery(
     { id },
     {
@@ -43,7 +57,17 @@ export function ApprovalCard({ id, onDecided }: ApprovalCardProps) {
     focusRegion(cardRef.current);
   }, [isPending]);
 
-  if (isLoading) return <ApprovalCardSkeleton />;
+  const [step, setStep] = useState<CardStep>("waiting");
+  // From now on the cat is simply there, also if it comes back to this card
+  useEffect(() => {
+    if (status) noteKnownCards([id]);
+  }, [id, status]);
+  // Before the cat moves on to the next card, this one is drawn as decided
+  useLayoutEffect(() => {
+    if (status) noteCardOnScreen(id, isPending);
+  }, [id, status, isPending]);
+
+  if (isLoading) return <ApprovalCardSkeleton hasCat={hasCat} />;
   if (!data) {
     return (
       <div className="border-border text-row rounded-panel flex w-full flex-wrap items-center justify-between gap-3 border p-4">
@@ -57,23 +81,38 @@ export function ApprovalCard({ id, onDecided }: ApprovalCardProps) {
     );
   }
 
+  const isCatHere = hasCat && isPending;
+
   return (
-    <article
-      ref={cardRef}
-      aria-label={data.title}
-      className="border-border bg-card rounded-panel focus-visible:ring-ring @container w-full min-w-0 border p-4 outline-none focus-visible:ring-2"
-    >
-      {data.status === "pending" ? (
-        <PendingApproval
-          approval={data}
-          onDecide={() => {
-            isDecidedHereRef.current = true;
-          }}
-          onDecided={onDecided}
-        />
-      ) : (
-        <DecidedApproval approval={data} />
-      )}
-    </article>
+    <div>
+      <ApprovalCat
+        approval={data}
+        step={step}
+        isHere={isCatHere}
+        hasEntrance={isNewCard(id)}
+      />
+      <article
+        ref={cardRef}
+        aria-label={data.title}
+        className={cn(
+          "border-border bg-card rounded-panel focus-visible:ring-ring in-data-highlighted:ring-ring/50 @container w-full min-w-0 border p-4 transition-shadow duration-200 outline-none focus-visible:ring-2 in-data-highlighted:ring-4",
+          // The paw reaches into it
+          isCatHere && "pt-6",
+        )}
+      >
+        {data.status === "pending" ? (
+          <PendingApproval
+            approval={data}
+            onDecide={() => {
+              isDecidedHereRef.current = true;
+            }}
+            onDecided={onDecided}
+            onStep={setStep}
+          />
+        ) : (
+          <DecidedApproval approval={data} />
+        )}
+      </article>
+    </div>
   );
 }

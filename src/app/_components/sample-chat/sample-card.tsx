@@ -1,13 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Minus } from "lucide-react";
-import { LogoImage } from "~/components/core/logo-image";
+import {
+  ApprovalButtons,
+  OK_BUTTON,
+} from "~/app/(authenticated)/dashboard/_components/approval/approval-buttons";
+import { ApprovalField } from "~/app/(authenticated)/dashboard/_components/approval/approval-field";
+import { ApprovalHeader } from "~/app/(authenticated)/dashboard/_components/approval/approval-header";
+import { ApprovalStateLine } from "~/app/(authenticated)/dashboard/_components/approval/approval-state";
+import { GuardedButtons } from "~/app/(authenticated)/dashboard/_components/approval/guarded-buttons";
+import { CatPerch } from "~/components/cat/cat-perch";
 import { Button } from "~/components/ui/button";
-import { Spinner } from "~/components/ui/spinner";
+import { Textarea } from "~/components/ui/textarea";
 import { cn } from "~/lib/utils";
 import type { CardItem } from "./chat-state";
-import { SampleCardField } from "./sample-card-field";
+import { getCardCat } from "./get-card-cat";
 import { CARDS, type CardStatus } from "./sample-script";
 
 interface SampleCardProps {
@@ -24,10 +31,14 @@ const STOPPED: Partial<Record<CardStatus, string>> = {
   replaced: "Replaced",
 };
 
-const BUTTON =
-  "h-auto min-h-11 rounded-[0.75em] px-[1em] py-[0.5em] text-[1em] leading-[1.4] shadow-none";
+const toField = (label: string, value: string) => ({
+  label,
+  value,
+  isCode: false,
+  leaves: [],
+});
 
-/** The app's approval card, from waiting until it was sent, skipped or replaced. */
+/** The app's approval card and its cat, from waiting until it was sent, skipped or replaced. */
 export function SampleCard({
   item,
   isNew,
@@ -36,11 +47,12 @@ export function SampleCard({
   onDecide,
 }: SampleCardProps) {
   const { card, status, body } = item;
-  const { slug, app, title, fields, verb, working, done } = CARDS[card];
+  const { app, title, fields, verb, done } = CARDS[card];
   const [draft, setDraft] = useState(body);
   const cardRef = useRef<HTMLElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
   const isPending = status === "pending";
+  const isOpen = isPending || status === "working";
   const stopped = STOPPED[status];
 
   const decide = (isApproved: boolean) => {
@@ -57,113 +69,91 @@ export function SampleCard({
   }, [isEditing, isPending]);
 
   return (
-    <article
-      ref={cardRef}
-      tabIndex={-1}
-      aria-label={title}
-      className={cn(
-        "border-border bg-card my-1.5 w-full max-w-[34em] rounded-[1.25em] border p-[1em] outline-none",
-        isNew && "animate-bubble-in",
-        stopped && "text-muted-foreground",
-      )}
-    >
-      <p className="text-muted-foreground flex items-center gap-[0.5em]">
-        <LogoImage
-          slug={slug}
-          width={32}
-          height={32}
-          className="size-[1.125em]"
-        />
-        <span className="text-[0.8125em]">{app}</span>
-        {(item.isEdited || (isPending && draft !== body)) && (
-          <span className="ml-auto text-[0.8125em]">Edited by you</span>
+    <div className="my-1.5 w-full">
+      <CatPerch {...getCardCat(item, isEditing)} hasEntrance={isNew} />
+      <article
+        ref={cardRef}
+        tabIndex={-1}
+        aria-label={title}
+        className={cn(
+          "border-border bg-card rounded-panel @container w-full min-w-0 border p-4 outline-none",
+          isNew && "animate-bubble-in",
+          // For the paw
+          isOpen && "pt-6",
         )}
-      </p>
-      <h3 className="mt-[0.5em] leading-snug tracking-[-0.01em] text-pretty">
-        {title}
-      </h3>
-      {isPending || status === "working" ? (
-        <>
-          <dl className="mt-[0.75em] space-y-[0.4em]">
-            {fields.map(({ label, value }) => (
-              <SampleCardField key={label} label={label}>
-                {value}
-              </SampleCardField>
-            ))}
-            {body && (
-              <SampleCardField label="Body">
-                {isEditing ? (
-                  <textarea
-                    autoFocus
-                    aria-label="Body"
-                    rows={3}
-                    value={draft}
-                    onChange={({ target }) => setDraft(target.value)}
-                    className="border-input focus-visible:ring-ring -mx-[0.4em] -my-px block field-sizing-content w-[calc(100%+0.8em)] resize-none rounded-[0.4em] border bg-transparent px-[calc(0.4em-1px)] text-[1em]! outline-none focus-visible:ring-2"
-                  />
-                ) : (
-                  draft
-                )}
-              </SampleCardField>
-            )}
-          </dl>
-          <div className="mt-[1em] flex flex-wrap gap-[0.5em]">
-            <Button
-              className={cn(BUTTON, "min-w-32 flex-1")}
-              disabled={!isPending}
-              onClick={() => decide(true)}
+      >
+        <ApprovalHeader
+          app={app}
+          title={title}
+          isEdited={item.isEdited || (isPending && draft !== body)}
+        />
+        {isOpen ? (
+          <>
+            <dl className="mt-4 space-y-2.5">
+              {fields.map(({ label, value }) => (
+                <ApprovalField key={label} {...toField(label, value)} />
+              ))}
+              {isEditing && isPending ? (
+                <div>
+                  <dt className="text-muted-foreground text-detail">Body</dt>
+                  <dd>
+                    <Textarea
+                      autoFocus
+                      aria-label="Body"
+                      rows={3}
+                      value={draft}
+                      onChange={({ target }) => setDraft(target.value)}
+                      className="mt-1 resize-none text-base"
+                    />
+                  </dd>
+                </div>
+              ) : (
+                body && <ApprovalField {...toField("Body", draft)} />
+              )}
+            </dl>
+            <GuardedButtons
+              key={isEditing ? "edit" : "decide"}
+              className="mt-3 flex flex-wrap items-center gap-2"
             >
-              {!isPending && <Spinner />}
-              {isPending ? verb : working}
-            </Button>
-            {isEditing ? (
-              <Button
-                variant="ghost"
-                className={BUTTON}
-                onClick={() => {
-                  setDraft(body);
-                  onEdit(false);
-                }}
-              >
-                Cancel
-              </Button>
-            ) : (
-              <>
-                {body && (
+              {isEditing && isPending ? (
+                <>
                   <Button
-                    ref={editRef}
-                    variant="outline"
-                    className={BUTTON}
-                    disabled={!isPending}
-                    onClick={() => onEdit(true)}
+                    variant="ghost"
+                    size="touch"
+                    onClick={() => {
+                      setDraft(body);
+                      onEdit(false);
+                    }}
                   >
-                    Edit
+                    Cancel
                   </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  className={BUTTON}
-                  disabled={!isPending}
-                  onClick={() => decide(false)}
-                >
-                  Skip
-                </Button>
-              </>
-            )}
-          </div>
-        </>
-      ) : (
-        <p className="text-muted-foreground mt-[0.4em] flex items-center gap-[0.5em]">
-          {stopped ? (
-            <Minus aria-hidden className="size-[1em] shrink-0" />
-          ) : (
-            <Check aria-hidden className="size-[1em] shrink-0" />
-          )}
-          <span className="min-w-0 [overflow-wrap:anywhere]">
-            {stopped ?? done}
-          </span>
-        </p>
-      )}
-    </article>
+                  <Button
+                    size="touch"
+                    className={cn(OK_BUTTON, "min-w-0 flex-1")}
+                    onClick={() => decide(true)}
+                  >
+                    {verb}
+                  </Button>
+                </>
+              ) : (
+                <ApprovalButtons
+                  verb={verb}
+                  deciding={isPending ? null : "approve"}
+                  onApprove={() => decide(true)}
+                  onSkip={() => decide(false)}
+                  onEdit={body ? () => onEdit(true) : undefined}
+                  editRef={editRef}
+                />
+              )}
+            </GuardedButtons>
+          </>
+        ) : (
+          <ApprovalStateLine
+            kind={stopped ? "stopped" : "done"}
+            text={stopped ?? done}
+          />
+        )}
+      </article>
+    </div>
   );
 }

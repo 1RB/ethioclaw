@@ -2,8 +2,8 @@
 
 import { useCallback, useRef } from "react";
 import { Ellipsis, SmilePlus } from "lucide-react";
+import { getBubbleClass } from "~/app/(authenticated)/dashboard/_components/conversation/message/bubble-shape";
 import { cn } from "~/lib/utils";
-import { BigBubble } from "../big-bubble";
 import { BubbleMenu } from "./bubble-menu";
 import type { Reaction } from "./sample-script";
 import { useHold } from "./use-hold";
@@ -78,26 +78,23 @@ export function SampleBubble({
     >
       <div
         ref={boxRef}
-        className="relative max-w-[min(100%-2.75rem,24em)] min-w-0"
+        className="relative max-w-[min(100%-2.75rem,40rem)] min-w-0"
       >
         <div
           {...hold}
-          className="bubble-press bubble-touch cursor-default [&_*]:cursor-text"
+          className={cn(
+            getBubbleClass({ side, joinsAbove, joinsBelow }),
+            "bubble-press bubble-touch text-bubble w-fit cursor-default [overflow-wrap:anywhere] [&_*]:cursor-text",
+          )}
         >
-          <BigBubble
-            from={side}
-            joinsAbove={joinsAbove}
-            joinsBelow={joinsBelow}
-          >
-            <span className="sr-only">{isMe ? "You: " : "EthioClaw: "}</span>
-            {text}
-          </BigBubble>
+          <span className="sr-only">{isMe ? "You: " : "claw.et: "}</span>
+          <span>{text}</span>
         </div>
         {badge && (
           <span
             key={badge}
             role="img"
-            aria-label={isMe ? "EthioClaw reacted: Thumbs up" : "You reacted"}
+            aria-label={isMe ? "claw.et reacted: Thumbs up" : "You reacted"}
             className={cn(
               "bg-popover border-border animate-reaction-in absolute -top-4 z-10 flex h-6 min-w-8 items-center justify-center rounded-full border px-1.5 text-sm leading-none",
               isMe ? "-left-2" : "-right-2",

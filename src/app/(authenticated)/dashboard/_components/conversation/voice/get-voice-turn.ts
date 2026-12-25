@@ -32,7 +32,7 @@ export function getVoiceTurn({
     return {
       isBusy: false,
       reply: "",
-      problem: "That wasn't sent. Close this to try again.",
+      problem: "Not sent. Close this to try again.",
       approvalId,
     };
   }
@@ -55,7 +55,7 @@ export function getVoiceTurn({
           .filter(Boolean)
           .join("\n\n"),
     problem: !isOnline
-      ? "Waiting for connection"
+      ? "You're offline"
       : !isBusy && didFail
         ? "The reply didn't finish. Close this to try again."
         : null,

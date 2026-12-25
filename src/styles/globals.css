@@ -59,6 +59,12 @@
   --color-bubble-link: var(--bubble-link);
   --color-scrim: var(--scrim);
   --color-focus: var(--focus);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-cat: var(--cat);
+  --color-cat-foreground: var(--cat-foreground);
+  --color-ok: var(--ok);
+  --color-ok-foreground: var(--ok-foreground);
 
   --radius-control: 12px;
   --radius-bubble: 20px;
@@ -102,51 +108,63 @@
   --animate-screen-out: screen-out 350ms var(--spring-ui) both;
   --animate-pane-in: fade-in 120ms var(--ease-out) both;
   --animate-dot: dot 1.5s ease-in-out infinite;
+  --animate-cat-tail: cat-tail 5s ease-in-out infinite;
 }
 
 :root {
   --radius: 0.75rem;
   --background: #FFFFFF;
-  --foreground: #0D0E10;
+  --foreground: #17110F;
   --card: #FFFFFF;
-  --card-foreground: #0D0E10;
+  --card-foreground: #17110F;
   --popover: #FFFFFF;
-  --popover-foreground: #0D0E10;
-  --primary: #0D0E10;
+  --popover-foreground: #17110F;
+  --primary: #17110F;
   --primary-foreground: #FFFFFF;
-  --secondary: #F3F4F5;
-  --secondary-foreground: #0D0E10;
-  --muted: #F6F6F7;
-  --muted-foreground: #62666D;
-  --accent: #F0F1F2;
-  --accent-foreground: #0D0E10;
-  --destructive: #C8281E;
-  --border: #E6E7E9;
-  --input: #D9DBDE;
-  --ring: #2563EB;
-  --chart-1: #2563EB;
+  --secondary: #F1EDEA;
+  --secondary-foreground: #17110F;
+  --muted: #F7F4F2;
+  --muted-foreground: #6E6562;
+  --accent: #F1EDEA;
+  --accent-foreground: #17110F;
+  --destructive: #A8123E;
+  --border: #E6E0DC;
+  --input: #D8D0CB;
+  --ring: #6E6562;
+  --chart-1: #17110F;
   --chart-2: #15803D;
-  --chart-3: #62666D;
+  --chart-3: #6E6562;
   --chart-4: #A15C07;
-  --chart-5: #C8281E;
-  --sidebar: #F9F9FA;
-  --sidebar-foreground: #0D0E10;
-  --sidebar-primary: #0D0E10;
+  --chart-5: #A8123E;
+  --sidebar: #FAF8F6;
+  --sidebar-foreground: #17110F;
+  --sidebar-primary: #17110F;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #F0F1F2;
-  --sidebar-accent-foreground: #0D0E10;
-  --sidebar-border: #E6E7E9;
-  --sidebar-ring: #2563EB;
-  --signal: #2563EB;
+  --sidebar-accent: #F1EDEA;
+  --sidebar-accent-foreground: #17110F;
+  --sidebar-border: #E6E0DC;
+  --sidebar-ring: #6E6562;
+  --signal: #17110F;
   --signal-foreground: #FFFFFF;
-  --bubble-me: #0D0E10;
-  --bubble-me-foreground: #FFFFFF;
-  --bubble-them: #F0F1F3;
-  --bubble-them-foreground: #0D0E10;
-  --bubble-them-muted: #5C6067;
-  --bubble-link: #1D4FD7;
-  --scrim: rgb(13 14 16 / 0.32);
-  --focus: rgb(60 64 72 / 0.18);
+  --bubble-me: #E6DFDA;
+  --bubble-me-foreground: #17110F;
+  --bubble-them: #F4F1EF;
+  --bubble-them-foreground: #17110F;
+  --bubble-them-muted: #6E6562;
+  --bubble-link: #17110F;
+  --scrim: rgb(23 17 15 / 0.32);
+  --focus: rgb(68 60 56 / 0.18);
+
+  /* The brand. Tomato is never text on white, and never means that something is wrong. */
+  --brand: #FF5A4D;
+  --brand-foreground: #17110F;
+  --cat: #17110F;
+  --cat-foreground: #FFFFFF;
+  /* One pixel of its drawing. It grows with the size of text, up to where its words still fit. */
+  --cat-px: min(0.0625rem, 1.5px);
+  /* The one button that says yes */
+  --ok: #17110F;
+  --ok-foreground: #FFFFFF;
 
   --size-row: 0.9375rem;
   --leading-row: 1.25rem;
@@ -165,52 +183,51 @@
 }
 
 .dark {
-  --background: #0C0D0E;
-  --foreground: #EDEEF0;
-  --card: #141517;
-  --card-foreground: #EDEEF0;
-  --popover: #191A1D;
-  --popover-foreground: #EDEEF0;
-  --primary: #EDEEF0;
-  --primary-foreground: #0C0D0E;
-  --secondary: #1D1F22;
-  --secondary-foreground: #EDEEF0;
-  --muted: #18191C;
-  --muted-foreground: #9A9EA6;
-  --accent: #212327;
-  --accent-foreground: #EDEEF0;
-  --destructive: #F2766C;
-  --border: #26282C;
-  --input: #34373C;
-  --ring: #6B9BFF;
-  --chart-1: #6B9BFF;
+  --background: #100C0B;
+  --foreground: #F3EDE9;
+  --card: #191413;
+  --card-foreground: #F3EDE9;
+  --popover: #201A18;
+  --popover-foreground: #F3EDE9;
+  --primary: #F3EDE9;
+  --primary-foreground: #17110F;
+  --secondary: #2A2321;
+  --secondary-foreground: #F3EDE9;
+  --muted: #1D1716;
+  --muted-foreground: #A79D98;
+  --accent: #2A2321;
+  --accent-foreground: #F3EDE9;
+  --destructive: #FF92AC;
+  --border: #322A27;
+  --input: #443A36;
+  --ring: #A79D98;
+  --chart-1: #F3EDE9;
   --chart-2: #5BC58A;
-  --chart-3: #9A9EA6;
+  --chart-3: #A79D98;
   --chart-4: #E0A44A;
-  --chart-5: #F2766C;
-  --sidebar: #101113;
-  --sidebar-foreground: #EDEEF0;
-  --sidebar-primary: #EDEEF0;
-  --sidebar-primary-foreground: #0C0D0E;
-  --sidebar-accent: #212327;
-  --sidebar-accent-foreground: #EDEEF0;
-  --sidebar-border: #26282C;
-  --sidebar-ring: #6B9BFF;
-  --signal: #6B9BFF;
-  --signal-foreground: #0C0D0E;
-  --bubble-me: #3A3D44;
-  --bubble-me-foreground: #F4F5F7;
-  --bubble-them: #1E2023;
-  --bubble-them-foreground: #EDEEF0;
-  --bubble-them-muted: #9A9EA6;
-  --bubble-link: #6B9BFF;
+  --chart-5: #FF92AC;
+  --sidebar: #141010;
+  --sidebar-foreground: #F3EDE9;
+  --sidebar-primary: #F3EDE9;
+  --sidebar-primary-foreground: #17110F;
+  --sidebar-accent: #2A2321;
+  --sidebar-accent-foreground: #F3EDE9;
+  --sidebar-border: #322A27;
+  --sidebar-ring: #A79D98;
+  --signal: #F3EDE9;
+  --signal-foreground: #17110F;
+  --bubble-me: #403633;
+  --bubble-me-foreground: #F8F3F0;
+  --bubble-them: #221C1A;
+  --bubble-them-foreground: #F3EDE9;
+  --bubble-them-muted: #A79D98;
+  --bubble-link: #F3EDE9;
   --scrim: rgb(0 0 0 / 0.56);
   --focus: rgb(0 0 0 / 0.4);
-}
-
-@keyframes agent-stroke {
-  0%, 60%, 100% { opacity: 1; }
-  30% { opacity: 0.2; }
+  --cat: #F3EDE9;
+  --cat-foreground: #17110F;
+  --ok: #FF5A4D;
+  --ok-foreground: #17110F;
 }
 
 @keyframes fade-in {
@@ -254,6 +271,13 @@
 @keyframes dot {
   0%, 60%, 100% { opacity: 0.4; scale: 0.75; }
   30% { opacity: 1; scale: 1; }
+}
+
+/* The tip of the tail, once in a while: the only sign that work goes on. */
+@keyframes cat-tail {
+  0%, 70%, 100% { rotate: 0deg; }
+  80% { rotate: -16deg; }
+  90% { rotate: 5deg; }
 }
 
 @layer base {

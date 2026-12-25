@@ -20,7 +20,7 @@ export function SampleLines({
     <div
       role="group"
       aria-label="Messages to send in the sample"
-      className="flex h-29 shrink-0 flex-wrap content-end items-center justify-end gap-2 px-3 pb-3 sm:h-17 md:px-5 md:pb-5"
+      className="flex h-29 shrink-0 flex-wrap content-end items-center justify-end gap-2 px-3 pb-3 md:px-4 md:pb-4"
     >
       {isOver ? (
         <>

@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     after(
       sendTelegramMessage(
         chatId,
-        `I don't recognize this chat. Link me from ${env.NEXT_PUBLIC_APP_URL}/dashboard/settings`,
+        `I don't recognize this chat. Link it in Settings: ${env.NEXT_PUBLIC_APP_URL}/dashboard/settings`,
       ).catch((error) =>
         console.error("[telegram-webhook] answering failed:", error),
       ),
@@ -79,7 +79,7 @@ async function handleStartCommand(chatId: string, text: string): Promise<void> {
   if (!token) {
     await sendTelegramMessage(
       chatId,
-      `Welcome! To link your EthioClaw agent, use the link from ${env.NEXT_PUBLIC_APP_URL}/dashboard/settings.`,
+      `This is claw.et. To text your assistant here, link this chat in Settings: ${env.NEXT_PUBLIC_APP_URL}/dashboard/settings`,
     );
     return;
   }
@@ -100,10 +100,10 @@ async function handleStartCommand(chatId: string, text: string): Promise<void> {
   if (count === 0) {
     await sendTelegramMessage(
       chatId,
-      `Invalid or expired link token. Please generate a new one from ${env.NEXT_PUBLIC_APP_URL}/dashboard/settings.`,
+      `That link command doesn't work anymore. Get a new one in Settings: ${env.NEXT_PUBLIC_APP_URL}/dashboard/settings`,
     );
     return;
   }
 
-  await sendTelegramMessage(chatId, "Linked. Send me a message any time.");
+  await sendTelegramMessage(chatId, "Linked. Text me any time.");
 }

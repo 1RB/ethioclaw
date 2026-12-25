@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * Asset swap CLI for EthioClaw landing page.
+ * Asset swap CLI for claw.et landing page.
  *
  * Usage:
  *   pnpm swap list              → show all asset slots

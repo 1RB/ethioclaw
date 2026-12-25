@@ -7,7 +7,7 @@ import { chatReducer, getLines, INITIAL_STATE } from "./chat-state";
 const DOTS_MS = 400;
 const LABEL_MS = 1_100;
 const ANSWER_MS = 2_300;
-const SEND_MS = 700;
+const SETTLE_MS = 700;
 
 export type Phase = "idle" | "dots" | "label";
 
@@ -15,7 +15,7 @@ export function useSampleChat() {
   const [state, dispatch] = useReducer(chatReducer, INITIAL_STATE);
   const [phase, setPhase] = useState<Phase>("idle");
   const { items, cues } = state;
-  const isDeciding = items.some(
+  const isWorking = items.some(
     (item) => item.kind === "card" && item.status === "working",
   );
 
@@ -37,10 +37,10 @@ export function useSampleChat() {
   }, [cues]);
 
   useEffect(() => {
-    if (!isDeciding) return;
-    const timer = setTimeout(() => dispatch({ type: "settle" }), SEND_MS);
+    if (!isWorking) return;
+    const timer = setTimeout(() => dispatch({ type: "settle" }), SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [isDeciding]);
+  }, [isWorking]);
 
   const looksUp = cues.includes("rest");
   return {
@@ -48,7 +48,7 @@ export function useSampleChat() {
     phase: cues.length === 0 ? "idle" : phase,
     label: phase === "label" && looksUp ? "Checking Google Calendar" : null,
     lines: getLines(state),
-    isWaiting: cues.length > 0 || isDeciding,
+    isWaiting: cues.length > 0 || isWorking,
     dispatch,
   };
 }

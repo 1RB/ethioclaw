@@ -1,5 +1,6 @@
 import { describeAction } from "./describe-action";
 import { describeTarget } from "./describe-target";
+import { describeTargets } from "./describe-targets";
 import { getCallArguments } from "./get-call-arguments";
 import { getCallResults } from "./get-call-results";
 
@@ -59,13 +60,9 @@ export function describeOutcome(
   }
 
   const error = failed[0]?.reason ?? failure;
-  const targets = [...new Set(args.flatMap((call) => describeTarget(call) ?? []))];
   return {
     error: error?.slice(0, MAX_CHARS) ?? null,
-    resultNote:
-      targets.length > 2
-        ? `${targets[0]} and ${targets.length - 1} others`
-        : targets.join(" and ") || null,
+    resultNote: describeTargets(args),
     lines,
   };
 }

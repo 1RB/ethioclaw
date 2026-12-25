@@ -4,13 +4,13 @@ import { env } from "~/env";
 export function getResetEmail(link: string) {
   const site = new URL(env.NEXT_PUBLIC_APP_URL).host;
   const why =
-    "Someone asked for a new password for the EthioClaw account with this email address.";
+    "Someone asked for a new password for the claw.et account with this email address.";
   const limits =
     "The link works once, for 1 hour. If this wasn't you, ignore this email. Your password stays the same.";
 
   return {
-    subject: "Choose a new EthioClaw password",
-    text: `${why}\n\nChoose a new password:\n${link}\n\n${limits}\n\nEthioClaw\n${site}\n`,
+    subject: "Choose a new claw.et password",
+    text: `${why}\n\nChoose a new password:\n${link}\n\n${limits}\n\nclaw.et\n${site}\n`,
     html: `<!doctype html>
 <html lang="en">
 <head>
@@ -18,7 +18,7 @@ export function getResetEmail(link: string) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
-<title>Choose a new EthioClaw password</title>
+<title>Choose a new claw.et password</title>
 <style>
 :root { color-scheme: light dark; }
 @media (prefers-color-scheme: dark) {
@@ -32,7 +32,7 @@ export function getResetEmail(link: string) {
 <p style="margin:0 0 20px"><a class="button" href="${link}" style="display:inline-block;padding:12px 20px;border:1px solid #808080;border-radius:12px;background:#111111;color:#ffffff;font-weight:600;text-decoration:none">Choose a new password</a></p>
 <p style="margin:0 0 20px">${limits}</p>
 <p style="margin:0 0 20px;font-size:14px">If the button doesn't work, open this address:<br><a href="${link}" style="color:inherit;word-break:break-all">${link}</a></p>
-<p style="margin:0;font-size:14px">EthioClaw<br>${site}</p>
+<p style="margin:0;font-size:14px">claw.et<br>${site}</p>
 </div>
 </body>
 </html>

@@ -116,7 +116,8 @@ export interface ConversationActions {
   retry: (replyId: string) => Promise<void>;
   /** For a message with `unanswered`. */
   answer: (id: string) => Promise<void>;
-  kick: () => void;
+  /** `willGoOn` if a reply is sure to follow, which keeps its place free. */
+  kick: (options?: { willGoOn?: boolean }) => void;
   markRead: (messageId: string) => void;
   loadOlder: () => Promise<void>;
   /** Loads back to the message, scrolls to it and highlights the target. */

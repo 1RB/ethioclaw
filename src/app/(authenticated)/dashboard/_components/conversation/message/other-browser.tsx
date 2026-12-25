@@ -27,7 +27,7 @@ export function OtherBrowser({ onTryHere }: OtherBrowserProps) {
   return (
     <>
       <p role="status" className="text-bubble mb-3">
-        Google doesn&apos;t allow sign-in inside this app. Open EthioClaw in{" "}
+        Google doesn&apos;t allow sign-in inside this app. Open claw.et in{" "}
         {getBrowserToOpen() ?? "your browser"} and sign in there.
       </p>
       {copied === false ? (

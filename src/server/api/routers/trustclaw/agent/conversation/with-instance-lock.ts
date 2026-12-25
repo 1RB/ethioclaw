@@ -53,7 +53,7 @@ export function withInstanceLock<T>(
       if (!instance) {
         throw new TRPCError({
           code: "NOT_FOUND",
-          message: "EthioClaw instance not found",
+          message: "Your assistant wasn't found",
         });
       }
       return work(tx, instance);

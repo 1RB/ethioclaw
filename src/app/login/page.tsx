@@ -25,7 +25,8 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const { mode } = await searchParams;
   return {
-    title: mode === "register" ? "Message EthioClaw" : "Sign in",
+    // Absolute, or the name would be there twice
+    title: mode === "register" ? { absolute: "Message claw.et" } : "Sign in",
   };
 }
 
@@ -37,7 +38,7 @@ export default async function Page({ searchParams }: PageProps) {
     return (
       <div className="h-dvh">
         <ErrorDisplay
-          message="We can't reach the server right now. Check your connection and try again."
+          message="Can't reach the server. Check your connection and try again."
           retryText="Try again"
           onRetry="refresh"
         />

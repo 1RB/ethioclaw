@@ -19,18 +19,18 @@ export function describeReset(timezone: string): string {
 /** The reply to a message that no model was asked about. */
 export function getLimitReply(limit: AiLimit, timezone: string): string {
   if (limit === "paused") {
-    return "The assistant is paused right now, so I can't answer this. It isn't anything you did. Your message is kept here. Ask me again later.";
+    return "I'm paused right now, so I can't answer this. It isn't anything you did. Your message is kept here. Ask me again later.";
   }
   const when = describeReset(timezone);
   return limit === "user"
     ? `You've reached today's limit, so I can't answer this now. It starts again ${when}. Your message is kept here. Ask me again then.`
-    : `The service is very busy and has reached its limit for today, so I can't answer this now. It isn't anything you did. It starts again ${when}. Your message is kept here. Ask me again then.`;
+    : `The service is very busy today and has reached its limit, so I can't answer this now. It isn't anything you did. It starts again ${when}. Your message is kept here. Ask me again then.`;
 }
 
 /** The end of a reply that was already being worked on. */
 export function getLimitEnding(limit: AiLimit, timezone: string): string {
   if (limit === "paused") {
-    return "I'm stopping here because the assistant is paused right now, so this may not be finished. It isn't anything you did. Ask me to go on later.";
+    return "I'm stopping here because I'm paused right now, so this may not be finished. It isn't anything you did. Ask me to go on later.";
   }
   const when = describeReset(timezone);
   return limit === "user"
@@ -53,7 +53,7 @@ export function getMemoryRefusal(limit: AiLimit, timezone: string): string {
 /** Said once a day at most, however many scheduled tasks are due. */
 export function getSkippedNote(limit: AiLimit, timezone: string): string {
   if (limit === "paused") {
-    return "I skipped a scheduled task because the assistant is paused right now. Your tasks stay on their schedule.";
+    return "I skipped a scheduled task because I'm paused right now. Your tasks stay on their schedule.";
   }
   const reason =
     limit === "user"

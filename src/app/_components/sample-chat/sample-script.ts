@@ -32,30 +32,32 @@ export type CardStatus =
 
 export type CardKind = "email" | "event";
 
+export const EMAIL_BODY = "Hi Priya, Thursday at 3 works. Talk then. Alex";
+
 export const CARDS = {
   email: {
-    slug: "gmail",
-    app: "Gmail",
+    app: { name: "Gmail", logo: "/images/logos/gmail.svg" },
     title: "Tell Priya that Thursday at 3 works",
-    fields: [
-      { label: "To", value: "priya@example.com" },
-      { label: "Subject", value: "Re: Our call today" },
-    ],
+    fields: [{ label: "To", value: "priya@example.com" }],
+    body: EMAIL_BODY,
+    asks: "Send this?",
     verb: "Send email",
-    working: "Sending…",
     done: "Sent to priya@example.com",
     alreadyDone: "Sent an email to priya@example.com",
   },
   event: {
-    slug: "googlecalendar",
-    app: "Google Calendar",
+    app: {
+      name: "Google Calendar",
+      logo: "/images/logos/googlecalendar.svg",
+    },
     title: "Move the call with Priya to Thursday at 3 pm",
     fields: [
       { label: "Event", value: "Call with Priya" },
       { label: "New time", value: "Thursday, 3:00 to 3:30 PM" },
     ],
+    body: "",
+    asks: "Change this?",
     verb: "Update event",
-    working: "Updating…",
     done: "Updated",
     alreadyDone: "Updated an event in Google Calendar",
   },
@@ -67,8 +69,6 @@ export const LEADS_TO: Partial<Record<LineId, CardKind>> = {
   numbers: "email",
   event: "event",
 };
-
-export const EMAIL_BODY = "Hi Priya, Thursday at 3 works. Talk then. Alex";
 
 const SIGN = " Alex";
 const EXTRA = " I'll bring the numbers.";

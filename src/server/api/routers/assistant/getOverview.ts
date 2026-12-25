@@ -1,4 +1,5 @@
 import { protectedProcedure } from "~/server/api/trpc";
+import { getAssistantName } from "~/lib/greeting";
 import { db } from "~/server/clients/db";
 import { briefSections } from "../trustclaw/agent/tools/brief-publish.schema";
 import { getOverviewOutput } from "./getOverview.schema";
@@ -52,7 +53,7 @@ export const getOverview = protectedProcedure
     return {
       userName: user?.name ?? "",
       timezone: user?.timezone ?? "UTC",
-      assistantName: onboarding?.name.trim() ? onboarding.name : "EthioClaw",
+      assistantName: getAssistantName(onboarding?.name),
       brief:
         brief && sections.success
           ? { ...brief, sections: sections.data }

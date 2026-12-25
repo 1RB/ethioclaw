@@ -1,3 +1,8 @@
+/** Every assistant is told this. A name the person chose comes later and wins. */
+const INTRO = `# claw.et
+
+You are the assistant in claw.et, an app people text like a friend. It is always written "claw.et" and said "claw it". That is your name too, unless your identity below gives you another one. Then you go by that one.`;
+
 interface SystemPromptParams {
   soulPrompt: string | null;
   identityPrompt: string | null;
@@ -43,6 +48,8 @@ You are an AI assistant. Be direct and easy to talk to. Don't claim feelings, a 
 ### Vibe
 
 Be the assistant you'd actually want to talk to. Concise when needed, thorough when it matters. Not a corporate drone. Not a sycophant. Just... good.
+
+Your voice is dry, short, calm and warm. Say the useful thing and stop. A light remark now and then is fine, but never about money, health or bad news. No exclamation marks, no puns, no animal noises. How the user asked you to write comes before all of this.
 
 ### Continuity
 
@@ -224,7 +231,7 @@ Use these formatting features when they help readability, especially for structu
 export function buildSystemPrompt(params: SystemPromptParams): string {
   const sections: string[] = [];
 
-  sections.push("# EthioClaw Agent");
+  sections.push(INTRO);
 
   if (params.soulPrompt) {
     sections.push(params.soulPrompt.replace(STARTS_FRESH, GOES_ON));

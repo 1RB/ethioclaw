@@ -1,17 +1,17 @@
 {
-  "name": "ethioclaw",
+  "name": "claw.et",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A self-hostable personal AI agent with vector memory, Composio tools, and Telegram.",
+  "description": "A personal AI assistant you text like a friend. It works in your apps and asks before it changes anything.",
   "license": "MIT",
   "author": "Composio <sarah@composio.dev>",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ComposioHQ/trustclaw.git"
+    "url": "git+https://github.com/1RB/ethioclaw.git"
   },
-  "homepage": "https://github.com/ComposioHQ/trustclaw#readme",
-  "bugs": "https://github.com/ComposioHQ/trustclaw/issues",
+  "homepage": "https://github.com/1RB/ethioclaw#readme",
+  "bugs": "https://github.com/1RB/ethioclaw/issues",
   "keywords": [
     "ai-agent",
     "composio",
@@ -60,7 +60,6 @@
     "@trpc/server": "^11.0.0",
     "@ui-sdk/core": "0.1.0-beta.26",
     "@ui-sdk/react": "0.1.0-beta.26",
-    "@vercel/og": "^0.11.1",
     "ai": "^6.0.78",
     "better-auth": "^1.4.18",
     "class-variance-authority": "^0.7.1",

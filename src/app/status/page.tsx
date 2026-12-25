@@ -1,6 +1,6 @@
 import { type Metadata } from "next";
 import moment from "moment";
-import { EthioClawBrand } from "~/app/_components/ethioclaw-brand";
+import { SiteBrand } from "~/app/_components/site-brand";
 import { SiteFooter } from "~/app/_components/site-footer";
 import { getSystemStatus } from "~/lib/system-status";
 import { StatusRow } from "./_components/status-row";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "System status",
-  description: "Current state of the services EthioClaw depends on.",
+  description: "Current state of the services claw.et depends on.",
 };
 
 const SUMMARY = {
@@ -25,7 +25,7 @@ export default async function StatusPage() {
     <div className="flex min-h-dvh flex-col">
       <header className="border-border border-b">
         <div className="mx-auto flex h-16 max-w-6xl items-center px-5 md:px-8">
-          <EthioClawBrand size="md" logoLink="/" className="min-h-11" />
+          <SiteBrand size="md" logoLink="/" className="min-h-11" />
         </div>
       </header>
       <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-14 md:py-20">

@@ -21,9 +21,9 @@ export default async function AuthenticatedLayout({
   } catch {
     return (
       <ErrorDisplay
-        message="We're having trouble reaching our servers. Please check your connection and try again."
+        message="Can't reach the server. Check your connection and try again."
         onRetry="refresh"
-        retryText="Refresh Page"
+        retryText="Try again"
       />
     );
   }

@@ -1,4 +1,4 @@
-export const metadata = { title: { absolute: "EthioClaw" } };
+export const metadata = { title: { absolute: "claw.et" } };
 
 /** The layout shows the conversation, and creates the assistant if there is none. */
 export default function Page() {

@@ -1,9 +1,11 @@
 "use client";
 
+import { useStore } from "zustand";
 import { NotifyPrompt } from "../../notifications/notify-prompt";
 import { HoldHint } from "../actions/hold-hint";
 import { getIsWaiting } from "../store/get-is-waiting";
 import { useConversation } from "../store/use-conversation";
+import { workSignals } from "../store/work-signals";
 import { getNextStep } from "./get-next-step";
 import { NextSteps } from "./next-steps";
 import { useIsWriting } from "./use-is-writing";
@@ -21,9 +23,11 @@ export function ThreadFooter() {
       stopping !== null && !messages.some(({ id }) => id === stopping.replyId),
   );
   const isWaiting = useConversation(getIsWaiting);
+  const isGoingOn = useStore(workSignals, (state) => state.isGoingOn);
 
-  // The place of the dots, from the start. So a message sent moves the thread once.
-  if (!run && (isStopping || isWaiting)) {
+  // The place of the dots, from the start. So a message sent or a
+  // request approved moves the thread once.
+  if (!run && (isStopping || isWaiting || isGoingOn)) {
     return (
       <div className="flex h-13 items-center px-1 pt-3">
         {isStopping && (

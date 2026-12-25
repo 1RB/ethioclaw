@@ -15,6 +15,8 @@ const SAVE_AFTER_MS = 300;
 interface FirstMessageFieldProps {
   /** "large" for the hero of the landing page, "normal" where the composer stands. */
   size?: "normal" | "large";
+  /** Stands where Send will be while there is nothing to send, and leads to the field. */
+  invitation?: string;
   /** Focus it on arrival where there is a mouse. Never on touch. */
   shouldFocus?: boolean;
   /** Send leads to their conversation, where the text waits in the field. */
@@ -29,6 +31,7 @@ interface FirstMessageFieldProps {
  */
 export function FirstMessageField({
   size = "normal",
+  invitation,
   shouldFocus = false,
   isSignedIn = false,
   className,
@@ -36,6 +39,7 @@ export function FirstMessageField({
   useAccountPanel();
   const router = useRouter();
   const noticeId = useId();
+  const fieldId = useId();
   const isHydrated = useHydrated();
   const rootRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -44,6 +48,10 @@ export function FirstMessageField({
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [hasText, setHasText] = useState(false);
   const isLarge = size === "large";
+  const sendClass = cn(
+    "press bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-accent disabled:text-muted-foreground focus-visible:ring-ring relative my-1.5 flex size-9 shrink-0 items-center justify-center rounded-full outline-none after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-offset-2 [&_svg]:size-5",
+    isLarge && "my-1.5 size-11",
+  );
 
   const fit = () => {
     const root = rootRef.current;
@@ -127,7 +135,9 @@ export function FirstMessageField({
       <div className="glass rounded-field glass-focus flex items-end pr-1.5">
         <textarea
           ref={fieldRef}
-          aria-label="Message"
+          id={fieldId}
+          // With the words on the label, for whoever says them to get here
+          aria-label={invitation ? `${invitation}, message` : "Message"}
           aria-describedby={isSignedIn ? undefined : noticeId}
           placeholder="Message"
           autoCapitalize="sentences"
@@ -141,18 +151,28 @@ export function FirstMessageField({
             isLarge ? "py-3.5 text-lg" : "text-bubble py-3",
           )}
         />
-        <button
-          type="button"
-          aria-label="Send"
-          disabled={!isHydrated || !hasText}
-          onClick={submit}
-          className={cn(
-            "press bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-accent disabled:text-muted-foreground focus-visible:ring-ring relative my-1.5 flex size-9 shrink-0 items-center justify-center rounded-full outline-none after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-offset-2 [&_svg]:size-5",
-            isLarge && "my-1.5 size-11",
-          )}
-        >
-          <ArrowUp />
-        </button>
+        {invitation !== undefined && !hasText ? (
+          // Not a button, so that it works before this code has arrived
+          <label
+            data-send
+            htmlFor={fieldId}
+            className={cn(sendClass, "cursor-pointer")}
+          >
+            <span>{invitation}</span>
+            <ArrowUp aria-hidden />
+          </label>
+        ) : (
+          <button
+            data-send
+            type="button"
+            aria-label="Send"
+            disabled={!isHydrated || !hasText}
+            onClick={submit}
+            className={sendClass}
+          >
+            <ArrowUp />
+          </button>
+        )}
       </div>
     </div>
   );

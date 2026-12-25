@@ -1,4 +1,4 @@
-# Deploy EthioClaw for Dad + Friends
+# Deploy claw.et for Dad + Friends
 
 Prepped and ready. When you get home, this is a 10-minute deploy.
 
@@ -51,7 +51,7 @@ After first deploy, go to your project in the Vercel dashboard → Settings → 
 - `BETTER_AUTH_SECRET`
 - `COMPOSIO_API_KEY`
 - `CRON_SECRET`
-- `NEXT_PUBLIC_APP_URL` (set to your deployed URL, e.g. `https://ethioclaw-xyz.vercel.app`)
+- `NEXT_PUBLIC_APP_URL` (set to your deployed URL, e.g. `https://claw-xyz.vercel.app`)
 - `ANTHROPIC_API_KEY`
 - `REDIS_URL` (recommended if strangers can sign up, see Limits)
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` (optional)
@@ -129,7 +129,7 @@ Without these, "Forgot password?" is hidden, and someone who forgets theirs is l
 2. Add the DNS records it shows where your domain is managed, then press Verify. It can take from a few minutes to a day. Without a verified domain, Resend only delivers to your own address.
 3. Leave click tracking and open tracking off for that domain. Click tracking rewrites the link in the email, and the link is as good as a password for an hour.
 4. Under API Keys, make a key with "Sending access" only.
-5. Add `RESEND_API_KEY` and `EMAIL_FROM`, such as `EthioClaw <hello@mail.example.com>`, to your environment variables, then redeploy.
+5. Add `RESEND_API_KEY` and `EMAIL_FROM`, such as `claw.et <hello@mail.example.com>`, to your environment variables, then redeploy.
 
 The link goes to `NEXT_PUBLIC_APP_URL`, so that has to be the address people use. It works once, for an hour, and signs out every other device. One person gets at most 3 of these emails an hour. If none arrive, look for `[email]` in the logs.
 

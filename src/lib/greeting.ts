@@ -1,4 +1,4 @@
-export const DEFAULT_ASSISTANT_NAME = "EthioClaw";
+export const DEFAULT_ASSISTANT_NAME = "claw.et";
 
 /** The name can be saved as an empty text, too. */
 export function getAssistantName(name: string | null | undefined): string {
@@ -9,6 +9,6 @@ export function getAssistantName(name: string | null | undefined): string {
 export function greeting(name: string): string[] {
   return [
     `Hi, I'm ${name}, an AI assistant.`,
-    `What do you need a hand with? Write it as messy as you like, such as "call the bank before 4, tell Sam I can't make Friday". I'll ask before I send anything.`,
+    `Text me what you need. Messy is fine, like "call the bank before 4, tell Sam I can't make Friday". I'll ask before I send anything.`,
   ];
 }
