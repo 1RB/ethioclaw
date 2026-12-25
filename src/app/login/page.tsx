@@ -7,6 +7,7 @@ import { getStarter } from "~/lib/starters";
 import { auth } from "~/server/auth";
 import { db } from "~/server/clients/db";
 import { isEmailConfigured } from "~/server/email/is-email-configured";
+import { getHelloOrigin } from "~/server/hello/get-hello-origin";
 import { ErrorDisplay } from "~/components/core/error-display";
 
 interface PageProps {
@@ -14,6 +15,8 @@ interface PageProps {
     mode?: string | string[];
     /** A suggestion's key. It opens the account panel and never sends anything. */
     start?: string | string[];
+    /** Why signing in with hello didn't work out. The page has its own words for it. */
+    error?: string | string[];
   }>;
 }
 
@@ -54,14 +57,20 @@ export default async function Page({ searchParams }: PageProps) {
     // Non-fatal: without a count, default to signing in.
   }
 
-  const { mode, start } = await searchParams;
+  const { mode, start, error } = await searchParams;
   if (!firstTime && mode !== "register") {
-    return <SignInPage canResetPassword={isEmailConfigured()} />;
+    return (
+      <SignInPage
+        canResetPassword={isEmailConfigured()}
+        helloOrigin={getHelloOrigin()}
+      />
+    );
   }
 
   return (
     <GuestConversation
       start={getStarter(typeof start === "string" ? start : null)?.key ?? null}
+      isBackFromHello={error !== undefined && getHelloOrigin() !== null}
     />
   );
 }

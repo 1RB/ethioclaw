@@ -25,11 +25,13 @@ import { ConversationHeader } from "./conversation-header";
 import { getForgotText, getPanelText } from "./get-panel-text";
 import { glideIntoThread } from "./glide-into-thread";
 import { openConversation } from "./open-conversation";
+import { HelloSignIn } from "./hello-sign-in";
 import { PanelBack } from "./panel-back";
 import { PanelMotion } from "./panel-motion";
 import { ResetRequestForm } from "./reset-request-form";
 import { ResetSent } from "./reset-sent";
 import { useAccountRequest } from "./use-account-request";
+import { useHello } from "./use-hello";
 import { useForgotPassword } from "./use-forgot-password";
 import { warmConversation } from "./warm-conversation";
 
@@ -40,10 +42,13 @@ const nextFrame = () =>
   new Promise((resolve) => requestAnimationFrame(resolve));
 
 /**
- * Email and password over the page that asked for them. It is closed until
+ * hello, or email and password, over the page that asked for them. It is closed until
  * `openAccountPanel`, and stays open while that page becomes the conversation.
  */
-export function AccountPanel({ canResetPassword }: AccountPanelProps) {
+export function AccountPanel({
+  canResetPassword,
+  helloOrigin,
+}: AccountPanelProps) {
   const router = useRouter();
   const headingId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -68,12 +73,14 @@ export function AccountPanel({ canResetPassword }: AccountPanelProps) {
     else render();
   });
 
-  const { isBusy, submit, reset } = useAccountRequest((userId) => {
+  // Signing in from the header is no wish to send it
+  const isMeant = () =>
+    openedModeRef.current === "register" || mode === "register";
+
+  const hello = useHello(helloOrigin);
+  const request = useAccountRequest((userId) => {
     if (dialogRef.current?.open) {
-      // Signing in from the header is no wish to send it
-      const isMeant =
-        openedModeRef.current === "register" || mode === "register";
-      if (isMeant) confirmFirstMessage(userId);
+      if (isMeant()) confirmFirstMessage(userId);
       setIsArriving(true);
     } else {
       // Closed meanwhile, which takes back that wish
@@ -82,6 +89,7 @@ export function AccountPanel({ canResetPassword }: AccountPanelProps) {
     void backRef.current?.remove().then(() => openConversation(router));
   });
 
+  const isBusy = request.isBusy || hello.isOpening;
   const isBusyRef = useRef(isBusy);
   useEffect(() => {
     isBusyRef.current = isBusy;
@@ -150,7 +158,16 @@ export function AccountPanel({ canResetPassword }: AccountPanelProps) {
 
   const handleSubmit = (input: AccountInput) => {
     lowerKeyboard();
-    return submit(mode, input);
+    hello.clearError();
+    return request.submit(mode, input);
+  };
+
+  const handleHello = () => {
+    lowerKeyboard();
+    void hello.start({
+      mode: openedModeRef.current,
+      messageId: isMeant() ? (readFirstMessage()?.id ?? null) : null,
+    });
   };
 
   const handleClosed = () => {
@@ -172,7 +189,8 @@ export function AccountPanel({ canResetPassword }: AccountPanelProps) {
     }
     coverRef.current?.style.removeProperty("visibility");
     setIsArriving(false);
-    reset();
+    hello.reset();
+    request.reset();
   };
 
   const { isQuote, submitLabel, ...text } = getPanelText(mode, message);
@@ -260,8 +278,15 @@ export function AccountPanel({ canResetPassword }: AccountPanelProps) {
             </div>
             <div
               ref={scrollerRef}
-              className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] group-data-keyboard/panel:pb-1 group-data-short/panel:pb-3 md:px-5 md:pb-2"
+              className="flex min-h-0 flex-col overflow-y-auto overscroll-contain px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] group-data-keyboard/panel:pb-1 group-data-short/panel:pb-3 md:px-5 md:pb-2"
             >
+              {forgot.step === null && !isArriving && (
+                <HelloSignIn
+                  hello={hello}
+                  isDisabled={isBusy}
+                  onStart={handleHello}
+                />
+              )}
               {forgot.step === null && (
                 <AccountForm
                   key={formKey}

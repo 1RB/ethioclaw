@@ -12,6 +12,8 @@ export interface AccountPanelHandle {
 export interface AccountPanelProps {
   /** Whether this app can send email. */
   canResetPassword: boolean;
+  /** See `getHelloOrigin`. */
+  helloOrigin: string | null;
 }
 
 let panel: ComponentType<AccountPanelProps> | null = null;

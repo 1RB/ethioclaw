@@ -1,8 +1,9 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
-import { username } from "better-auth/plugins";
+import { genericOAuth, username } from "better-auth/plugins";
 import { after } from "next/server";
+import { z } from "zod";
 import { db } from "~/server/clients/db";
 import { env } from "~/env";
 import { isRedisConfigured } from "./clients/redis";
@@ -10,7 +11,20 @@ import { endOutdatedSession } from "./email/end-outdated-session";
 import { finishPasswordReset } from "./email/finish-password-reset";
 import { isEmailConfigured } from "./email/is-email-configured";
 import { sendResetLink } from "./email/send-reset-link";
+import { getHelloUser } from "./hello/get-hello-user";
+import { HELLO_DISCOVERY_URL } from "./hello/hello-provider";
+import { prepareAccount } from "./hello/prepare-account";
+import { returnFromHello } from "./hello/return-from-hello";
 import { rateLimitStorage } from "./rate-limit-storage";
+
+const answer = z.object({ status: z.number() });
+
+/** An error, or the status of a refused request. Never what was typed or sent. */
+function describeDetail(detail: unknown): Array<Error | string> {
+  if (detail instanceof Error) return [detail];
+  const refused = answer.safeParse(detail);
+  return refused.success ? [`status ${refused.data.status}`] : [];
+}
 
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
@@ -33,14 +47,19 @@ export const auth = betterAuth({
     // What comes with some of them is the email address that was typed
     log: (level, message, ...details: unknown[]) => {
       const log = level === "error" ? console.error : console.warn;
-      log(
-        `[auth] ${message}`,
-        ...details.filter((detail) => detail instanceof Error),
-      );
+      log(`[auth] ${message}`, ...details.flatMap(describeDetail));
     },
   },
   database: prismaAdapter(db, { provider: "postgresql" }),
-  databaseHooks: { session: { create: { after: endOutdatedSession } } },
+  databaseHooks: {
+    session: { create: { after: endOutdatedSession } },
+    account: { create: { before: prepareAccount } },
+  },
+  account: { updateAccountOnSignIn: false },
+  hooks: { before: returnFromHello },
+  onAPIError: { errorURL: `${env.NEXT_PUBLIC_APP_URL}/login` },
+  // hello joins an account by its email and in no other way
+  disabledPaths: ["/oauth2/link", "/link-social"],
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,
@@ -63,6 +82,24 @@ export const auth = betterAuth({
         return /^[a-zA-Z0-9_-]+$/.test(username);
       },
     }),
+    ...(env.HELLO_CLIENT_ID && env.HELLO_CLIENT_SECRET
+      ? [
+          genericOAuth({
+            config: [
+              {
+                providerId: "hello",
+                discoveryUrl: HELLO_DISCOVERY_URL,
+                clientId: env.HELLO_CLIENT_ID,
+                clientSecret: env.HELLO_CLIENT_SECRET,
+                authentication: "basic",
+                pkce: true,
+                scopes: ["openid", "profile", "email"],
+                getUserInfo: getHelloUser,
+              },
+            ],
+          }),
+        ]
+      : []),
     nextCookies(),
   ],
   session: {
@@ -98,6 +135,8 @@ export const auth = betterAuth({
     ...(isRedisConfigured() && { customStorage: rateLimitStorage }),
   },
   advanced: {
+    // As long as the sign-in itself is good for. Making an account at hello takes a while
+    cookies: { state: { attributes: { maxAge: 10 * 60 } } },
     // Emails. An answer that waited for one would tell who has an account
     backgroundTasks: { handler: (task) => after(task) },
     ipAddress: {

@@ -1,5 +1,6 @@
 import { type Metadata } from "next";
 import { LegalLayout } from "~/app/_components/legal-layout";
+import { isHelloConfigured } from "~/server/hello/is-hello-configured";
 import { isEmailConfigured } from "~/server/email/is-email-configured";
 
 export const metadata: Metadata = {
@@ -24,6 +25,13 @@ export default function PrivacyPage() {
         your device. Passwords are hashed using industry-standard cryptographic functions. We do not store
         plaintext passwords.
       </p>
+      {isHelloConfigured() && (
+        <p>
+          If you continue with hello instead, hello.et tells us your name or username, your
+          email address, your picture and an ID that it only uses for EthioClaw. We don&apos;t keep
+          the picture, and we never see your hello password.
+        </p>
+      )}
       {isEmailConfigured() && (
         <p>
           If you forget your password, we email you a link to choose a new one. Resend, the service

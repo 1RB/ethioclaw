@@ -2,7 +2,13 @@
 
 import { useEffect } from "react";
 import { leaveAccountPanel } from "~/components/account/account-panel-store";
-import { clearFirstMessage, resolveFirstMessage } from "~/lib/first-message";
+import { showActionToast } from "~/components/core/toast-notifications";
+import {
+  clearFirstMessage,
+  confirmFirstMessageFromAddress,
+  resolveFirstMessage,
+} from "~/lib/first-message";
+import { takeJoined } from "~/lib/joined-cookie";
 import { focusComposer } from "../composer/composer-focus";
 import { conversationStore } from "../store/conversation-store";
 import { useConversation } from "../store/use-conversation";
@@ -30,12 +36,26 @@ export function useFirstMessage(
   const hasFailed = useConversation((state) => state.error !== null);
 
   useEffect(() => {
+    const joined = takeJoined();
+    if (!joined) return;
+    showActionToast({
+      message:
+        joined === "done"
+          ? "Sign in with hello from now on. To keep others out, your password ended, apps and Telegram were disconnected, and scheduled tasks were paused."
+          : "Sign in with hello from now on. To keep others out, your password ended, Telegram was disconnected, and scheduled tasks were paused. Some apps may still be connected, so check them.",
+      action: "Got it",
+      onAction: () => undefined,
+    });
+  }, []);
+
+  useEffect(() => {
     if (isLoading) return;
     // The thread says so and can try again. The message waits for that.
     if (hasFailed) {
       void leaveAccountPanel();
       return;
     }
+    confirmFirstMessageFromAddress(userId);
     const { messages, hasOlder } = conversationStore.getState();
     const step = resolveFirstMessage({
       userId,

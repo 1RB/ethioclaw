@@ -3,6 +3,11 @@ import type { SendAction } from "~/server/api/routers/conversation/send-message.
 import { getStarter, type StarterKey } from "./starters";
 
 const KEY = "ethioclaw:first-message";
+/**
+ * In the address that hello leads back to, with the id of the message they
+ * pressed Send for. Only this browser knows that id, so it is their wish.
+ */
+export const SEND_FIRST_PARAM = "send";
 const MAX_AGE_MS = 60 * 60_000;
 
 const firstMessage = z.object({
@@ -63,6 +68,16 @@ export function readFirstMessage(): FirstMessage | null {
   return null;
 }
 
+/** True if another page has used it since. The browser can bring an old page back. */
+export function isFirstMessageStale(): boolean {
+  if (!memory) return false;
+  try {
+    return sessionStorage.getItem(KEY) === null;
+  } catch {
+    return false;
+  }
+}
+
 /** The words that would be sent: those of the suggestion, or what they typed. */
 export function getFirstMessageText({ text, start }: FirstMessage): string {
   return (getStarter(start)?.text ?? text).trim();
@@ -101,6 +116,16 @@ export function confirmFirstMessage(userId: string): void {
   if (message) write({ ...message, confirmedFor: userId, at: Date.now() });
 }
 
+/** The same after signing in with hello, which leads to a new page. */
+export function confirmFirstMessageFromAddress(userId: string): void {
+  const url = new URL(window.location.href);
+  const id = url.searchParams.get(SEND_FIRST_PARAM);
+  if (id === null) return;
+  url.searchParams.delete(SEND_FIRST_PARAM);
+  window.history.replaceState(window.history.state, "", url);
+  if (readFirstMessage()?.id === id) confirmFirstMessage(userId);
+}
+
 /**
  * For when the panel is closed, and before signing in anywhere else. What they
  * typed stays, a tapped suggestion doesn't.
@@ -109,7 +134,13 @@ export function cancelFirstMessage(): void {
   const message = readFirstMessage();
   if (!message) return;
   if (message.text.trim()) {
-    write({ ...message, start: null, confirmedFor: null });
+    // A new id, so that a sign-in with hello that goes on doesn't send it
+    write({
+      ...message,
+      id: crypto.randomUUID(),
+      start: null,
+      confirmedFor: null,
+    });
   } else {
     clearFirstMessage();
   }

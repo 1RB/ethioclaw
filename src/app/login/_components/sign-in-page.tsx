@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AccountForm } from "~/components/account/account-form";
 import { AccountPage } from "~/components/account/account-page";
+import { HelloSignIn } from "~/components/account/hello-sign-in";
 import { openConversation } from "~/components/account/open-conversation";
 import { ResetRequestForm } from "~/components/account/reset-request-form";
 import { ResetSent } from "~/components/account/reset-sent";
 import { useAccountRequest } from "~/components/account/use-account-request";
+import { useHello } from "~/components/account/use-hello";
 import {
   useForgotPassword,
   type ForgotStep,
@@ -25,13 +27,16 @@ const LINK =
 
 interface SignInPageProps {
   canResetPassword: boolean;
+  /** See `getHelloOrigin`. */
+  helloOrigin: string | null;
 }
 
 /** Signing in without a message to send. */
-export function SignInPage({ canResetPassword }: SignInPageProps) {
+export function SignInPage({ canResetPassword, helloOrigin }: SignInPageProps) {
   const router = useRouter();
   const contentRef = useRef<HTMLDivElement>(null);
   const { isBusy, submit } = useAccountRequest(() => openConversation(router));
+  const hello = useHello(helloOrigin);
   const forgot = useForgotPassword();
   const { step } = forgot;
 
@@ -39,14 +44,25 @@ export function SignInPage({ canResetPassword }: SignInPageProps) {
     <AccountPage title={step ? FORGOT_TITLES[step] : "Sign in"}>
       <div ref={contentRef}>
         {step === null && (
+          <HelloSignIn
+            hello={hello}
+            isDisabled={isBusy}
+            onStart={() => {
+              cancelFirstMessage();
+              void hello.start({ mode: "sign_in", messageId: null });
+            }}
+          />
+        )}
+        {step === null && (
           <AccountForm
             mode="sign_in"
             submitLabel="Sign in"
-            isBusy={isBusy}
+            isBusy={isBusy || hello.isOpening}
             defaultLogin={forgot.login}
             onSubmit={(input) => {
               // Nobody pressed Send here, so it waits in the field
               cancelFirstMessage();
+              hello.clearError();
               return submit("sign_in", input);
             }}
             onForgotPassword={canResetPassword ? forgot.start : undefined}

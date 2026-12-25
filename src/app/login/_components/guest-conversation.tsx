@@ -16,15 +16,19 @@ import { cn } from "~/lib/utils";
 interface GuestConversationProps {
   /** A suggestion that was picked on the page before. It opens the panel. */
   start: StarterKey | null;
+  /** They come back from hello without having signed in. It opens the panel. */
+  isBackFromHello: boolean;
 }
 
 /** The conversation before there is an account: write first, sign up to send it. */
-export function GuestConversation({ start }: GuestConversationProps) {
+export function GuestConversation({
+  start,
+  isBackFromHello,
+}: GuestConversationProps) {
   useEffect(() => {
-    if (!start) return;
-    saveFirstMessage({ start });
-    openAccountPanel();
-  }, [start]);
+    if (start) saveFirstMessage({ start });
+    if (start || isBackFromHello) openAccountPanel();
+  }, [start, isBackFromHello]);
 
   return (
     <KeyboardShell>

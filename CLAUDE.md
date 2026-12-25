@@ -8,7 +8,7 @@ TrustClaw - a self-hostable personal AI agent with vector memory, Composio tools
 
 - **Framework:** [Next.js 15](https://nextjs.org/docs/15/) (App Router)
 - **Styling:** [Tailwind CSS](https://tailwindcss.com/docs) + [shadcn/ui](https://ui.shadcn.com/docs/)
-- **Auth:** [Better Auth](https://www.better-auth.com/) with email and password. Accounts from before that can sign in with their username.
+- **Auth:** [Better Auth](https://www.better-auth.com/) with email and password, or hello.et. Accounts from before that can sign in with their username.
 - **Server:** [tRPC](https://trpc.io/docs/) for all backend logic
 - **Date/Time:** [moment.js](https://momentjs.com/docs/) for all date formatting and parsing
 
@@ -30,7 +30,8 @@ This dashboard uses a **single tRPC backend** running within Next.js. Auth is ha
 - Server config at `src/server/auth.ts`
 - Route handler at `src/app/api/auth/[...all]/route.ts`
 - Client module at `src/clients/auth/react.tsx` (exports `authClient` from `better-auth/react`)
-- Email and password via Better Auth (no OAuth providers). The username plugin stays for older accounts: new ones have no username
+- Email and password via Better Auth. The username plugin stays for older accounts: new ones have no username
+- "Continue with hello" (`src/server/hello/`) is on when `HELLO_CLIENT_ID` and `HELLO_CLIENT_SECRET` are set. Emails here are never checked, so `secureUnprovenAccount` ends every way into an account, and whatever acts on its own, before hello joins it. Anything new of that kind has to end there too. No hello token is stored. The first message comes back through `?send=<its id>`
 - Session model: `{ user, session }` (no org/project)
 - A forgotten password is reset by email (`src/server/email/`, `/reset-password`), only if `RESEND_API_KEY` and `EMAIL_FROM` are set. Never let an answer, its timing or a log tell who has an account
 

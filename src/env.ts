@@ -53,6 +53,10 @@ export const env = createEnv({
     RESEND_API_KEY: z.string().optional(),
     EMAIL_FROM: z.string().optional(),
 
+    // "Continue with hello" (optional - the button is hidden unless both are set)
+    HELLO_CLIENT_ID: z.string().optional(),
+    HELLO_CLIENT_SECRET: z.string().optional(),
+
     // Cron auth. Required in production so unauthenticated callers can't hit
     // /api/cron/* endpoints. Vercel auto-injects this when crons are configured
     // in vercel.json; the trustclaw deploy CLI also generates one on first deploy.
@@ -81,6 +85,8 @@ export const env = createEnv({
     VAPID_SUBJECT: process.env.VAPID_SUBJECT,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     EMAIL_FROM: process.env.EMAIL_FROM,
+    HELLO_CLIENT_ID: process.env.HELLO_CLIENT_ID,
+    HELLO_CLIENT_SECRET: process.env.HELLO_CLIENT_SECRET,
 
     // Client URL resolution:
     //  - dev: derive from PORT so `PORT=3001 pnpm dev` just works

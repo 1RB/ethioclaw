@@ -61,7 +61,7 @@ Embeddings, for memory, go through Vercel AI Gateway and need no key.
 - 3-layer context management (pruning, memory flush, summarization compaction) so conversations can run indefinitely
 - 1000+ Composio tool integrations (Gmail, GitHub, Slack, Notion, Linear, Calendar, Drive, Stripe, HubSpot, …) gated by the user's connected accounts
 - Cron-scheduled agent runs for recurring tasks
-- Email and password login via Better Auth
+- Email and password login via Better Auth, or [hello](https://hello.et)
 
 ---
 
@@ -164,6 +164,7 @@ For Telegram, point your bot's webhook at `<NEXT_PUBLIC_APP_URL>/api/telegram-we
 | `CRON_SECRET` | Auth for `/api/cron/*` routes (auto-injected on Vercel) |
 | `REDIS_URL` _(optional)_ | Resumable streams, and sign-in limits that hold across processes |
 | `RESEND_API_KEY`, `EMAIL_FROM` _(optional)_ | Emails a link when someone forgot their password, see `DEPLOY.md` |
+| `HELLO_CLIENT_ID`, `HELLO_CLIENT_SECRET` _(optional)_ | "Continue with hello", see `DEPLOY.md` |
 | `AI_DAILY_LIMIT_PER_USER_USD` _(optional)_ | What one person's model calls may cost in a day, in estimated US dollars. Default 1 |
 | `AI_DAILY_LIMIT_NEW_USER_USD` _(optional)_ | The same for an account in its first 7 days, so that throwaway accounts can't use up everyone's limit as easily. Default 0.25 |
 | `AI_DAILY_LIMIT_TOTAL_USD` _(optional)_ | The same for everyone together. Default 15 |

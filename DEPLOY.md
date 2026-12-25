@@ -57,6 +57,7 @@ After first deploy, go to your project in the Vercel dashboard → Settings → 
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` (optional)
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (optional, for notifications)
 - `RESEND_API_KEY`, `EMAIL_FROM` (optional, so that people can reset a forgotten password)
+- `HELLO_CLIENT_ID`, `HELLO_CLIENT_SECRET` (optional, for "Continue with hello")
 
 Then redeploy:
 
@@ -131,6 +132,17 @@ Without these, "Forgot password?" is hidden, and someone who forgets theirs is l
 5. Add `RESEND_API_KEY` and `EMAIL_FROM`, such as `EthioClaw <hello@mail.example.com>`, to your environment variables, then redeploy.
 
 The link goes to `NEXT_PUBLIC_APP_URL`, so that has to be the address people use. It works once, for an hour, and signs out every other device. One person gets at most 3 of these emails an hour. If none arrive, look for `[email]` in the logs.
+
+## If You Want "Continue with hello"
+
+[hello](https://hello.et) is an account people can use in several apps. Signing in with it needs no new password.
+
+1. Set `NEXT_PUBLIC_APP_URL` to the address people use. hello leads back to that one address only, so the button is hidden on any other.
+2. Signed in to hello, open https://app.hello.et/developers/new. The landing address is `<NEXT_PUBLIC_APP_URL>/api/auth/oauth2/callback/hello` and the sign-out address is `<NEXT_PUBLIC_APP_URL>/api/hello/backchannel`.
+3. Add the app's ID and secret to your environment variables as `HELLO_CLIENT_ID` and `HELLO_CLIENT_SECRET`, then redeploy.
+4. Finish the domain check there and send the app for review. Until it is approved, only its developer and testers can sign in.
+
+hello has to have checked the email address, or the sign-in is refused. Someone who already has an account with that address gets into it. Nobody checks addresses here, so that account might have been made by someone else. Unless a password reset has proven the address before, joining ends its password, every session, a linked Telegram chat and notifications, disconnects its apps, pauses its scheduled tasks and turns approvals back on. The messages stay, and the app tells them what ended. Signing out of hello, or disconnecting the app there, signs them out here on every device. If a sign-in fails, look for `[hello]` and `[auth]` in the logs. `[auth]` with `status 401` means that hello refused the ID or the secret.
 
 ## Testing
 
