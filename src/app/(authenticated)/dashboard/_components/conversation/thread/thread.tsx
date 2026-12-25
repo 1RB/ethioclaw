@@ -57,9 +57,6 @@ export function Thread({ assistantName }: { assistantName: string }) {
   // Whoever answers has read them
   if (newId && getRow(lastId)?.message.delivery) setNewId(null);
 
-  const hasWrittenNothing =
-    !hasOlder && !ids.some((id) => getRow(id)?.message.role === "user");
-
   // How much has come in below since the end was last in sight
   const [seenId, setSeenId] = useState<string>();
   if (isAtEnd && seenId !== lastId) setSeenId(lastId);
@@ -198,10 +195,9 @@ export function Thread({ assistantName }: { assistantName: string }) {
                   id={id}
                   isLast={id === lastId}
                   startsNew={id === newId}
-                  isHello={hasWrittenNothing && id === ids[0]}
                 />
               ))}
-              <ThreadFooter />
+              <ThreadFooter hasFreeLine={hasFreeLine} />
             </div>
           </div>
         </div>

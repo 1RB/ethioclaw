@@ -13,7 +13,12 @@ export function ApprovalHeader({ app, title, isEdited }: ApprovalHeaderProps) {
       <p className="text-muted-foreground text-detail flex items-center gap-2">
         <AppIcon app={app} />
         <span className="truncate">{app.name}</span>
-        {isEdited && <span className="ml-auto shrink-0">Edited by you</span>}
+        {/* The actions of the message come to this corner under a mouse */}
+        {isEdited && (
+          <span className="ml-auto shrink-0 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within/bubble:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/bubble:opacity-0">
+            Edited by you
+          </span>
+        )}
       </p>
       <h3 className="text-card-title mt-2 tracking-normal text-pretty break-words">
         {title}

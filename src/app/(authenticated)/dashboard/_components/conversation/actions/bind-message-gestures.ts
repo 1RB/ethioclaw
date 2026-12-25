@@ -8,7 +8,7 @@ import { hasReducedMotion } from "../thread/glide";
 
 const HOLD_MS = 400;
 /** The bubble only gives way once it's more than a tap. */
-const PRESS_MS = 100;
+const PRESS_MS = 50;
 const TOLERANCE = 10;
 /** Swipes that start here belong to iOS's own way back. */
 const EDGE = 24;

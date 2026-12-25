@@ -36,7 +36,12 @@ export function useMenuAction() {
   const removeMessage = useRemoveMessage();
 
   return useCallback(
-    (action: MenuAction, message: ThreadItem, target: BubbleTarget) => {
+    (
+      action: MenuAction,
+      message: ThreadItem,
+      target: BubbleTarget,
+      lifted?: DOMRect,
+    ) => {
       const { id } = message;
       switch (action) {
         case "answer":
@@ -52,7 +57,7 @@ export function useMenuAction() {
           discard(id);
           return;
         case "reply":
-          startReply(target);
+          startReply(target, lifted);
           return;
         case "edit":
           startEdit(id);

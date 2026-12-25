@@ -9,6 +9,7 @@ import { splitBubbles } from "~/server/api/routers/conversation/split-bubbles";
 import type { ThreadToolPart } from "~/server/api/routers/conversation/thread-message";
 import { getConnectionData } from "../../tool-results/connections/schema";
 import type { ThreadItem } from "../contract";
+import { getApprovalIds } from "./get-approval-ids";
 import { toToolEntry } from "./to-tool-entry";
 
 /** One thing a reply shows, in order. `key` is unique within the reply. */
@@ -41,8 +42,6 @@ export type ReplyBlock = { key: string } & (
   | { type: "receipt"; text: string; isFailed: boolean }
 );
 
-const held = z.object({ approvalId: z.string() });
-const crew = z.object({ waitingForApproval: z.array(held) });
 const savedPanel = z.object({
   saved: z.literal(true),
   panelId: z.string(),
@@ -52,17 +51,6 @@ const savedToDo = z.object({
   saved: z.literal(true),
   suggestionId: z.string().nullable().catch(null),
 });
-
-function getApprovalIds({ toolName, output }: ThreadToolPart): string[] {
-  if (toolName === "delegate") {
-    const parsed = crew.safeParse(output);
-    return parsed.success
-      ? parsed.data.waitingForApproval.map(({ approvalId }) => approvalId)
-      : [];
-  }
-  const parsed = held.safeParse(output);
-  return parsed.success ? [parsed.data.approvalId] : [];
-}
 
 /** What a call leaves in the thread to see or act on. */
 function getToolBlocks(part: ThreadToolPart): ReplyBlock[] {

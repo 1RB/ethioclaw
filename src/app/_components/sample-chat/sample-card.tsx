@@ -3,19 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ApprovalButtons,
-  OK_BUTTON,
+  EditButtons,
 } from "~/app/(authenticated)/dashboard/_components/approval/approval-buttons";
 import { ApprovalField } from "~/app/(authenticated)/dashboard/_components/approval/approval-field";
 import { ApprovalHeader } from "~/app/(authenticated)/dashboard/_components/approval/approval-header";
 import { ApprovalStateLine } from "~/app/(authenticated)/dashboard/_components/approval/approval-state";
 import { GuardedButtons } from "~/app/(authenticated)/dashboard/_components/approval/guarded-buttons";
-import { CatPerch } from "~/components/cat/cat-perch";
-import { Button } from "~/components/ui/button";
+import {
+  CardPart,
+  RequestCard,
+} from "~/app/(authenticated)/dashboard/_components/approval/request-card";
+import type { CardCatState } from "~/components/cat/card-cat";
 import { Textarea } from "~/components/ui/textarea";
-import { cn } from "~/lib/utils";
 import type { CardItem } from "./chat-state";
-import { getCardCat } from "./get-card-cat";
 import { CARDS, type CardStatus } from "./sample-script";
+import { SETTLE_MS } from "./use-sample-chat";
 
 interface SampleCardProps {
   item: CardItem;
@@ -25,10 +27,23 @@ interface SampleCardProps {
   onDecide: (isApproved: boolean, body: string) => void;
 }
 
+/** In the app a no takes at least this long too, and the cat lets go meanwhile. */
+const SKIP_MS = 140;
+const PLEASED_MS = 150;
+
 const STOPPED: Partial<Record<CardStatus, string>> = {
   skipped: "Skipped",
   withdrawn: "Withdrawn, you changed your message",
   replaced: "Replaced",
+};
+
+const CATS: Record<CardStatus, CardCatState> = {
+  pending: "waiting",
+  working: "letting-go",
+  done: "done",
+  skipped: "skipped",
+  withdrawn: "skipped",
+  replaced: "skipped",
 };
 
 const toField = (label: string, value: string) => ({
@@ -38,26 +53,43 @@ const toField = (label: string, value: string) => ({
   leaves: [],
 });
 
-/** The app's approval card and its cat, from waiting until it was sent, skipped or replaced. */
+/** The app's approval card with its cat, from waiting until it was sent, skipped or replaced. */
 export function SampleCard({
   item,
   isNew,
-  isEditing,
+  isEditing: wantsEdit,
   onEdit,
   onDecide,
 }: SampleCardProps) {
   const { card, status, body } = item;
   const { app, title, fields, verb, done } = CARDS[card];
   const [draft, setDraft] = useState(body);
-  const cardRef = useRef<HTMLElement>(null);
+  const [isSkipping, setIsSkipping] = useState(false);
+  const [wasEdited, setWasEdited] = useState(false);
+  const [isPleased, setIsPleased] = useState(false);
   const editRef = useRef<HTMLButtonElement>(null);
   const isPending = status === "pending";
-  const isOpen = isPending || status === "working";
+  const isWorking = status === "working";
+  const isOpen = isPending || isWorking;
+  const getCat = (): CardCatState => {
+    if (isPending && isSkipping) return "skipping";
+    return isWorking && isPleased ? "pleased" : CATS[status];
+  };
+  const isEditing = wantsEdit && isPending;
+  const wasDecidedHere = status === "done" || status === "skipped";
   const stopped = STOPPED[status];
+  if (isEditing && !wasEdited) setWasEdited(true);
 
-  const decide = (isApproved: boolean) => {
-    cardRef.current?.focus({ preventScroll: true });
-    onDecide(isApproved, isApproved ? draft : body);
+  // As in the app, the cat is pleased right before the card closes
+  useEffect(() => {
+    if (!isWorking) return;
+    const timer = setTimeout(() => setIsPleased(true), SETTLE_MS - PLEASED_MS);
+    return () => clearTimeout(timer);
+  }, [isWorking]);
+
+  const skip = () => {
+    setIsSkipping(true);
+    setTimeout(() => onDecide(false, body), SKIP_MS);
   };
 
   const wasEditingRef = useRef(false);
@@ -68,79 +100,76 @@ export function SampleCard({
     wasEditingRef.current = isEditing;
   }, [isEditing, isPending]);
 
+  const mode = isEditing ? "edit" : "decide";
+  const buttons = {
+    verb,
+    deciding: isSkipping
+      ? ("deny" as const)
+      : isPending
+        ? null
+        : ("approve" as const),
+    onApprove: () => onDecide(true, draft),
+  };
+
   return (
     <div className="my-1.5 w-full">
-      <CatPerch {...getCardCat(item, isEditing)} hasEntrance={isNew} />
-      <article
-        ref={cardRef}
-        tabIndex={-1}
-        aria-label={title}
-        className={cn(
-          "border-border bg-card rounded-panel @container w-full min-w-0 border p-4 outline-none",
-          isNew && "animate-bubble-in",
-          // For the paw
-          isOpen && "pt-6",
-        )}
+      <RequestCard
+        title={title}
+        shape={isOpen ? mode : "decided"}
+        isAnswer={wasDecidedHere || (isOpen && wasEdited)}
+        cat={getCat()}
+        hasEntrance={isNew}
+        isDecidedHere={wasDecidedHere}
       >
-        <ApprovalHeader
-          app={app}
-          title={title}
-          isEdited={item.isEdited || (isPending && draft !== body)}
-        />
+        <CardPart key="header">
+          <ApprovalHeader
+            app={app}
+            title={title}
+            isEdited={item.isEdited || (isPending && draft !== body)}
+          />
+        </CardPart>
         {isOpen ? (
           <>
-            <dl className="mt-4 space-y-2.5">
-              {fields.map(({ label, value }) => (
-                <ApprovalField key={label} {...toField(label, value)} />
-              ))}
-              {isEditing && isPending ? (
-                <div>
-                  <dt className="text-muted-foreground text-detail">Body</dt>
-                  <dd>
-                    <Textarea
-                      autoFocus
-                      aria-label="Body"
-                      rows={3}
-                      value={draft}
-                      onChange={({ target }) => setDraft(target.value)}
-                      className="mt-1 resize-none text-base"
-                    />
-                  </dd>
-                </div>
-              ) : (
-                body && <ApprovalField {...toField("Body", draft)} />
-              )}
-            </dl>
+            <CardPart key={`${mode} fields`} className="mt-4">
+              <dl className="space-y-2.5">
+                {fields.map(({ label, value }) => (
+                  <ApprovalField key={label} {...toField(label, value)} />
+                ))}
+                {isEditing ? (
+                  <div>
+                    <dt className="text-muted-foreground text-detail">Body</dt>
+                    <dd>
+                      <Textarea
+                        autoFocus
+                        aria-label="Body"
+                        rows={3}
+                        value={draft}
+                        onChange={({ target }) => setDraft(target.value)}
+                        className="mt-1 resize-none text-base"
+                      />
+                    </dd>
+                  </div>
+                ) : (
+                  body && <ApprovalField {...toField("Body", draft)} />
+                )}
+              </dl>
+            </CardPart>
             <GuardedButtons
-              key={isEditing ? "edit" : "decide"}
+              key={`${mode} buttons`}
               className="mt-3 flex flex-wrap items-center gap-2"
             >
-              {isEditing && isPending ? (
-                <>
-                  <Button
-                    variant="ghost"
-                    size="touch"
-                    onClick={() => {
-                      setDraft(body);
-                      onEdit(false);
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    size="touch"
-                    className={cn(OK_BUTTON, "min-w-0 flex-1")}
-                    onClick={() => decide(true)}
-                  >
-                    {verb}
-                  </Button>
-                </>
+              {isEditing ? (
+                <EditButtons
+                  {...buttons}
+                  onCancel={() => {
+                    setDraft(body);
+                    onEdit(false);
+                  }}
+                />
               ) : (
                 <ApprovalButtons
-                  verb={verb}
-                  deciding={isPending ? null : "approve"}
-                  onApprove={() => decide(true)}
-                  onSkip={() => decide(false)}
+                  {...buttons}
+                  onSkip={skip}
                   onEdit={body ? () => onEdit(true) : undefined}
                   editRef={editRef}
                 />
@@ -148,12 +177,15 @@ export function SampleCard({
             </GuardedButtons>
           </>
         ) : (
-          <ApprovalStateLine
-            kind={stopped ? "stopped" : "done"}
-            text={stopped ?? done}
-          />
+          <CardPart key="outcome">
+            <ApprovalStateLine
+              kind={stopped ? "stopped" : "done"}
+              text={stopped ?? done}
+              draws={wasDecidedHere}
+            />
+          </CardPart>
         )}
-      </article>
+      </RequestCard>
     </div>
   );
 }

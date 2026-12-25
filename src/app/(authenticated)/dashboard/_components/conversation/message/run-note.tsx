@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
-import { Spinner } from "~/components/ui/spinner";
 import { useConversationActions } from "../store/use-conversation-actions";
 import type { RunNote as Note } from "./get-run-note";
 
@@ -42,7 +41,6 @@ export function RunNote({ replyId, note }: RunNoteProps) {
           disabled={isRetrying}
           onClick={() => void handleRetry()}
         >
-          {isRetrying && <Spinner />}
           {note.action}
         </Button>
       )}

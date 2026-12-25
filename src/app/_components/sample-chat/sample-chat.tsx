@@ -16,7 +16,8 @@ const FIRST_NEW_ID = INITIAL_STATE.nextId;
 
 /** A conversation to play. It is scripted: nothing here talks to a server. */
 export function SampleChat({ className }: { className?: string }) {
-  const { items, phase, label, lines, isWaiting, dispatch } = useSampleChat();
+  const { items, phase, label, lines, isWaiting, isAnswering, dispatch } =
+    useSampleChat();
   const [menu, setMenu] = useState<{
     id: number;
     place: "above" | "below";
@@ -42,6 +43,7 @@ export function SampleChat({ className }: { className?: string }) {
     me: newestFirst.find((item) => item.kind === "me" && !item.isUnsent)?.id,
     them: newestFirst.find(({ kind }) => kind === "them")?.id,
   };
+  const endsWithCard = items.at(-1)?.kind === "card";
   const hasOpenCard = items.some(
     (item) => item.kind === "card" && item.status === "pending",
   );
@@ -149,9 +151,11 @@ export function SampleChat({ className }: { className?: string }) {
                   );
               }
             })}
-            {phase !== "idle" && (
-              <div className="pt-2.5">
-                <SampleWorking label={label} />
+            {/* The place of the dots, from the start. So a message moves the
+                thread once, and an answered card stays under the finger */}
+            {(isAnswering || endsWithCard) && (
+              <div className="h-12.5 pt-2.5">
+                {phase !== "idle" && <SampleWorking label={label} />}
               </div>
             )}
           </div>

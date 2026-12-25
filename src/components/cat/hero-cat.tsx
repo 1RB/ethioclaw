@@ -1,103 +1,91 @@
-import type { ReactNode } from "react";
-import { CAT } from "./cat-shapes";
+"use client";
+
+import { useRef, type CSSProperties } from "react";
+import { cn } from "~/lib/utils";
+import { CatFace } from "./cat-face";
+import { CatPaws } from "./cat-paws";
+import { CAT, INK } from "./cat-shapes";
+import { useBlink } from "./use-blink";
 
 /** Far past any screen: the picture isn't cut off, the page is its frame. */
 const FAR = 4000;
+const BODY = 56;
+/** How far the colour goes down on a dark page, where the paws would be lost. */
+const FOLD = 27;
 
 interface HeroCatProps {
   width: number;
-  height: number;
-  /** Where the head is. */
-  x: number;
-  y: number;
-  /** From one row of the body to the next, and how many there are. */
-  rowHeight: number;
-  rows: number;
-  /** The end of the body in the last row, on the page of the drawing. */
-  end: number;
+  /** The edge it lies on, which is the lower edge of the picture. */
+  floor: number;
   scale: number;
+  /** Between the two rows of the body. */
+  gap: number;
+  /** The middle of the head, and where the upper row turns into the rump. */
+  headX: number;
+  rumpX: number;
+  /** Left out if the words are not part of the drawing. */
+  text?: { x: number; size: number };
+  /** Which way the field is, seen from the head. */
+  gazeX: number;
   className?: string;
-  /** What is written in the body. */
-  children: ReactNode;
 }
 
-/** The long cat. It leaves the picture on the right and comes back in a row below. */
+/**
+ * The long cat with the words in it. The body leaves the page on the left and
+ * comes back in the row below.
+ */
 export function HeroCat({
   width,
-  height,
-  x,
-  y,
-  rowHeight,
-  rows,
-  end,
+  floor,
   scale,
+  gap,
+  headX,
+  rumpX,
+  text,
+  gazeX,
   className,
-  children,
 }: HeroCatProps) {
-  const thickness = 100 * scale;
-  const lastY = y + (rows - 1) * rowHeight;
-  const outline = {
-    fill: "none",
-    stroke: "var(--brand)",
-    strokeWidth: 13,
-    strokeLinejoin: "round",
-  } as const;
+  const ref = useRef<SVGSVGElement>(null);
+  useBlink(ref, true);
+  const upper = floor - BODY * scale - gap;
+  const toBaseline = (y: number, size: number) =>
+    y - (BODY * scale) / 2 + size * 0.352;
 
   return (
     <svg
-      viewBox={`0 0 ${width} ${height}`}
-      fill="#17110F"
+      ref={ref}
+      viewBox={`0 0 ${width} ${floor}`}
       aria-hidden
-      className={className}
+      style={{ "--gaze-x": `${gazeX}px`, "--cat": INK } as CSSProperties}
+      className={cn("cat hero-cat overflow-visible", className)}
     >
-      {Array.from({ length: rows - 2 }, (_, i) => (
-        <rect
-          key={i}
-          x={-FAR}
-          y={y + (i + 1) * rowHeight}
-          width={2 * FAR}
-          height={thickness}
-        />
-      ))}
-      <g transform={`translate(${end} ${lastY}) scale(${scale})`}>
-        <path d={`M${-FAR} 0H-46A50 50 0 0 1 -46 100H${-FAR}Z`} />
+      <g transform={`translate(${rumpX} ${upper}) scale(${scale})`}>
+        <path className="cat-tail" d={CAT.tail} />
+        {/* In one path with the bar, as every joint is a visible line at this size */}
+        <path d={CAT.rump.replace("M-2", `M${-FAR}`)} />
+      </g>
+      <g transform={`translate(${headX} ${floor}) scale(${scale})`}>
         <path
-          d={CAT.tail}
-          fill="none"
-          stroke="#17110F"
-          strokeWidth={CAT.tailWidth}
-          strokeLinecap="round"
+          className="fill-brand hidden dark:block"
+          d={`M${-FAR} -1H${FAR}V${FOLD}H${-FAR}Z`}
         />
+        <path
+          d={CAT.shoulder.replace("H112", `H${FAR}`)}
+          transform="scale(-1 1)"
+        />
+        <CatFace />
+        <CatPaws />
       </g>
-      <g transform={`translate(${x} ${y}) scale(${scale})`}>
-        <g transform="translate(0 -7)">
-          <path d={CAT.claw} {...outline} />
-          <path d={CAT.paw} {...outline} />
+      {text && (
+        <g fill="#FFFFFF" fontSize={text.size} fontWeight={800}>
+          <text x={text.x} y={toBaseline(upper, text.size)}>
+            Text me.
+          </text>
+          <text x={text.x} y={toBaseline(floor, text.size)}>
+            I’ll claw it.
+          </text>
         </g>
-        <path d={`M${FAR} 0H30L2.8 6L0 54C0 79 21.5 100 48 100H${FAR}Z`} />
-        <path d={CAT.earLeft} />
-        <path d={CAT.earRight} />
-        <g transform="translate(0 -7)">
-          <path d={CAT.claw} fill="#FFFFFF" />
-          <path d={CAT.paw} />
-          <path
-            d={CAT.toes}
-            stroke="#FFFFFF"
-            strokeWidth={4.5}
-            strokeLinecap="round"
-          />
-        </g>
-        <path d={CAT.restingEyes} fill="#FFFFFF" />
-        <path d={CAT.fang} fill="#FFFFFF" />
-      </g>
-      <g
-        fill="#FFFFFF"
-        fontSize={0.81 * thickness}
-        fontWeight={800}
-        letterSpacing={0}
-      >
-        {children}
-      </g>
+      )}
     </svg>
   );
 }

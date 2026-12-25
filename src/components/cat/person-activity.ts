@@ -41,7 +41,11 @@ if (typeof window !== "undefined") {
   window.addEventListener("scroll", handleScroll, options);
 }
 
-/** Whether the person types, scrolls or touches right now. The cat then keeps still. */
-export function isPersonBusy(): boolean {
-  return isTouching || performance.now() - lastAt < BUSY_MS;
+/**
+ * Whether the person types, scrolls or touches right now. The cat then keeps
+ * still. What they did up to `since` doesn't count.
+ */
+export function isPersonBusy(since = -Infinity): boolean {
+  const isRecent = lastAt > since && performance.now() - lastAt < BUSY_MS;
+  return isTouching || isRecent;
 }

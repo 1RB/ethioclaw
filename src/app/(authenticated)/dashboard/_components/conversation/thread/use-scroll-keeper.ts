@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { setSettle, setStillness } from "../store/thread-signals";
+import { setCardStage } from "./card-stage";
 import { ScrollKeeper, type ScrollState } from "./scroll-keeper";
 
 /** Runs a ScrollKeeper on the elements of the thread and says how it stands. */
@@ -37,7 +38,12 @@ export function useScrollKeeper(onMove: () => void) {
       },
     );
     keeperRef.current = keeper;
+    const removeStage = setCardStage(rowsRef.current, {
+      view: scrollerRef.current,
+      place: keeper.placeCard,
+    });
     return () => {
+      removeStage();
       keeper.destroy();
       keeperRef.current = null;
     };

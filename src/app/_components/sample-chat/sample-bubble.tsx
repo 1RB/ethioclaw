@@ -96,7 +96,7 @@ export function SampleBubble({
             role="img"
             aria-label={isMe ? "claw.et reacted: Thumbs up" : "You reacted"}
             className={cn(
-              "bg-popover border-border animate-reaction-in absolute -top-4 z-10 flex h-6 min-w-8 items-center justify-center rounded-full border px-1.5 text-sm leading-none",
+              "bg-popover border-border animate-reaction-in absolute -top-4 z-10 flex h-6 min-w-8 items-center justify-center rounded-full border px-1.5 text-sm leading-none [animation-delay:120ms]",
               isMe ? "-left-2" : "-right-2",
             )}
           >

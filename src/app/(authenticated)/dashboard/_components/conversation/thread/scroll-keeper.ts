@@ -1,4 +1,7 @@
 import { mayRoomGlide, tellRowsShift } from "../store/thread-signals";
+import { isCardAboutToMove } from "./card-move";
+import type { CardStage } from "./card-stage";
+import { getDrift } from "./drift";
 import { glide, hasReducedMotion } from "./glide";
 
 /** Space left between the header and what is scrolled to. */
@@ -20,7 +23,11 @@ const MAX_WAIT_MS = 3_000;
 const CORNER = 108;
 /** The buttons of a request that waits, and the cat on it. */
 export const DECIDE_BUTTONS = "[data-decide]";
-const PERCH = "[data-perch]";
+const CAT = ".card-cat";
+/** A card stays where it is even if this much then is below the end. */
+const TIGHT = 22;
+/** What is left of the free line at the end if more goes into it. */
+const MIN_FREE = 12;
 /** Heights of the cat until it is above the header too, not only behind it. */
 const OUT_OF_SIGHT = 2.4;
 
@@ -61,6 +68,18 @@ export class ScrollKeeper {
   private lastScrollAt = 0;
   private lastInputAt = 0;
   private isTouched = false;
+  /**
+   * A card that waits or was answered, how much of what is below it is in sight,
+   * and how much of that may be out of sight before the end is shown again.
+   */
+  private tail: { card: Element; height: number; hidden: number } | null = null;
+  /**
+   * What is empty below it until something comes that needs it. With less than
+   * nothing, the end is that much closer to the field.
+   */
+  private spare = 0;
+  /** How much closer to the field the end can be. */
+  private tight = TIGHT;
   /** How much of the top the header covers. The content starts below it. */
   private covered = 0;
   /** The same for the end and the composer. */
@@ -124,7 +143,7 @@ export class ScrollKeeper {
 
   /** Puts the position right after anything changed. */
   keep(): void {
-    if (this.scroller.clientHeight === 0) return;
+    if (this.scroller.clientHeight === 0 || isCardAboutToMove()) return;
     this.measureCover();
     const anchor = this.getAnchor();
     const isSameWidth = this.scroller.clientWidth === this.lastWidth;
@@ -157,8 +176,44 @@ export class ScrollKeeper {
     this.remember();
   }
 
+  /**
+   * Puts the thread in place for a card that has another height now. If the person
+   * answered it, its bottom edge stays where it was seen, under their finger: what
+   * is above comes down to it, and what it leaves empty below stays so for now.
+   */
+  readonly placeCard: CardStage["place"] = (answered) => {
+    if (!answered) return this.keep();
+    this.measureCover();
+    const { card, bottom } = answered;
+    const { top } = this.scroller.getBoundingClientRect();
+    const isSeen =
+      bottom > top + this.covered &&
+      bottom <= top + this.covered + this.getRoom() + 1;
+    if (!isSeen) return this.keep();
+
+    const wanted =
+      this.scroller.scrollTop + card.getBoundingClientRect().bottom - bottom;
+    const missing = wanted - (this.getEnd() - this.spare);
+    this.heldRowId = null;
+    // Something long below it goes out of sight, rather than push it up
+    if (missing < -END_REACH) this.isFollowing = false;
+    if (this.isFollowing) {
+      this.tail = {
+        card,
+        height: this.getTail(card) + missing,
+        hidden: Math.max(this.tight, -missing),
+      };
+      this.moveTo(this.getFollowTop());
+    } else {
+      this.setSpare(Math.max(0, missing));
+      this.moveTo(wanted);
+    }
+    this.remember();
+  };
+
   toEnd({ isSmooth = false } = {}): void {
     this.measureCover();
+    this.tail = null;
     this.heldRowId = null;
     if (
       isSmooth &&
@@ -285,7 +340,7 @@ export class ScrollKeeper {
     tellRowsShift(distance);
     // Further would be a blur. A keyboard takes the field along just as far.
     const isFar =
-      !isKeyboard && Math.abs(distance) > this.scroller.clientHeight / 2;
+      !isKeyboard && Math.abs(distance) > this.scroller.clientHeight;
     if (!isFar && !this.isTouched) glide(this.rows, distance);
   }
 
@@ -306,6 +361,9 @@ export class ScrollKeeper {
     const { paddingTop, paddingBottom } = getComputedStyle(this.content);
     this.covered = parseFloat(paddingTop) || 0;
     this.coveredBelow = parseFloat(paddingBottom) || 0;
+    const free = parseFloat(getComputedStyle(this.rows).paddingBottom) || 0;
+    // As high as a line, also of larger text
+    this.tight = Math.max(TIGHT, free - MIN_FREE);
   }
 
   private getAnchor(): Anchor | undefined {
@@ -313,10 +371,11 @@ export class ScrollKeeper {
   }
 
   private getToEnd(element: Element): number {
-    // Against the rows, so that a glide doesn't count.
+    // Against the rows and without its own way, so that a glide doesn't count
     return (
       this.rows.getBoundingClientRect().bottom -
-      element.getBoundingClientRect().top
+      element.getBoundingClientRect().top +
+      getDrift(element)
     );
   }
 
@@ -324,6 +383,7 @@ export class ScrollKeeper {
     return (
       this.content.getBoundingClientRect().height -
       this.coveredBelow -
+      this.spare -
       this.getToEnd(element) -
       this.scroller.scrollTop
     );
@@ -338,8 +398,53 @@ export class ScrollKeeper {
     return this.getEnd() - this.scroller.scrollTop;
   }
 
+  private getTail(card: Element): number {
+    return (
+      this.rows.getBoundingClientRect().bottom -
+      card.getBoundingClientRect().bottom +
+      getDrift(card)
+    );
+  }
+
+  /** Moves the end away from the field, or closer to it. */
+  private setSpare(height: number): void {
+    if (Math.abs(this.spare - height) < 0.5) return;
+    this.spare = height;
+    this.rows.style.marginBottom = height === 0 ? "" : `${height}px`;
+  }
+
+  /**
+   * The end, or a little above it while an answered card stays where it is. What
+   * comes after that first takes the room it left.
+   */
+  private getEndTop(): number {
+    const { tail } = this;
+    const spare = tail ? tail.height - this.getTail(tail.card) : 0;
+    const isOver = !tail?.card.isConnected || spare < -tail.hidden - 0.5;
+    if (isOver) this.tail = null;
+    // A little closer to the field is fine, also where nothing can be scrolled
+    const room = isOver ? 0 : Math.max(-this.tight, spare);
+    this.setSpare(room);
+    return this.getEnd() + (isOver ? 0 : spare - room);
+  }
+
+  /**
+   * While a request waits at the end, its buttons stay where they are, and what
+   * comes below it takes the free line first.
+   */
+  private holdWaitingCard(): void {
+    if (this.tail || !this.isFollowing) return;
+    let row = this.rows.lastElementChild;
+    while (row && !row.matches("[data-row]")) row = row.previousElementSibling;
+    const card = [...(row?.querySelectorAll(DECIDE_BUTTONS) ?? [])]
+      .at(-1)
+      ?.closest("article");
+    if (!card) return;
+    this.tail = { card, height: this.getTail(card), hidden: this.tight };
+  }
+
   private getFollowTop(): number {
-    const end = this.getEnd();
+    const end = this.getEndTop();
     const held =
       this.heldRowId &&
       this.content.querySelector(`[data-row="${CSS.escape(this.heldRowId)}"]`);
@@ -360,12 +465,12 @@ export class ScrollKeeper {
       this.scroller.scrollTop + this.getTop(element);
     const { height } = buttons.getBoundingClientRect();
     const top = at(buttons) + height + TOP_GAP - this.covered - this.getRoom();
-    const perch = row.querySelector(PERCH);
-    if (!perch) return top;
+    const cat = row.querySelector(CAT);
+    if (!cat) return top;
     // Half behind the header is worse than gone
-    const cat = at(perch) - this.covered;
-    const gone = cat + OUT_OF_SIGHT * perch.getBoundingClientRect().height;
-    return cat < top && top < gone ? gone : top;
+    const above = at(cat) - this.covered;
+    const gone = above + OUT_OF_SIGHT * cat.getBoundingClientRect().height;
+    return above < top && top < gone ? gone : top;
   }
 
   private moveTo(top: number): void {
@@ -377,6 +482,7 @@ export class ScrollKeeper {
 
   /** Notes what is being read: the first block in sight and the row it is in. */
   private remember(): void {
+    this.holdWaitingCard();
     this.lastTop = this.scroller.scrollTop;
     this.lastRoom = this.scroller.clientHeight;
     this.lastWidth = this.scroller.clientWidth;

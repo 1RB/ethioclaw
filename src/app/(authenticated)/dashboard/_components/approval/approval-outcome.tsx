@@ -1,13 +1,16 @@
 import moment from "moment";
 import type { RouterOutputs } from "~/clients/trpc";
 import { ApprovalDetails } from "./approval-details";
-import { ApprovalHeader } from "./approval-header";
 import { ApprovalStateLine } from "./approval-state";
 import { describeState } from "./describe-state";
-import { getCardCalls } from "./get-card-calls";
+import type { CardCall } from "./get-card-calls";
+import { CardPart } from "./request-card";
 
-interface DecidedApprovalProps {
+interface ApprovalOutcomeProps {
   approval: RouterOutputs["assistant"]["getApproval"];
+  calls: CardCall[];
+  /** It was decided here and now. */
+  draws: boolean;
 }
 
 function formatDecidedAt(date: Date | null): string | null {
@@ -19,21 +22,23 @@ function formatDecidedAt(date: Date | null): string | null {
   );
 }
 
-export function DecidedApproval({ approval }: DecidedApprovalProps) {
-  const { slugs, toolName, input, app, title, wasEdited, decidedAt } = approval;
-  const state = describeState(approval, formatDecidedAt(decidedAt));
-  const fields = getCardCalls(slugs, toolName, input).flatMap((call) => [
-    ...call.fields,
-    ...call.details,
-  ]);
+/** What became of a request, in one line, and what was in it. */
+export function ApprovalOutcome({
+  approval,
+  calls,
+  draws,
+}: ApprovalOutcomeProps) {
+  const state = describeState(approval, formatDecidedAt(approval.decidedAt));
+  const fields = calls.flatMap((call) => [...call.fields, ...call.details]);
 
   return (
-    <>
-      <ApprovalHeader app={app} title={title} isEdited={wasEdited} />
-      <div aria-live="polite">{state && <ApprovalStateLine {...state} />}</div>
+    <CardPart>
+      <div aria-live="polite">
+        {state && <ApprovalStateLine {...state} draws={draws} />}
+      </div>
       <div className="mt-1 -mb-2">
         <ApprovalDetails label="All details" fields={fields} />
       </div>
-    </>
+    </CardPart>
   );
 }

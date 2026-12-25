@@ -7,7 +7,7 @@ import { chatReducer, getLines, INITIAL_STATE } from "./chat-state";
 const DOTS_MS = 400;
 const LABEL_MS = 1_100;
 const ANSWER_MS = 2_300;
-const SETTLE_MS = 700;
+export const SETTLE_MS = 700;
 
 export type Phase = "idle" | "dots" | "label";
 
@@ -48,6 +48,7 @@ export function useSampleChat() {
     phase: cues.length === 0 ? "idle" : phase,
     label: phase === "label" && looksUp ? "Checking Google Calendar" : null,
     lines: getLines(state),
+    isAnswering: cues.length > 0,
     isWaiting: cues.length > 0 || isWorking,
     dispatch,
   };

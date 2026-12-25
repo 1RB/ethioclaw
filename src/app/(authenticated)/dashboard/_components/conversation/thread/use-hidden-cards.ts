@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type RefObject } from "react";
 import type { CardState } from "~/server/api/routers/conversation/card-state";
+import { isHeldBack } from "../store/thread-signals";
 import { useConversation } from "../store/use-conversation";
 import { DECIDE_BUTTONS, type ScrollKeeper } from "./scroll-keeper";
 
@@ -32,6 +33,7 @@ export function useHiddenCards(keeperRef: RefObject<ScrollKeeper | null>): {
     const ids = [...pending]
       .sort((a, b) => place(a) - place(b))
       .filter((card) => {
+        if (isHeldBack(card.id)) return false;
         const element = cards[place(card)];
         return !element || !keeper.isVisible(element);
       })

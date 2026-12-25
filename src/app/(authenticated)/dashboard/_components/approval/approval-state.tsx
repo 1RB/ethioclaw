@@ -1,12 +1,22 @@
-import { Check, CircleAlert, Minus } from "lucide-react";
+import { CircleAlert } from "lucide-react";
+import { DrawnMark } from "~/components/core/drawn-mark";
 import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
 import type { StateText } from "./describe-state";
 
-const ICONS = { done: Check, stopped: Minus, problem: CircleAlert } as const;
+const MARKS = { done: "tick", stopped: "dash" } as const;
 
-export function ApprovalStateLine({ kind, text }: StateText) {
-  const Icon = kind === "working" ? Spinner : ICONS[kind];
+interface ApprovalStateLineProps extends StateText {
+  /** In the moment it was decided, its mark is drawn. */
+  draws?: boolean;
+}
+
+export function ApprovalStateLine({
+  kind,
+  text,
+  draws,
+}: ApprovalStateLineProps) {
+  const Icon = kind === "working" ? Spinner : CircleAlert;
 
   return (
     <p
@@ -15,7 +25,11 @@ export function ApprovalStateLine({ kind, text }: StateText) {
         kind === "problem" ? "text-destructive" : "text-muted-foreground",
       )}
     >
-      <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
+      {kind === "done" || kind === "stopped" ? (
+        <DrawnMark mark={MARKS[kind]} draws={draws} className="mt-0.5" />
+      ) : (
+        <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
+      )}
       <span className="min-w-0 break-words">{text}</span>
     </p>
   );

@@ -1,4 +1,5 @@
 import type { ApprovalEdit } from "~/server/api/routers/assistant/decideApproval.schema";
+import type { ApprovalState } from "~/server/api/routers/assistant/approval-state.schema";
 import type { CardState } from "~/server/api/routers/conversation/card-state";
 import type { EditOutput } from "~/server/api/routers/conversation/edit.schema";
 import type {
@@ -118,6 +119,10 @@ export interface ConversationActions {
   answer: (id: string) => Promise<void>;
   /** `willGoOn` if a reply is sure to follow, which keeps its place free. */
   kick: (options?: { willGoOn?: boolean }) => void;
+  /** Keeps a request as it is shown until `endDeciding`, whatever is heard meanwhile. */
+  startDeciding: (approvalId: string) => void;
+  /** Changes everything that depends on a request at once. Null leaves it open. */
+  endDeciding: (approvalId: string, status: ApprovalState | null) => void;
   markRead: (messageId: string) => void;
   loadOlder: () => Promise<void>;
   /** Loads back to the message, scrolls to it and highlights the target. */
@@ -128,7 +133,8 @@ export interface ComposerUi {
   mode:
     | { type: "new" }
     | { type: "edit"; messageId: string }
-    | { type: "reply"; target: BubbleTarget };
+    /** `from` is where the menu held it, for the way to the field. */
+    | { type: "reply"; target: BubbleTarget; from?: DOMRect };
   /** The menu measures the live element of its target. Never keep a rect here. */
   menu: {
     target: BubbleTarget;

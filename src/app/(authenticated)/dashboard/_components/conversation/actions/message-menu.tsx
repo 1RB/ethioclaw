@@ -5,11 +5,12 @@ import { flushSync } from "react-dom";
 import { Dialog } from "radix-ui";
 import { cn } from "~/lib/utils";
 import type { ComposerUi, ThreadItem } from "../contract";
+import { getSpring, GLIDE, hasReducedMotion } from "../thread/glide";
 import { findBubble, getRestingRect } from "./bubble-element";
 import { canReactTo } from "./can-respond";
 import { formatExactTime } from "./format-exact-time";
 import { getMenuActions, type MenuAction } from "./get-menu-actions";
-import { leaveBehind } from "./leave-behind";
+import { hideBubble, leaveBehind } from "./leave-behind";
 import { MenuItem } from "./menu-item";
 import { getOpenedFrom } from "./menu-origin";
 import { placeMenu } from "./place-menu";
@@ -54,7 +55,7 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
   const { target, input } = menu;
   const isTouch = input === "touch";
   const overlayRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -66,131 +67,162 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
   const canReact = canReactTo(message);
   const { messageId, bubbleKey, approvalId } = target;
 
-  const place = useCallback(() => {
-    const [overlay, content, list] = [
-      overlayRef.current,
-      contentRef.current,
-      listRef.current,
-    ];
-    if (!overlay || !content || !list) return;
-    const bar = barRef.current;
-    const lifted = bubbleRef.current;
-    const live = findBubble({ messageId, bubbleKey, approvalId });
-    const area = getArea(overlay);
-    const { origin } = getOpenedFrom();
-    const anchor =
-      origin instanceof HTMLElement
-        ? origin.getBoundingClientRect()
-        : origin
-          ? new DOMRect(origin.x, origin.y, 0, 0)
-          : live
-            ? getRestingRect(live)
-            : new DOMRect(area.left, area.top + area.height / 2, area.width, 0);
-    const isRight = content.dataset.side === "right";
+  const place = useCallback(
+    (isOpening = false) => {
+      const [overlay, content, list] = [
+        overlayRef.current,
+        contentRef.current,
+        listRef.current,
+      ];
+      if (!overlay || !content || !list) return;
+      const bar = barRef.current;
+      const lifted = bubbleRef.current;
+      const live = findBubble({ messageId, bubbleKey, approvalId });
+      const area = getArea(overlay);
+      const { origin } = getOpenedFrom();
+      const anchor =
+        origin instanceof HTMLElement
+          ? origin.getBoundingClientRect()
+          : origin
+            ? new DOMRect(origin.x, origin.y, 0, 0)
+            : live
+              ? getRestingRect(live)
+              : new DOMRect(
+                  area.left,
+                  area.top + area.height / 2,
+                  area.width,
+                  0,
+                );
+      const isRight = content.dataset.side === "right";
 
-    const spot = placeMenu({
-      area,
-      anchor,
-      side:
-        origin && !(origin instanceof HTMLElement)
-          ? "left"
-          : isRight
-            ? "right"
-            : "left",
-      bar: bar && { width: bar.offsetWidth, height: bar.offsetHeight },
-      menu: { width: list.offsetWidth, height: list.scrollHeight + 2 },
-      gap: GAP,
-    });
-
-    if (bar && spot.bar) {
-      bar.style.left = `${spot.bar.left}px`;
-      bar.style.top = `${spot.bar.top}px`;
-    }
-    list.style.left = `${spot.menu.left}px`;
-    list.style.top = `${spot.menu.top}px`;
-    list.style.maxHeight = `${spot.menu.maxHeight}px`;
-
-    if (!lifted) return;
-    if (!live) {
-      lifted.replaceChildren();
-      return;
-    }
-    if (!lifted.firstChild) {
-      const copy = live.cloneNode(true) as HTMLElement;
-      copy.removeAttribute("data-bubble");
-      copy.removeAttribute("data-pressed");
-      copy.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
-      Object.assign(copy.style, {
-        transform: "",
-        visibility: "",
-        margin: "0",
-        width: "100%",
-        maxWidth: "none",
+      const spot = placeMenu({
+        area,
+        anchor,
+        side:
+          origin && !(origin instanceof HTMLElement)
+            ? "left"
+            : isRight
+              ? "right"
+              : "left",
+        bar: bar && { width: bar.offsetWidth, height: bar.offsetHeight },
+        menu: { width: list.offsetWidth, height: list.scrollHeight + 2 },
+        gap: GAP,
       });
-      lifted.append(copy);
-    }
-    const isCut = spot.bubble.height < anchor.height - 1;
-    lifted.style.left = `${anchor.left}px`;
-    lifted.style.top = `${spot.bubble.top}px`;
-    lifted.style.width = `${anchor.width}px`;
-    // Uncut, the reaction on its edge stays in view.
-    lifted.style.height = isCut ? `${spot.bubble.height}px` : "";
-    lifted.toggleAttribute("data-cut", isCut);
-    const travel = anchor.top - spot.bubble.top;
-    lifted.style.setProperty(
-      "--travel",
-      `${Math.max(-MAX_TRAVEL, Math.min(travel, MAX_TRAVEL))}px`,
-    );
-  }, [messageId, bubbleKey, approvalId]);
 
-  // Everything is measured and set before the first paint.
-  useLayoutEffect(() => {
-    place();
-    const [overlay, content] = [overlayRef.current, contentRef.current];
-    content?.getBoundingClientRect();
-    overlay?.setAttribute("data-open", "");
-    content?.setAttribute("data-open", "");
-  }, [place]);
+      if (bar && spot.bar) {
+        bar.style.left = `${spot.bar.left}px`;
+        bar.style.top = `${spot.bar.top}px`;
+      }
+      list.style.left = `${spot.menu.left}px`;
+      list.style.top = `${spot.menu.top}px`;
+      list.style.maxHeight = `${spot.menu.maxHeight}px`;
+
+      if (!lifted) return;
+      if (!live) {
+        lifted.replaceChildren();
+        return;
+      }
+      if (!lifted.firstChild) {
+        const copy = live.cloneNode(true) as HTMLElement;
+        copy.removeAttribute("data-bubble");
+        copy.removeAttribute("data-pressed");
+        copy.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+        Object.assign(copy.style, {
+          transform: "",
+          opacity: "",
+          margin: "0",
+          width: "100%",
+          maxWidth: "none",
+        });
+        lifted.append(copy);
+      }
+      const isCut = spot.bubble.height < anchor.height - 1;
+      lifted.style.left = `${anchor.left}px`;
+      lifted.style.top = `${spot.bubble.top}px`;
+      lifted.style.width = `${anchor.width}px`;
+      // Uncut, the reaction on its edge stays in view.
+      lifted.style.height = isCut ? `${spot.bubble.height}px` : "";
+      lifted.toggleAttribute("data-cut", isCut);
+      if (!isOpening || hasReducedMotion()) return;
+      const travel = anchor.top - spot.bubble.top;
+      const start = Math.max(-MAX_TRAVEL, Math.min(travel, MAX_TRAVEL));
+      const spring = { duration: GLIDE.duration, easing: getSpring() };
+      // From where it is pressed down in the thread, all of it in one piece
+      lifted.animate({ scale: ["0.98", "1.02"] }, spring);
+      for (const part of [lifted, bar, list]) {
+        part?.animate({ translate: [`0 ${start}px`, "0 0"] }, spring);
+      }
+    },
+    [messageId, bubbleKey, approvalId],
+  );
+
+  /**
+   * Everything is measured and set before the first paint. An effect of this
+   * component would be too early: the portal is only filled after it.
+   */
+  const attach = useCallback(
+    (content: HTMLDivElement | null) => {
+      contentRef.current = content;
+      if (!content) return;
+      place(true);
+      content.getBoundingClientRect();
+      // Not `data-open`: that is also how Radix says it, from the first frame on
+      overlayRef.current?.setAttribute("data-placed", "");
+      content.setAttribute("data-placed", "");
+    },
+    [place],
+  );
 
   // The keyboard closes under the menu, the window turns, or the bubble grows.
   useEffect(() => {
     const live = findBubble({ messageId, bubbleKey, approvalId });
-    const observer = new ResizeObserver(place);
+    const update = () => place();
+    const observer = new ResizeObserver(update);
     if (live) observer.observe(live);
     if (listRef.current) observer.observe(listRef.current);
     const view = window.visualViewport;
-    view?.addEventListener("resize", place);
-    view?.addEventListener("scroll", place);
-    window.addEventListener("resize", place);
+    view?.addEventListener("resize", update);
+    view?.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
     // The thread may scroll itself once the keyboard is gone.
-    document.addEventListener("scroll", place, true);
+    document.addEventListener("scroll", update, true);
     return () => {
       observer.disconnect();
-      view?.removeEventListener("resize", place);
-      view?.removeEventListener("scroll", place);
-      window.removeEventListener("resize", place);
-      document.removeEventListener("scroll", place, true);
+      view?.removeEventListener("resize", update);
+      view?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      document.removeEventListener("scroll", update, true);
     };
   }, [place, messageId, bubbleKey, approvalId]);
 
   // The lifted copy stands in for the bubble, which mustn't show through it.
-  useEffect(() => {
-    if (!isTouch) return;
-    const live = findBubble({ messageId, bubbleKey, approvalId });
-    live?.style.setProperty("visibility", "hidden");
-    return () => {
-      live?.style.removeProperty("visibility");
-    };
+  useLayoutEffect(() => {
+    const live = isTouch && findBubble({ messageId, bubbleKey, approvalId });
+    if (!live) return;
+    return hideBubble(live);
   }, [isTouch, messageId, bubbleKey, approvalId]);
 
   /**
    * Takes the menu away inside the event itself, focus trap included, so that
    * whatever comes next can move the focus and bring up a phone's keyboard.
    */
-  const dismiss = ({ keepsFocus }: { keepsFocus: boolean }) => {
+  const dismiss = ({
+    keepsFocus,
+    isReply = false,
+  }: {
+    keepsFocus: boolean;
+    /** The reply dims the thread from now on, and has a copy of its own. */
+    isReply?: boolean;
+  }) => {
     const { focused } = getOpenedFrom();
-    const parts = [overlayRef.current, contentRef.current];
-    leaveBehind(parts.filter((part) => part !== null));
+    const parts = [isReply ? null : overlayRef.current, contentRef.current];
+    leaveBehind(
+      parts.filter((part) => part !== null),
+      isTouch && !isReply
+        ? findBubble({ messageId, bubbleKey, approvalId })
+        : null,
+      { isReply },
+    );
     flushSync(onClose);
     if (keepsFocus && focused?.isConnected) {
       focused.focus({ preventScroll: true });
@@ -200,8 +232,12 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
   useCloseWatcher(true, () => dismiss({ keepsFocus: true }));
 
   const select = (action: MenuAction) => {
-    dismiss({ keepsFocus: action !== "reply" && action !== "edit" });
-    run(action, message, target);
+    const isReply = action === "reply";
+    const lifted = isReply
+      ? bubbleRef.current?.getBoundingClientRect()
+      : undefined;
+    dismiss({ keepsFocus: !isReply && action !== "edit", isReply });
+    run(action, message, target, lifted);
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -234,7 +270,7 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
 
   const isMine = message.role === "user";
   const surface =
-    "bg-popover text-popover-foreground border-border shadow-overlay pointer-events-auto fixed border transition-[opacity,scale] duration-[410ms] ease-spring-ui opacity-0 scale-92 group-data-open/menu:opacity-100 group-data-open/menu:scale-100";
+    "bg-popover text-popover-foreground border-border shadow-overlay pointer-events-auto fixed border transition-[opacity,scale] duration-280 ease-spring-ui opacity-0 scale-92 group-data-placed/menu:opacity-100 group-data-placed/menu:scale-100";
 
   return (
     <Dialog.Root
@@ -249,12 +285,12 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
             dismiss({ keepsFocus: true });
           }}
           className={cn(
-            "pt-safe pb-safe fixed inset-0 z-50 opacity-0 transition-opacity duration-150 ease-out data-open:opacity-100",
+            "pt-safe pb-safe fixed inset-0 z-50 opacity-0 transition-opacity duration-150 ease-out data-placed:opacity-100",
             isTouch && "bg-focus",
           )}
         />
         <Dialog.Content
-          ref={contentRef}
+          ref={attach}
           data-side={isMine ? "right" : "left"}
           aria-describedby={undefined}
           onKeyDown={handleKeyDown}
@@ -290,7 +326,7 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
               data-part="lifted"
               aria-hidden
               inert
-              className="ease-spring-ui pointer-events-none fixed translate-y-(--travel) scale-98 transition-[translate,scale] duration-[410ms] **:animate-none! group-data-open/menu:translate-y-0 group-data-open/menu:scale-100 data-cut:overflow-hidden data-cut:mask-b-from-[calc(100%-32px)]"
+              className="pointer-events-none fixed z-10 scale-102 **:animate-none! data-cut:overflow-hidden data-cut:mask-b-from-[calc(100%-32px)]"
             />
           )}
           {canReact && (

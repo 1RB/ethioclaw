@@ -1,21 +1,19 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useCanBeNotified } from "../../notifications/use-can-be-notified";
 import { NotifyPrompt } from "../../notifications/notify-prompt";
 import type { LiveRun } from "../contract";
-import { CatStatus } from "~/components/cat/cat-status";
+import { SwapText } from "~/components/core/swap-text";
 import { WorkingStatus } from "~/components/core/working-status";
-import { noteDots, noteDotsGone } from "../message/dots-size";
+import { noteDots } from "../message/dots-size";
 import { workSignals } from "../store/work-signals";
+import { useOpenGlide } from "../use-open-glide";
 
 const LONG_MS = 20_000;
 const DOT_CYCLE_MS = 1_500;
 
-/**
- * Three dots, like anyone who writes back. Once there is something to tell, the
- * cat says what is being done. It turns into the first bubble of the reply.
- */
+/** Three dots, and what is being done. It turns into the first bubble of the reply. */
 export function WorkingBubble({ run }: { run: LiveRun }) {
   const canBeNotified = useCanBeNotified();
   const [isLong, setIsLong] = useState(false);
@@ -27,22 +25,22 @@ export function WorkingBubble({ run }: { run: LiveRun }) {
     return () => clearTimeout(timer);
   }, [run.startedAt]);
 
-  const bubbleRef = useRef<HTMLDivElement>(null);
+  const bubbleRef = useOpenGlide<HTMLDivElement>(run.label ?? "");
   useLayoutEffect(() => {
-    if (bubbleRef.current) noteDots(bubbleRef.current);
-    return noteDotsGone;
-  });
+    const bubble = bubbleRef.current;
+    return () => {
+      // It is still on the page here
+      if (bubble) noteDots(bubble);
+    };
+  }, [bubbleRef]);
 
-  // Between two steps the cat stays, rather than turning into dots and back
-  const [hasCat, setHasCat] = useState(false);
-  if (run.label && !hasCat) setHasCat(true);
-
+  const hasLabel = Boolean(run.label);
   // While it can be seen, the header doesn't say the same
   useLayoutEffect(() => {
     const bubble = bubbleRef.current;
-    if (!hasCat || !bubble) return;
-    const setSeen = (hasWorkingCat: boolean) =>
-      workSignals.setState({ hasWorkingCat });
+    if (!hasLabel || !bubble) return;
+    const setSeen = (isLabelInSight: boolean) =>
+      workSignals.setState({ isLabelInSight });
     setSeen(true);
     const observer = new IntersectionObserver(([entry]) =>
       setSeen(entry?.isIntersecting ?? false),
@@ -52,7 +50,7 @@ export function WorkingBubble({ run }: { run: LiveRun }) {
       observer.disconnect();
       setSeen(false);
     };
-  }, [hasCat]);
+  }, [bubbleRef, hasLabel]);
 
   // Going away and coming back doesn't start the dots over.
   const [phase] = useState(() => Date.now() % DOT_CYCLE_MS);
@@ -60,18 +58,12 @@ export function WorkingBubble({ run }: { run: LiveRun }) {
   return (
     <div>
       <WorkingStatus label={run.label ?? "Working"} />
-      {hasCat ? (
-        <CatStatus
-          ref={bubbleRef}
-          label={run.label ?? "Working"}
-          className="max-w-[min(100%-2.75rem,40rem)] transition-opacity duration-120 starting:opacity-0"
-        />
-      ) : (
-        <div
-          ref={bubbleRef}
-          aria-hidden
-          className="bg-bubble-them text-bubble-them-muted rounded-bubble flex h-10 w-fit items-center gap-1 px-3.5"
-        >
+      <div
+        ref={bubbleRef}
+        aria-hidden
+        className="bg-bubble-them text-bubble-them-muted rounded-bubble flex min-h-10 w-fit max-w-[min(100%-2.75rem,40rem)] items-center gap-2.5 overflow-hidden px-3.5 py-[9px]"
+      >
+        <span className="flex h-5 shrink-0 items-center gap-1">
           {[0, 1, 2].map((dot) => (
             <span
               key={dot}
@@ -79,8 +71,14 @@ export function WorkingBubble({ run }: { run: LiveRun }) {
               style={{ animationDelay: `${dot * 160 - phase}ms` }}
             />
           ))}
-        </div>
-      )}
+        </span>
+        {run.label && (
+          <SwapText
+            text={run.label}
+            className="text-row transition-opacity duration-150 starting:opacity-0"
+          />
+        )}
+      </div>
       {isLong && (
         <div className="space-y-1 px-1 pt-1.5">
           <p className="text-muted-foreground text-detail pr-11">

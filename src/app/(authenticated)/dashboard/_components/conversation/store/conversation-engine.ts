@@ -6,6 +6,7 @@ import {
   showInfoToast,
   showTrpcErrorToast,
 } from "~/components/core/toast-notifications";
+import type { ApprovalState } from "~/server/api/routers/assistant/approval-state.schema";
 import type { CardState } from "~/server/api/routers/conversation/card-state";
 import type { EditOutput } from "~/server/api/routers/conversation/edit.schema";
 import { getLiveLabel } from "~/server/api/routers/conversation/get-live-label";
@@ -19,8 +20,10 @@ import type { UnsendOutput } from "~/server/api/routers/conversation/unsend.sche
 import type { WireEvent } from "~/server/api/routers/conversation/wire";
 import type { BubbleTarget, LiveRun, OutgoingMessage } from "../contract";
 import { applyChunk, type LiveReply } from "./apply-chunk";
+import { CardLoads } from "./card-loads";
 import { ChatApi, type ChatAnswer } from "./chat-api";
 import { conversationStore, EMPTY_CONVERSATION } from "./conversation-store";
+import { countWhole } from "./count-whole";
 import { getExcerpt } from "./get-excerpt";
 import {
   getSavedReaction,
@@ -111,6 +114,10 @@ export class ConversationEngine {
   private readonly outbox: Outbox;
   private readonly reactions: ReactionOutbox;
   private readonly builder = new ItemBuilder();
+  private readonly cardLoads = new CardLoads(
+    () => this.utils,
+    () => this.publish(),
+  );
 
   private rows: Rows = new Map();
   private readonly patches = new Map<string, Patch>();
@@ -118,6 +125,10 @@ export class ConversationEngine {
   private readonly answeredBy = new Map<string, string>();
   private readonly localImages = new Map<string, ThreadPart[]>();
   private cards: Record<string, CardState> = {};
+  /** Requests whose answer is on its way. Until it is there, they stay as shown. */
+  private readonly decidingIds = new Set<string>();
+  /** Decided here. An older answer of the server may still call them open. */
+  private readonly decidedIds = new Set<string>();
 
   private since: string | null = null;
   private olderCursor: string | null = null;
@@ -228,6 +239,8 @@ export class ConversationEngine {
     if (this.isDisposed) return;
     const state = conversationStore.getState();
     const isOnline = navigator.onLine && this.failedPolls < 2;
+    const isWaiting = (id: string) =>
+      (this.cards[id]?.status ?? "pending") === "pending";
     const messages = this.builder.build({
       rows: this.rows,
       patches: this.patches,
@@ -237,13 +250,20 @@ export class ConversationEngine {
       entries: this.outbox.entries,
       localImages: this.localImages,
       isOnline: navigator.onLine,
+      countReady: (parts, isRunning) =>
+        Math.min(
+          this.cardLoads.countReady(parts),
+          isRunning ? countWhole(parts, isWaiting) : parts.length,
+        ),
       getReactions: (id) => this.reactions.getDelivery(id),
     });
     const stopped = this.stopping?.replyId;
     if (messages.some((m) => m.id === stopped && m.runStatus !== "running")) {
       this.stopping = null;
     }
-    const run = this.getRun();
+    // The dots stay until the rest of a reply can be drawn, also if it is over
+    const run =
+      this.getRun() ?? (this.cardLoads.isWaitedFor() ? state.run : null);
     if (run) setGoingOn(false);
     const isSameRun =
       run?.runId === state.run?.runId &&
@@ -348,12 +368,15 @@ export class ConversationEngine {
       this.take(changes.messages);
       this.rows = removeRows(this.rows, changes.removedIds);
       this.takeCards([...changes.cards, ...changes.pending]);
-      this.polledRun = changes.run && {
-        ...changes.run,
-        startedAt: Math.min(Date.now(), changes.run.startedAt.getTime()),
+      // A run that ended while this was on its way isn't running any more, and
+      // the dots would come back for a moment
+      const run = stream?.isIdle ? null : changes.run;
+      this.polledRun = run && {
+        ...run,
+        startedAt: Math.min(Date.now(), run.startedAt.getTime()),
       };
       conversationStore.setState({
-        pending: changes.pending,
+        pending: this.getStillPending(changes.pending),
         openSuggestionIds: changes.openSuggestionIds,
       });
       // The run ended without this browser hearing of it.
@@ -364,7 +387,7 @@ export class ConversationEngine {
       this.publish();
       if (changes.waiting) this.kickSoon();
       else this.kickPause = KICK_PAUSE_MS;
-      if (changes.run) void this.resume(changes.run.runId);
+      if (run) void this.resume(run.runId);
     } catch (error) {
       const lost = getLostReason(getStatus(error));
       if (lost) return this.lose(lost);
@@ -466,13 +489,50 @@ export class ConversationEngine {
 
   private takeCards(cards: CardState[]): void {
     const changed = cards.filter(
-      (card) => JSON.stringify(card) !== JSON.stringify(this.cards[card.id]),
+      (card) =>
+        !this.decidingIds.has(card.id) &&
+        !this.isOutdated(card) &&
+        JSON.stringify(card) !== JSON.stringify(this.cards[card.id]),
     );
     if (changed.length === 0) return;
     this.cards = {
       ...this.cards,
       ...Object.fromEntries(changed.map((card) => [card.id, card])),
     };
+  }
+
+  /** Nothing goes back to open once it was decided. */
+  private isOutdated({ id, status }: CardState): boolean {
+    const isOpen = status === "pending" || status === "executing";
+    return isOpen && this.decidedIds.has(id);
+  }
+
+  private getStillPending(pending: CardState[]): CardState[] {
+    const { pending: shown } = conversationStore.getState();
+    return [
+      ...shown.filter(
+        ({ id }) =>
+          this.decidingIds.has(id) && !pending.some((card) => card.id === id),
+      ),
+      ...pending.filter((card) => !this.isOutdated(card)),
+    ];
+  }
+
+  startDeciding(id: string): void {
+    this.decidingIds.add(id);
+  }
+
+  /** `status` is what became of the request, or null if it is still open. */
+  endDeciding(id: string, status: ApprovalState | null): void {
+    this.decidingIds.delete(id);
+    if (!status || status === "pending") return;
+    if (status !== "executing") this.decidedIds.add(id);
+    const card = this.cards[id];
+    if (card) this.cards = { ...this.cards, [id]: { ...card, status } };
+    conversationStore.setState(({ pending }) => ({
+      pending: pending.filter((other) => other.id !== id),
+    }));
+    this.publish();
   }
 
   loadOlder(): Promise<void> {
@@ -754,6 +814,7 @@ export class ConversationEngine {
 
   async stop(): Promise<void> {
     const replyId = this.getRun()?.replyId ?? null;
+    const newestId = replyId ? null : this.outbox.entries.at(-1)?.id;
     const stopping = { replyId };
     this.frozen = { replyId, at: Date.now() };
     this.stopping = stopping;
@@ -764,6 +825,7 @@ export class ConversationEngine {
       this.publish();
     };
     try {
+      if (newestId) await this.whenSent(newestId);
       await this.utils.client.conversation.stop.mutate({ replyId });
     } catch (error) {
       this.frozen = null;

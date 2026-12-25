@@ -26,6 +26,8 @@ export interface ItemSources {
   /** Pictures sent from here, so they aren't loaded again under another address. */
   localImages: Map<string, ThreadPart[]>;
   isOnline: boolean;
+  /** How many of its parts can be drawn now. The rest isn't shown yet. */
+  countReady: (parts: ThreadPart[], isRunning: boolean) => number;
   getReactions: (id: string) => Record<string, ReactionDelivery> | undefined;
 }
 
@@ -161,24 +163,38 @@ export class ItemBuilder {
     const images = sources.localImages.get(id);
     const reactionDelivery = sources.getReactions(id) ?? NO_REACTIONS;
 
+    const isRunning = message.runStatus === "running";
+    const parts = live
+      ? getFurthest(live.parts, getFurthest(message.parts, shown))
+      : isRunning
+        ? getFurthest(message.parts, shown)
+        : message.parts;
+    const ready = sources.countReady(parts, isRunning || live !== null);
+    const isWhole = ready === parts.length;
+
     return this.remember(
       id,
-      [row, live, patch, shown, answeredById, images, reactionDelivery],
+      [
+        row,
+        live,
+        patch,
+        shown,
+        answeredById,
+        images,
+        reactionDelivery,
+        isWhole || ready,
+      ],
       cache,
       () => {
-        const isRunning = message.runStatus === "running";
-        const parts = live
-          ? getFurthest(live.parts, getFurthest(message.parts, shown))
-          : isRunning
-            ? getFurthest(message.parts, shown)
-            : message.parts;
         const waiting = message.waiting && answeredById === null;
         return {
           ...message,
           parts:
             images && !message.unsent
               ? [...images, ...parts.filter(({ type }) => type !== "image")]
-              : parts,
+              : parts.slice(0, ready),
+          // With something still to come, it isn't over for whoever reads it
+          runStatus: isWhole ? message.runStatus : "running",
           answeredById,
           waiting,
           ...(patch !== "hidden" && patch),

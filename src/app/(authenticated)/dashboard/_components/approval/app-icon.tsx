@@ -15,6 +15,9 @@ export function AppIcon({ app, size = 18 }: AppIconProps) {
         slug={slug}
         width={size}
         height={size}
+        // Beside its name from the first frame on
+        loading="eager"
+        decoding="sync"
         className="shrink-0 object-contain"
         style={{ width: size, height: size }}
       />

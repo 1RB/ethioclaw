@@ -7,7 +7,7 @@ export function ApprovalCardSkeleton({ hasCat = false }) {
     <div
       className={cn(
         "border-border rounded-panel w-full border p-4",
-        hasCat && "mt-[calc(42*var(--cat-px)-1px)] pt-6",
+        hasCat && "mt-[calc(40*var(--cat-px))]",
       )}
     >
       <Skeleton className="h-4.5 w-20" />

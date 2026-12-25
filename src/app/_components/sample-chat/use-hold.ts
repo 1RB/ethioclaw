@@ -3,7 +3,7 @@
 import { useRef } from "react";
 
 const HOLD_MS = 400;
-const PRESS_MS = 100;
+const PRESS_MS = 50;
 const TOLERANCE = 10;
 
 /** Hold with a finger, or a plain tap or click. Scrolling and selecting win. */

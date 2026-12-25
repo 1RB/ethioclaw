@@ -32,6 +32,34 @@ export function isNewCard(id: string): boolean {
   return !knownCardIds.has(id);
 }
 
+const heldBackIds = new Set<string>();
+
+/** For a request that isn't in the thread until all of its card can be drawn. */
+export function holdBackCard(id: string, isHeldBack: boolean): void {
+  if (isHeldBack) heldBackIds.add(id);
+  else heldBackIds.delete(id);
+}
+
+export function isHeldBack(id: string): boolean {
+  return heldBackIds.has(id);
+}
+
+let cardsStillAt = -Infinity;
+
+/** An answered card closes for this long. */
+export function noteCardMove(duration: number): void {
+  cardsStillAt = performance.now() + duration;
+}
+
+/** A request that comes in meanwhile would turn everything round halfway. */
+export async function whenCardsStill(): Promise<void> {
+  for (;;) {
+    const left = cardsStillAt - performance.now();
+    if (left <= 0) return;
+    await new Promise((resolve) => setTimeout(resolve, left));
+  }
+}
+
 let waitForStillness: () => Promise<void> = () => Promise.resolve();
 
 /**

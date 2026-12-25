@@ -1,13 +1,29 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import dynamic from "next/dynamic";
 import { useComposerUi } from "../store/use-composer-ui";
 
-const SearchPanel = dynamic(
-  () => import("./search-panel").then((module) => module.SearchPanel),
-  { ssr: false },
-);
+let loadedPanel: ComponentType | null = null;
+
+const loadPanel = () =>
+  import("./search-panel").then((module) => {
+    loadedPanel = module.SearchPanel;
+    return module.SearchPanel;
+  });
+const LazyPanel = dynamic(loadPanel, { ssr: false });
+
+/** Fetches it ahead of the first tap. */
+export function preloadSearch(): void {
+  // Offline it can fail, and opening it asks again
+  void loadPanel().catch(() => undefined);
+}
+
+/** `dynamic` suspends even for loaded code, which holds back the first opening. */
+function SearchPanel() {
+  const [LoadedPanel] = useState(() => loadedPanel);
+  return LoadedPanel ? <LoadedPanel /> : <LazyPanel />;
+}
 
 /** Shown by `isSearchOpen` in useComposerUi. It covers the thread around it. */
 export function SearchOverlay() {

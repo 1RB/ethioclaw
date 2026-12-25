@@ -54,6 +54,7 @@ import { useSavedReply } from "./use-saved-reply";
 
 /** Send takes the place of Save, so a second tap or Enter must not send. */
 const LATE_PRESS_MS = 400;
+const UNDIM_MS = 150;
 
 interface OpenEdit {
   id: string;
@@ -78,6 +79,7 @@ export function Composer({ userId }: { userId: string }) {
         : null;
 
   const replyTarget = mode.type === "reply" ? mode.target : null;
+  const liftedFrom = mode.type === "reply" ? (mode.from ?? null) : null;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -95,6 +97,12 @@ export function Composer({ userId }: { userId: string }) {
   const barId = useId();
   const isTouch = useMediaQuery("(pointer: coarse)");
   useComposerHeight(rootRef);
+
+  // The menu dimmed the field too, and only that part of it ends here
+  useLayoutEffect(() => {
+    if (!liftedFrom) return;
+    boxRef.current?.animate({ opacity: [0.1, 1] }, UNDIM_MS);
+  }, [liftedFrom]);
 
   const {
     text: draft,
@@ -132,7 +140,9 @@ export function Composer({ userId }: { userId: string }) {
     return message?.unsent !== null;
   });
   const isRunning = useConversation(({ run }) => run !== null);
-  const isWaiting = useConversation(getIsWaiting);
+  const isWaiting = useConversation(
+    (now) => getIsWaiting(now) && now.stopping === null,
+  );
   const canUseSpeech = useSpeechSupport();
   const [startedEmpty, setStartedEmpty] = useState(false);
   const dictation = useDictation(appendToDraft, ringRef);
@@ -510,6 +520,7 @@ export function Composer({ userId }: { userId: string }) {
     <>
       <ReplyBackdrop
         isOpen={replyTarget !== null}
+        isInstant={liftedFrom !== null}
         onClose={() => {
           endMode();
           focusComposer();
@@ -517,13 +528,14 @@ export function Composer({ userId }: { userId: string }) {
       />
       <div
         ref={rootRef}
+        data-composer
         role="group"
         aria-label="New message"
-        className="composer-fade focus-shift group-data-[focus=menu]/focus:out-of-focus pointer-events-none absolute inset-x-0 bottom-0 z-20 group-data-[focus=reply]/focus:bg-none"
+        className="composer-fade pointer-events-none absolute inset-x-0 bottom-0 z-20 group-data-[focus=reply]/focus:bg-none"
       >
         <div className="mx-auto w-full max-w-[46rem] px-3 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] group-data-[keyboard=open]/shell:pb-2 md:px-4 md:pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="relative">
-            <ReplyPreview target={replyTarget} id={barId} />
+            <ReplyPreview target={replyTarget} from={liftedFrom} id={barId} />
             {problem && (
               <p className="glass text-destructive text-detail rounded-field pointer-events-auto mb-2 w-fit px-4 py-2">
                 <span role="alert">{problem}</span>

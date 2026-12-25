@@ -1,9 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { ArrowUp, Check, Mic, Square } from "lucide-react";
 import { cn } from "~/lib/utils";
 import type { ComposerState } from "../contract";
 import { ComposerButton } from "./composer-button";
 import { focusComposer } from "./composer-focus";
+import { LeavingArrow } from "./leaving-arrow";
 
 /** A tap this soon was still meant for what stood there before. */
 const CHANGED_MS = 400;
@@ -48,6 +55,9 @@ export function FieldControls({
     };
   }, [isListening]);
 
+  // The arrow goes with the message it sent
+  const [sentCount, setSentCount] = useState(0);
+
   // What counts is what stood there as the finger came down
   const pressedAtRef = useRef(0);
   const isSettled = (event: React.MouseEvent, since: number) => {
@@ -73,7 +83,8 @@ export function FieldControls({
       onClick={(event) => {
         if (isSettled(event, changedAtRef.current)) onStop();
       }}
-      className={ARRIVE}
+      // The arrow is on its way out first
+      className={cn(ARRIVE, "not-data-pressed:delay-50")}
     >
       <Square className="size-3! fill-current" />
     </ComposerButton>
@@ -86,8 +97,9 @@ export function FieldControls({
       onBlur={({ target }) => {
         if (target.isConnected) focusedRef.current = null;
       }}
-      className="col-start-3 row-start-1 flex gap-1 pr-1.5 group-data-long/field:row-start-2"
+      className="relative col-start-3 row-start-1 flex gap-1 pr-1.5 group-data-long/field:row-start-2"
     >
+      {sentCount > 0 && <LeavingArrow key={sentCount} />}
       {state.mic !== "hidden" && (
         <ComposerButton
           key={end === "mic" ? "end" : "beside"}
@@ -127,7 +139,9 @@ export function FieldControls({
           onMouseDown={keepFocus}
           onClick={(event) => {
             // It ended by itself, right under the tap that was to end it
-            if (isSettled(event, heardAtRef.current)) onSubmit();
+            if (!isSettled(event, heardAtRef.current)) return;
+            if (canSubmit && end === "send") setSentCount((count) => count + 1);
+            onSubmit();
           }}
           // The ring may reach over here for a moment
           className="z-10"

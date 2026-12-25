@@ -21,10 +21,10 @@ export function Header({ assistantName }: { assistantName: string }) {
   const { isPaneOpen, openInfo, closePane } = useShell();
   const isOnline = useConversation((state) => state.isOnline);
   const label = useConversation(({ run }) => run?.label ?? null);
-  const hasWorkingCat = useStore(workSignals, (state) => state.hasWorkingCat);
+  const isLabelInSight = useStore(workSignals, (state) => state.isLabelInSight);
   const waiting = useConversation(({ pending }) => pending.length);
-  // The cat below says the same, where it is in sight
-  const work = hasWorkingCat ? null : label;
+  // The bubble below says the same, where it is in sight
+  const work = isLabelInSight ? null : label;
   const status = isOnline ? (work ?? "AI assistant") : "Offline";
 
   const capsuleRef = useWidthGlide<HTMLButtonElement>(

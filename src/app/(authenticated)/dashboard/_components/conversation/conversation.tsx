@@ -2,18 +2,21 @@
 
 import { useEffect } from "react";
 import { trpc } from "~/clients/trpc";
+import { preloadResponsiveSheet } from "~/components/ui/responsive-sheet";
 import { useOpenFromNotification } from "../notifications/use-open-from-notification";
 import { MessageActions } from "./actions/message-actions";
 import { MessageSheets } from "./actions/message-sheets";
 import { Composer } from "./composer/composer";
 import { Header } from "./header";
-import { SearchOverlay } from "./search/search-overlay";
+import { preloadSearch, SearchOverlay } from "./search/search-overlay";
 import { connectEngine, forgetEngine } from "./store/engine";
 import { useComposerUi } from "./store/use-composer-ui";
 import { Thread } from "./thread/thread";
 import { useDeepLink } from "./thread/use-deep-link";
 import { useTitleCount } from "./thread/use-title-count";
 import { VoiceMode } from "./voice/voice-mode";
+
+const PRELOAD_MS = 1_500;
 
 interface ConversationProps {
   userId: string;
@@ -35,6 +38,15 @@ export function Conversation({
   useOpenFromNotification();
   useTitleCount();
 
+  // Once everything else is there, so that these open at once
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void preloadResponsiveSheet();
+      preloadSearch();
+    }, PRELOAD_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
   // On touch the menu lifts a message out of everything, a reply out of the thread
   const focus = useComposerUi(({ menu, mode }) =>
     menu?.input === "touch"
@@ -51,7 +63,7 @@ export function Conversation({
     >
       <div
         inert={focus === "reply"}
-        className="focus-shift group-data-focus/focus:out-of-focus relative flex min-h-0 flex-1 flex-col"
+        className="relative flex min-h-0 flex-1 flex-col"
       >
         <Header assistantName={assistantName} />
         <Thread assistantName={assistantName} />

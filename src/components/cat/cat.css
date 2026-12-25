@@ -1,0 +1,283 @@
+/*
+ * The cat's movements. There is no engine: a state sets where each part should
+ * be, and transitions take it there. So every movement can be turned round
+ * halfway, from wherever it is, and nothing runs while it is still.
+ *
+ * Lids go from 0 (open) to 1 (covering all of the eye).
+ */
+.cat {
+  --cat-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --cat-rise: cubic-bezier(0.25, 0.75, 0.25, 1);
+  --cat-sink: cubic-bezier(0.32, 0.24, 0.3, 1);
+  --cat-lid: 0.33;
+  --cat-lid-wide: 0.14;
+  --cat-lid-shut: 0.86;
+  --cat-eye: #ffffff;
+  --cat-shine: transparent;
+  color: var(--cat);
+  fill: currentColor;
+}
+/* The light cat has dark eyes, and a light in them that shows where it looks */
+.dark .card-cat {
+  --cat-eye: #17110f;
+  --cat-shine: #ffffff;
+}
+
+.cat-lid {
+  transform: scaleY(var(--cat-lid));
+  transition: transform 120ms var(--cat-out);
+}
+.cat-smile {
+  transform: scaleY(0);
+  transition: transform 120ms var(--cat-out);
+}
+.cat-pupil {
+  transition: transform 160ms var(--cat-out);
+}
+.cat-ear {
+  transition: transform 260ms var(--cat-out);
+}
+.cat-tail {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 17;
+  stroke-linecap: round;
+}
+
+.cat[data-blink] .cat-lid {
+  transform: scaleY(var(--cat-lid-shut));
+  transition: transform 70ms cubic-bezier(0.4, 0, 0.8, 0.6);
+}
+
+/* On a card. One unit of the drawing is `--u`. */
+.card-cat {
+  --u: calc(0.4 * var(--cat-px));
+  /* Its highest point and a little more, so that nothing is left over the edge */
+  --sunk: translateY(calc(106 * var(--u)));
+  height: 0;
+}
+.card-cat-room {
+  height: calc(100 * var(--u));
+}
+/* Clear of the card's round corner, or a corner of the cat shows there as it sinks */
+.card-cat-place {
+  position: absolute;
+  bottom: 0;
+  left: 1.25rem;
+  width: clamp(calc(376 * var(--u)), 58%, calc(550 * var(--u)));
+  height: calc(100 * var(--u));
+}
+.card-cat svg {
+  position: absolute;
+  bottom: 0;
+}
+.card-cat-shoulder {
+  left: calc(78 * var(--u));
+  width: calc(112 * var(--u));
+}
+.card-cat-bar {
+  left: calc(180 * var(--u));
+  width: calc(100% - 364 * var(--u));
+  height: calc(100 * var(--u));
+}
+.card-cat-rump {
+  right: calc(-4 * var(--u));
+  width: calc(192 * var(--u));
+}
+.card-cat-head {
+  left: 0;
+  width: calc(156 * var(--u));
+}
+.card-cat .card-cat-paws {
+  top: 100%;
+  bottom: auto;
+  left: 0;
+  width: calc(156 * var(--u));
+}
+
+.card-cat :is(.cat-head, .cat-body) {
+  transition: transform 260ms var(--cat-rise);
+}
+.card-cat .cat-paw {
+  transition: transform 140ms var(--cat-out);
+}
+.card-cat .cat-tail {
+  transition: transform 260ms var(--cat-out);
+}
+
+/* One slow blink. If the answer takes long, the eyes stay closed until it is there. */
+.card-cat[data-state="skipping"] .cat-lid {
+  transform: scaleY(var(--cat-lid-shut));
+  transition: transform 150ms ease-in-out;
+}
+
+/* The paws let go: up, and gone behind the edge */
+.card-cat:is(
+    [data-state="hidden"],
+    [data-state="letting-go"],
+    [data-state="skipping"],
+    [data-state="pleased"],
+    [data-state="done"],
+    [data-state="skipped"]
+  )
+  .cat-paw {
+  transform: translateY(-23px);
+}
+
+/* Down behind the card in one piece, with the eyes closed and the tail trailing */
+.card-cat:is([data-state="hidden"], [data-state="done"], [data-state="skipped"])
+  :is(.cat-head, .cat-body) {
+  transform: var(--sunk);
+}
+.card-cat[data-state="hidden"] {
+  visibility: hidden;
+  opacity: 0;
+}
+.card-cat[data-state="hidden"] .cat-lid {
+  transform: scaleY(var(--cat-lid-wide));
+}
+.card-cat:is([data-state="done"], [data-state="skipped"]) {
+  visibility: hidden;
+  transition: visibility 0s 360ms;
+}
+/* Not later than this, or the message above, which takes its room, runs into its ears */
+.card-cat:is([data-state="done"], [data-state="skipped"])
+  :is(.cat-head, .cat-body) {
+  transition: transform 290ms var(--cat-sink) 40ms;
+}
+.card-cat:is([data-state="done"], [data-state="skipped"]) .cat-tail {
+  transform: rotate(-6deg);
+  transition: transform 220ms ease-out 60ms;
+}
+.card-cat:is([data-state="pleased"], [data-state="done"]) .cat-ear {
+  transform: rotate(9deg);
+  transition-duration: 120ms;
+}
+.card-cat:is([data-state="pleased"], [data-state="done"]) .cat-lid {
+  transform: scaleY(0);
+  transition: transform 60ms ease-out;
+}
+.card-cat:is([data-state="pleased"], [data-state="done"]) .cat-smile {
+  transform: scaleY(1);
+  transition: transform 80ms ease-out;
+}
+.card-cat[data-state="skipped"] .cat-lid {
+  transform: scaleY(var(--cat-lid-shut));
+  transition: transform 80ms ease-in-out;
+}
+
+/* Up from behind the card: eyes, back, tail, and then the paws come down over the edge */
+.card-cat[data-arrival="rise"] .cat-head {
+  transition:
+    transform 270ms var(--cat-rise) 130ms,
+    visibility 0s 130ms;
+}
+.card-cat[data-arrival="rise"] .cat-body {
+  transition:
+    transform 270ms var(--cat-rise) 160ms,
+    visibility 0s 130ms;
+}
+.card-cat[data-arrival="rise"] .cat-tail {
+  transition: transform 300ms var(--cat-out) 220ms;
+}
+.card-cat[data-arrival="rise"] .cat-lid {
+  transition: transform 140ms ease-in-out 380ms;
+}
+.card-cat[data-arrival="rise"] .cat-paw {
+  transition: transform 130ms var(--cat-rise) 340ms;
+}
+.card-cat[data-arrival="rise"] g + g > .cat-paw {
+  transition-delay: 390ms;
+}
+.card-cat[data-arrival="fade"] {
+  transition: opacity 120ms ease-out;
+}
+.card-cat[data-arrival="fade"] * {
+  transition: none;
+}
+@starting-style {
+  /* Not only behind the card, which fades in and lets it shine through at first */
+  .card-cat[data-arrival="rise"] :is(.cat-head, .cat-body) {
+    visibility: hidden;
+    transform: var(--sunk);
+  }
+  .card-cat[data-arrival="rise"] .cat-tail {
+    transform: rotate(14deg);
+  }
+  .card-cat[data-arrival="rise"] .cat-lid {
+    transform: scaleY(var(--cat-lid-wide));
+  }
+  .card-cat[data-arrival="rise"] .cat-paw {
+    transform: translateY(-23px) rotate(-8deg);
+  }
+  .card-cat[data-arrival="fade"] {
+    opacity: 0;
+  }
+}
+
+/* A finger is on a button */
+.card-cat[data-look] .cat-pupil {
+  transform: translate(var(--look-x), 5px);
+  transition-duration: 100ms;
+}
+.card-cat[data-pressed] .cat-paw {
+  transform: translateY(-7.5px);
+  transition: transform 120ms var(--cat-out);
+}
+
+.card-cat[data-startled] .cat-ear {
+  transform: rotate(13deg);
+  transition-duration: 160ms;
+}
+.card-cat[data-startled] .cat-lid {
+  transform: scaleY(var(--cat-lid-wide));
+}
+
+/* The hero's gaze goes to the field, for as long as it has the focus */
+.cat-gaze:focus-within .hero-cat .cat-pupil {
+  transform: translate(var(--gaze-x), 4px);
+  transition: transform 200ms var(--cat-out);
+}
+
+/* Under a closed lid it looks ahead, or the pupil would cut into the closed eye */
+.cat-gaze:focus-within .hero-cat[data-blink] .cat-pupil {
+  transform: none;
+  transition-duration: 60ms;
+}
+
+/* Nothing travels. It fades, and the paws are there or not. */
+@media (prefers-reduced-motion: reduce) {
+  .cat * {
+    transition: none !important;
+  }
+  .card-cat :is(.cat-head, .cat-body, .cat-tail) {
+    transform: none !important;
+  }
+  .card-cat,
+  .card-cat[data-state] {
+    transition:
+      opacity 120ms ease-out,
+      visibility 0s 120ms;
+  }
+  .card-cat:is(
+    [data-state="hidden"],
+    [data-state="done"],
+    [data-state="skipped"]
+  ) {
+    opacity: 0;
+  }
+  .card-cat:is(
+    [data-state="waiting"],
+    [data-state="letting-go"],
+    [data-state="skipping"],
+    [data-state="pleased"],
+    [data-state="failed"]
+  ) {
+    transition-delay: 0s;
+  }
+  @starting-style {
+    .card-cat[data-arrival] {
+      opacity: 0;
+    }
+  }
+}

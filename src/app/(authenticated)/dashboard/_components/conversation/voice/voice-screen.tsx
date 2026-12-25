@@ -3,7 +3,6 @@
 import { useRef } from "react";
 import { X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
-import { CatMark } from "~/components/cat/cat-mark";
 import { showTrpcErrorToast } from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
 import {
@@ -92,19 +91,16 @@ export function VoiceScreen({ onClose }: VoiceScreenProps) {
           ref={tapRef}
           type="button"
           onClick={handleTap}
-          className="focus-visible:ring-ring rounded-panel mx-auto flex min-h-0 w-full max-w-[34rem] flex-1 flex-col items-center justify-center outline-none focus-visible:ring-2"
+          className="group mx-auto flex min-h-0 w-full max-w-[34rem] flex-1 flex-col items-center justify-center outline-none"
         >
-          <CatMark
-            height={72}
-            className={cn(
-              "transition-opacity duration-200",
-              phase === "paused" && "opacity-40",
-            )}
-          />
-          <DialogTitle asChild aria-live="polite" className="mt-8 text-xl">
+          <DialogTitle asChild aria-live="polite" className="text-3xl">
             <span>{title}</span>
           </DialogTitle>
-          <DialogDescription asChild className="mt-1.5 text-base">
+          {/* It has the focus from the start. A ring would frame the whole screen */}
+          <DialogDescription
+            asChild
+            className="mt-3 text-base underline-offset-4 group-focus-visible:underline"
+          >
             <span>{hint}</span>
           </DialogDescription>
         </button>

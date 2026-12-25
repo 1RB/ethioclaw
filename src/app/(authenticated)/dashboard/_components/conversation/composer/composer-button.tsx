@@ -29,7 +29,7 @@ export function ComposerButton({
       aria-label={label}
       title={label}
       className={cn(
-        "press focus-visible:ring-ring relative my-1.5 flex size-9 shrink-0 items-center justify-center rounded-full outline-none [--press-scale:0.9] after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-offset-2 [&_svg]:size-5",
+        "press focus-visible:ring-ring relative my-1.5 flex size-9 shrink-0 items-center justify-center rounded-full outline-none [--press-scale:0.92] after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-offset-2 [&_svg]:size-5",
         LOOKS[look],
         className,
       )}

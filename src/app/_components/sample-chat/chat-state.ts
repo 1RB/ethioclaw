@@ -259,6 +259,12 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     case "answer":
       return answer(state);
     case "decide":
+      // It may have been withdrawn while the answer was on its way
+      if (
+        getCard(items, "email")?.id !== action.id &&
+        getCard(items, "event")?.id !== action.id
+      )
+        return state;
       return {
         ...state,
         items: items.map((item) =>

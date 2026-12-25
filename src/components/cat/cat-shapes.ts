@@ -1,37 +1,29 @@
 /**
- * The drawing of the cat, in units: its body is 100 tall and starts at 0, 0.
- * The rear is drawn from the end of the body, so it can stand anywhere.
+ * The cat, in parts that can move. 0,0 is the middle of the chin and `y = 0` the
+ * edge it lies on, so up is negative. The body runs to the right.
  */
 export const CAT = {
-  /** From here the body is a plain bar, up to the rear. */
-  bodyFrom: 50,
-  /** Where the rear begins to round off, seen from the end of the body. */
-  rearFrom: 46,
-  textFrom: 146,
-  textTo: 44,
-  head: "M72 0H30L2.8 6L0 54C0 79 21.5 100 48 100H72Z",
-  /** The head on its own, rounded off behind the right ear. */
-  face: "M136 0H30L2.8 6L0 54C0 79 21.5 100 48 100H100C126 100 146 80 146 54V16C146 6 143 0 136 0Z",
-  earLeft:
-    "M0 54L3.92 -25.09C4.31 -33.13 14.25 -36.65 19.62 -30.64L41.93 -5.67C45.16 -2.06 49.77 0 54.61 0H70V50Z",
-  earRight:
-    "M64 50V0H77.27C81.59 0 85.75 -1.65 88.91 -4.61L107.79 -22.35C112.07 -26.37 119.08 -24.56 120.88 -18.97L124.09 -9.01C125.83 -3.64 130.82 0 136.47 0H146V50Z",
-  fang: "M73 74H84C84.3 81 82 86.5 77.5 89.5C74.3 85.5 73 80 73 74Z",
-  rear: "M-60 0H-46A50 50 0 0 1 -46 100H-60Z",
-  tail: "M-46 91.5H16C50 91.5 68 66 62 38C57 14 28 10 24 32",
-  tailBase: "M-46 91.5H16C50 91.5 68 66 62 38",
-  tailTip: "M62 38C57 14 28 10 24 32",
-  tailWidth: 17,
-  paw: "M104 92H146V116C146 124 152 125 160 128C174 133 181 142 180 154C179 167 170 174 157 174H124C109 174 100 165 100 151C100 140 104 132 104 120Z",
-  claw: "M150 162H174C177 183 169 199 151 207C157 195 156 181 150 162Z",
-  toes: "M124 157V168M145 157V168",
-  eyes: [
-    { x: 36, y: 45 },
-    { x: 93, y: 45 },
-  ],
-  eyeRadius: 18.5,
-  pupilRadius: 10.5,
-  /** Both half closed eyes in one path, for the drawings that never move. */
-  restingEyes:
-    "M17.5 45H25.5A10.5 10.5 0 0 0 46.5 45H54.5A18.5 18.5 0 0 1 17.5 45ZM74.5 45H82.5A10.5 10.5 0 0 0 103.5 45H111.5A18.5 18.5 0 0 1 74.5 45Z",
+  skull:
+    "M0 -68H46C60 -68 72 -66 73.8 -56C75 -49.5 78 -43 78 -34C78 -11 57 0 28 0H-28C-57 0 -78 -11 -78 -34C-78 -43 -75 -49.5 -73.8 -56C-72 -66 -60 -68 -46 -68Z",
+  /** The right one. It turns on its inner end, so nothing ever opens up at its root. */
+  ear: "M24 -68C36 -68 44 -72.5 51 -80.5L61.5 -92.5C65.9 -97.5 73.1 -95 73.1 -88.4V-70C73.1 -65 73.1 -60 73.8 -56L60 -40H24Z",
+  /** From the neck to the bar in between, which can be any length. */
+  shoulder: "M0 0V-60L68 -63C72 -58.5 78 -56 88 -56H112V0Z",
+  /** 0,0 is where the bar ends. */
+  rump: "M-2 0V-56H0C32 -56 48 -46 62 -34C75 -22.8 88 -17 112 -17V0Z",
+  tail: "M104 -8.5H128C166 -8.5 182 -33 176 -57C171 -78 144 -80 140 -60",
+  /** 0,0 is the middle of the wrist, on the edge. Above it only for the overlap. */
+  paw: "M-23 -10H23V3.5C23 12.5 16 16.5 0 16.5C-16 16.5 -23 12.5 -23 3.5Z",
+  toes: "M-7.6 6.5V11.8M7.6 6.5V11.8",
+  nose: "M-5.4 -23H5.4C8 -23 8.9 -20.5 7.2 -18.7L2.2 -13.6C1 -12.4 -1 -12.4 -2.2 -13.6L-7.2 -18.7C-8.9 -20.5 -8 -23 -5.4 -23Z",
 } as const;
+
+export const EYE = { x: 37.5, y: -34, radius: 18, pupilX: 8, pupilY: 12.4 };
+
+/** Where the wrists are. The right paw hangs a little lower. */
+export const PAWS = [
+  { x: -27, y: 0 },
+  { x: 24.5, y: 4 },
+] as const;
+
+export const INK = "#17110F";

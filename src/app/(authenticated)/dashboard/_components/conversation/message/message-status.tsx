@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { cn } from "~/lib/utils";
 import type { ThreadItem } from "../contract";
 import { useComposerUi } from "../store/use-composer-ui";
 import { useConversation } from "../store/use-conversation";
@@ -78,8 +79,15 @@ export function MessageStatus({ message, isLast }: MessageStatusProps) {
             : "Sending…"
           : null;
   if (!edited && !progress) return null;
+  // It lies beside the place of the dots, so nothing makes way for it
+  const isBeside = !edited && isUnderWay;
   return (
-    <p className={LINE}>
+    <p
+      className={cn(
+        LINE,
+        isBeside && "animate-pane-in absolute top-full right-0",
+      )}
+    >
       {edited && (
         <button
           type="button"

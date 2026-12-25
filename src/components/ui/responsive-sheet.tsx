@@ -23,6 +23,8 @@ export interface ResponsiveSheetProps {
   /** Stays in place below the part that scrolls. */
   footer?: React.ReactNode
   children: React.ReactNode
+  /** Has the phone sheet wait on the page, so that it opens in the next frame. */
+  isAtHand?: boolean
 }
 
 let loadedSheet: React.ComponentType<ResponsiveSheetProps> | null = null
@@ -38,9 +40,9 @@ const DrawerSheet = dynamic(
 )
 
 /** Fetches the phone sheet ahead of the first tap that needs it. */
-export function preloadResponsiveSheet() {
+export async function preloadResponsiveSheet() {
   // Offline it can fail, and opening the sheet asks again
-  void loadDrawerSheet().catch(() => undefined)
+  await loadDrawerSheet().catch(() => undefined)
 }
 
 /** `dynamic` suspends even for loaded code, which holds back the first opening. */
@@ -58,7 +60,7 @@ export function ResponsiveSheet(props: ResponsiveSheetProps) {
   const isWide = useMediaQuery("(min-width: 64rem)")
   const openerRef = React.useRef<Element | null>(null)
   const [hasOpened, setHasOpened] = React.useState(props.open)
-  if (props.open && !hasOpened) setHasOpened(true)
+  if ((props.open || props.isAtHand) && !hasOpened) setHasOpened(true)
 
   if (!hasOpened) return null
   if (!isWide) return <PhoneSheet {...props} />

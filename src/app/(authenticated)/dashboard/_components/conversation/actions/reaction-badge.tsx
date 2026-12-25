@@ -45,7 +45,9 @@ export function ReactionBadge({ message, bubbleKey }: ReactionBadgeProps) {
       key={emoji}
       className={cn(
         "bg-popover border-border flex h-6 min-w-8 items-center justify-center rounded-full border px-1.5 text-sm leading-none",
-        isNew && "animate-reaction-in",
+        // Once the menu it was picked in is out of the way. The bubble is
+        // back in its place by then
+        isNew && "animate-reaction-in [animation-delay:160ms]",
         mine?.retry && "opacity-50 grayscale",
       )}
     >

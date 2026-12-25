@@ -20,6 +20,11 @@ function getCode(error: TRPCClientError<InferrableClientTypes>) {
   return (error.data as { code?: string } | undefined)?.code;
 }
 
+/** Whether the server said so itself. If not, the request may still be on its way to it. */
+export function getHasAnswer(error: unknown): boolean {
+  return isTrpcError(error) && getCode(error) !== undefined;
+}
+
 /** Why the server refused. Every CONFLICT is thrown with a message written for the user. */
 export function getRefusal(error: unknown): string | null {
   return isTrpcError(error) && getCode(error) === "CONFLICT"

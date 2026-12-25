@@ -5,6 +5,7 @@ import { Figtree, Geist_Mono } from "next/font/google";
 import { TRPCReactProvider } from "~/clients/trpc";
 import { AccountPanelHost } from "~/components/account/account-panel-host";
 import { AppToaster } from "~/components/core/app-toaster";
+import { PressFeedback } from "~/components/core/press-feedback";
 import { ThemeColor } from "~/components/core/theme-color";
 import { ThemeProvider } from "~/components/core/theme-provider";
 
@@ -93,6 +94,7 @@ export default async function RootLayout({
             {children}
             <AccountPanelHost />
             <AppToaster />
+            <PressFeedback />
             <ThemeColor />
             <div id="dialog-portal" />
           </TRPCReactProvider>

@@ -28,7 +28,7 @@ export function CardBlock({ message, approvalId }: CardBlockProps) {
       <div
         className={cn(
           "absolute right-2",
-          hasCat ? "top-[calc(42*var(--cat-px)+0.5rem)]" : "top-2",
+          hasCat ? "top-[calc(40*var(--cat-px)+0.5rem)]" : "top-2",
         )}
       >
         <HoverActions message={message} bubbleKey="" approvalId={approvalId} />

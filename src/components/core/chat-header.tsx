@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { cn } from "~/lib/utils";
+import { SwapText } from "~/components/core/swap-text";
 import { CatAvatar } from "~/components/cat/cat-avatar";
 
 /** The shapes that float over the messages. */
@@ -71,7 +72,7 @@ export function ChatIdentity({
           />
         </span>
         <span className="text-muted-foreground block truncate text-xs/3.5">
-          {status}
+          <SwapText text={status} />
         </span>
       </span>
     </>

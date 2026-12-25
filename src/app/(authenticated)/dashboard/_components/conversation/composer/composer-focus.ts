@@ -15,8 +15,9 @@ export function focusComposer(): void {
   field?.focus({ preventScroll: true });
 }
 
-export function startReply(target: BubbleTarget): void {
-  useComposerUi.setState({ mode: { type: "reply", target } });
+/** `from` is where the menu holds the message, if it was picked there. */
+export function startReply(target: BubbleTarget, from?: DOMRect): void {
+  useComposerUi.setState({ mode: { type: "reply", target, from } });
   focusComposer();
 }
 
