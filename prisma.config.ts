@@ -12,12 +12,19 @@ try {
   // dotenv not available - rely on process.env as-is
 }
 
+// A database that sleeps when unused (Neon) can take longer to wake up than the
+// 5 seconds Prisma waits by default, which would fail the deploy.
+function withTimeToWake(url: string): string {
+  if (/[?&]connect_timeout=/.test(url)) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}connect_timeout=30`;
+}
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
   },
   datasource: {
-    url: env("DATABASE_URL"),
+    url: withTimeToWake(env("DATABASE_URL")),
   },
 });
