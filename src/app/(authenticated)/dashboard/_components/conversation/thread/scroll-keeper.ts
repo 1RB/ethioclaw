@@ -1,4 +1,4 @@
-/** Space left above what is scrolled to. */
+/** Space left between the header and what is scrolled to. */
 const TOP_GAP = 12;
 /** Closer than this counts as being at the end. */
 const END_REACH = 160;
@@ -56,6 +56,8 @@ export class ScrollKeeper {
   private lastScrollAt = 0;
   private lastInputAt = 0;
   private isTouched = false;
+  /** How much of the top the header covers. The content starts below it. */
+  private covered = 0;
   private readonly cleanUp: Array<() => void> = [];
 
   constructor(
@@ -65,6 +67,7 @@ export class ScrollKeeper {
     private readonly rows: HTMLElement,
     private readonly onChange: (state: ScrollState) => void,
   ) {
+    this.measureHeader();
     const observer = new ResizeObserver(() => this.keep());
     observer.observe(scroller);
     observer.observe(content);
@@ -114,6 +117,7 @@ export class ScrollKeeper {
   /** Puts the position right after anything changed. */
   keep(): void {
     if (this.scroller.clientHeight === 0) return;
+    this.measureHeader();
     const anchor = this.getAnchor();
     if (this.isFollowing) {
       // What only changes the room, such as the keyboard, takes the rows along.
@@ -165,8 +169,10 @@ export class ScrollKeeper {
   /** Shows an element, from its first line if it doesn't fit. */
   toElement(element: Element, place: "center" | "top"): void {
     const { height } = element.getBoundingClientRect();
-    const room = this.scroller.clientHeight - height;
-    const gap = place === "center" ? Math.max(TOP_GAP, room / 2) : TOP_GAP;
+    const room = this.scroller.clientHeight - this.covered - height;
+    const gap =
+      this.covered +
+      (place === "center" ? Math.max(TOP_GAP, room / 2) : TOP_GAP);
     this.isFollowing = false;
     this.heading = null;
     this.moveTo(this.scroller.scrollTop + this.getTop(element) - gap);
@@ -181,13 +187,17 @@ export class ScrollKeeper {
     const top = this.getTop(element);
     const { height } = element.getBoundingClientRect();
     const reach = Math.min(height / 2, 80);
-    return top + height > reach && top < this.scroller.clientHeight - reach;
+    return (
+      top + height > this.covered + reach &&
+      top < this.scroller.clientHeight - reach
+    );
   }
 
   /** Whether everything from this element on fits on the screen. */
   fitsFrom(element: Element): boolean {
     const top = this.scroller.scrollTop + this.getTop(element);
-    return this.content.offsetHeight - top <= this.scroller.clientHeight;
+    const room = this.scroller.clientHeight - this.covered;
+    return this.content.offsetHeight - top <= room;
   }
 
   /** Resolves once nobody is scrolling, or at the very top, where nothing can move. */
@@ -257,6 +267,10 @@ export class ScrollKeeper {
     );
   }
 
+  private measureHeader(): void {
+    this.covered = parseFloat(getComputedStyle(this.content).paddingTop) || 0;
+  }
+
   private getAnchor(): Anchor | undefined {
     return this.anchors.find(({ element }) => element.isConnected);
   }
@@ -294,7 +308,10 @@ export class ScrollKeeper {
     if (!held) return end;
     return Math.min(
       end,
-      Math.max(0, this.scroller.scrollTop + this.getTop(held) - TOP_GAP),
+      Math.max(
+        0,
+        this.scroller.scrollTop + this.getTop(held) - this.covered - TOP_GAP,
+      ),
     );
   }
 
@@ -342,7 +359,8 @@ export class ScrollKeeper {
       const element = elements[middle];
       const isAbove =
         element &&
-        this.getTop(element) + element.getBoundingClientRect().height <= 0;
+        this.getTop(element) + element.getBoundingClientRect().height <=
+          this.covered;
       if (isAbove) low = middle + 1;
       else high = middle;
     }

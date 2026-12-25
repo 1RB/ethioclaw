@@ -334,6 +334,43 @@
   padding-top: env(safe-area-inset-top);
 }
 
+/* The header of the conversation floats, so what scrolls beneath leaves it room. */
+@utility h-chat-header {
+  height: calc(3.75rem + env(safe-area-inset-top));
+}
+
+@utility pt-chat-header {
+  padding-top: calc(3.75rem + env(safe-area-inset-top));
+}
+
+@utility scroll-pt-chat-header {
+  scroll-padding-top: calc(4rem + env(safe-area-inset-top));
+}
+
+/* Messages fade out before they reach the clock of the phone. */
+@utility chat-header-fade {
+  background: linear-gradient(
+    to bottom,
+    var(--background) env(safe-area-inset-top),
+    color-mix(in oklab, var(--background) 72%, transparent) 55%,
+    transparent
+  );
+}
+
+/* What floats over the messages and lets them shimmer through. */
+@utility glass {
+  /* Enough to read on, also where the blur is weak */
+  background-color: color-mix(in oklab, var(--popover) 86%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--border),
+    0 2px 12px rgb(0 0 0 / 0.07);
+  backdrop-filter: blur(20px) saturate(1.6);
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--popover);
+    backdrop-filter: none;
+  }
+}
+
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }

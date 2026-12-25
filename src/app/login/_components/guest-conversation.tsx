@@ -5,6 +5,7 @@ import Link from "next/link";
 import { KeyboardShell } from "~/app/(authenticated)/dashboard/_components/shell/keyboard-shell";
 import { openAccountPanel } from "~/components/account/account-panel-store";
 import { ConversationHeader } from "~/components/account/conversation-header";
+import { HEADER_BUTTON } from "~/components/core/chat-header";
 import { FirstMessageField } from "~/components/account/first-message-field";
 import { FirstMessageStarters } from "~/components/account/first-message-starters";
 import { Button } from "~/components/ui/button";
@@ -32,9 +33,14 @@ export function GuestConversation({
 
   return (
     <KeyboardShell>
-      <div className="flex h-full flex-col">
-        <ConversationHeader>
-          <Button asChild variant="ghost" size="touch">
+      <div className="relative flex h-full flex-col">
+        <ConversationHeader className="absolute inset-x-0 top-0 z-20">
+          <Button
+            asChild
+            variant="ghost"
+            size="touch"
+            className={HEADER_BUTTON}
+          >
             <Link
               href="/login"
               onClick={(event) => {
@@ -49,8 +55,8 @@ export function GuestConversation({
         </ConversationHeader>
         <main className="flex min-h-0 flex-1 flex-col">
           <h1 className="sr-only">Message {DEFAULT_ASSISTANT_NAME}</h1>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            <div className="mx-auto flex min-h-full max-w-[46rem] flex-col justify-end px-3 pt-4 pb-3 md:px-4">
+          <div className="scroll-pt-chat-header min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="pt-chat-header mx-auto flex min-h-full max-w-[46rem] flex-col justify-end px-3 pb-3 md:px-4">
               {greeting(DEFAULT_ASSISTANT_NAME).map((text, i, all) => (
                 <p
                   key={text}

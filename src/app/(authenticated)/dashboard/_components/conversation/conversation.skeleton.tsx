@@ -5,13 +5,9 @@ import { ThreadSkeleton } from "./thread/thread.skeleton";
 export function ConversationSkeleton() {
   return (
     <div className="flex h-full flex-col">
-      <div className="border-border pt-safe shrink-0 border-b">
-        <div className="flex h-13 items-center gap-2.5 px-3 md:px-4">
-          <Skeleton className="size-7 rounded-full" />
-          <div className="space-y-1.5">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-3 w-20" />
-          </div>
+      <div className="h-chat-header pt-safe shrink-0">
+        <div className="flex h-15 items-center justify-center">
+          <Skeleton className="h-11 w-40 rounded-full" />
         </div>
       </div>
       <div className="mx-auto flex min-h-0 w-full max-w-[46rem] flex-1 flex-col justify-end overflow-hidden px-3 pb-3 md:px-4">

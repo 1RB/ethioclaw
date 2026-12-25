@@ -35,7 +35,7 @@ export function ArrivingThread({ message, ref }: ArrivingThreadProps) {
     <div ref={ref} aria-hidden className="pointer-events-none">
       <div
         ref={boxRef}
-        className="absolute inset-x-0 bottom-(--sheet-top) flex h-[calc(var(--visible-height)-var(--sheet-top)-3.3125rem-env(safe-area-inset-top))] flex-col justify-end overflow-hidden transition-opacity duration-200 group-[:not([data-state=open])]/panel:opacity-0"
+        className="absolute inset-x-0 bottom-(--sheet-top) flex h-[calc(var(--visible-height)-var(--sheet-top)-3.75rem-env(safe-area-inset-top))] flex-col justify-end overflow-hidden transition-opacity duration-200 group-[:not([data-state=open])]/panel:opacity-0"
       >
         <div className="mx-auto flex w-full max-w-[46rem] flex-col px-3 pb-3 md:px-4">
           {greeting(DEFAULT_ASSISTANT_NAME).map((text, i, all) => (

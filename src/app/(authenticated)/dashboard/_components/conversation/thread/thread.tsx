@@ -138,11 +138,11 @@ export function Thread({ assistantName }: { assistantName: string }) {
           aria-live="off"
           aria-label="Messages"
           tabIndex={0}
-          className="h-full overflow-x-hidden overflow-y-auto overscroll-contain outline-none [overflow-anchor:none]"
+          className="scroll-pt-chat-header h-full overflow-x-hidden overflow-y-auto overscroll-contain outline-none [overflow-anchor:none]"
         >
           <div
             ref={contentRef}
-            className="[&_[data-highlighted]]:ring-ring/50 relative mx-auto flex min-h-full max-w-[46rem] flex-col justify-end overflow-clip px-3 md:px-4 [&_[data-bubble]]:transition-shadow [&_[data-bubble]]:duration-200 [&_[data-highlighted]]:ring-4"
+            className="[&_[data-highlighted]]:ring-ring/50 pt-chat-header relative mx-auto flex min-h-full max-w-[46rem] flex-col justify-end overflow-clip px-3 md:px-4 [&_[data-bubble]]:transition-shadow [&_[data-bubble]]:duration-200 [&_[data-highlighted]]:ring-4"
           >
             {hasOlder && (
               <div className="flex h-14 items-center justify-center">
