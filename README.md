@@ -63,7 +63,7 @@ The `cli/` folder holds the deploy command of TrustClaw, the project this one gr
 | `REDIS_URL` _(optional)_ | Picks up a reply again after a lost connection, and makes sign-in limits hold across processes |
 | `AI_DAILY_LIMIT_PER_USER_USD` _(optional)_ | What one person's model calls may cost in a day, in estimated US dollars. Default 1 |
 | `AI_DAILY_LIMIT_NEW_USER_USD` _(optional)_ | The same for an account in its first 7 days. Default 0.25 |
-| `AI_DAILY_LIMIT_TOTAL_USD` _(optional)_ | The same for everyone together. Default 15 |
+| `AI_DAILY_LIMIT_TOTAL_USD` _(optional)_ | The same for everyone together. Default 6 |
 | `RESEND_API_KEY`, `EMAIL_FROM` _(optional)_ | Emails a link when someone forgot their password |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` _(optional)_ | Notifications |
 | `HELLO_CLIENT_ID`, `HELLO_CLIENT_SECRET` _(optional)_ | "Continue with hello" |

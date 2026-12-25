@@ -28,7 +28,7 @@ export const env = createEnv({
       .positive()
       .finite()
       .default(0.25),
-    AI_DAILY_LIMIT_TOTAL_USD: z.coerce.number().positive().finite().default(15),
+    AI_DAILY_LIMIT_TOTAL_USD: z.coerce.number().positive().finite().default(6),
 
     // Telegram bot (optional - Telegram features disabled when missing)
     TELEGRAM_BOT_TOKEN: z.string().optional(),
