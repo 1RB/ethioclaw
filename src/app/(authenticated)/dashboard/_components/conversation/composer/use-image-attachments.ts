@@ -74,7 +74,8 @@ export interface ImageAttachments {
   pendingCount: number;
   problem: string | null;
   addFiles: (files: File[]) => Promise<void>;
-  remove: (id: number) => void;
+  /** Returns what puts it back. */
+  remove: (id: number) => () => void;
   clear: () => void;
 }
 
@@ -116,9 +117,21 @@ export function useImageAttachments(): ImageAttachments {
     setProblem(problems.length > 0 ? problems.join(" ") : null);
   }, []);
 
+  const latestRef = useRef(images);
+  latestRef.current = images;
   const remove = useCallback((id: number) => {
+    const index = latestRef.current.findIndex((image) => image.id === id);
+    const removed = latestRef.current[index];
     setImages((prev) => prev.filter((image) => image.id !== id));
     setProblem(null);
+    return () => {
+      if (!removed) return;
+      setImages((prev) => {
+        const isThere = prev.some((image) => image.id === id);
+        if (isThere || prev.length >= MAX_MESSAGE_IMAGES) return prev;
+        return [...prev.slice(0, index), removed, ...prev.slice(index)];
+      });
+    };
   }, []);
 
   const clear = useCallback(() => {

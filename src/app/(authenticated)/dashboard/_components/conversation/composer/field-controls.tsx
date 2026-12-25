@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { ArrowUp, Check, Mic } from "lucide-react";
 import type { ComposerState } from "../contract";
 import { ComposerButton } from "./composer-button";
@@ -7,6 +8,8 @@ const keepFocus = (event: React.MouseEvent) => event.preventDefault();
 interface FieldControlsProps {
   state: ComposerState;
   canSubmit: boolean;
+  /** Around the microphone. Dictation shows there that it hears something. */
+  ringRef: RefObject<HTMLSpanElement | null>;
   onMic: () => void;
   onSubmit: () => void;
 }
@@ -18,6 +21,7 @@ interface FieldControlsProps {
 export function FieldControls({
   state,
   canSubmit,
+  ringRef,
   onMic,
   onSubmit,
 }: FieldControlsProps) {
@@ -32,8 +36,15 @@ export function FieldControls({
           onMouseDown={keepFocus}
           onClick={onMic}
           // With large text, the words need the room more
-          className={isListening ? undefined : "@max-[11rem]:hidden"}
+          className={isListening ? "isolate" : "@max-[11rem]:hidden"}
         >
+          {isListening && (
+            <span
+              ref={ringRef}
+              aria-hidden
+              className="bg-signal pointer-events-none absolute inset-0 -z-10 scale-110 rounded-full opacity-25 transition-[scale,opacity] duration-300 ease-out data-hearing:scale-120 data-hearing:opacity-35 data-hearing:duration-160"
+            />
+          )}
           <Mic />
         </ComposerButton>
       )}
@@ -44,6 +55,8 @@ export function FieldControls({
         aria-disabled={!canSubmit}
         onMouseDown={keepFocus}
         onClick={onSubmit}
+        // The ring may reach over here for a moment
+        className="z-10"
       >
         {state.action === "save" ? <Check /> : <ArrowUp />}
       </ComposerButton>

@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useCanBeNotified } from "../../notifications/use-can-be-notified";
 import { NotifyPrompt } from "../../notifications/notify-prompt";
 import type { LiveRun } from "../contract";
+import { noteDots, noteDotsGone } from "../message/dots-size";
 
 const LONG_MS = 20_000;
-const DOT_CYCLE_MS = 1_200;
+const DOT_CYCLE_MS = 1_500;
 
 /** Three dots, and what is being done. It turns into the first bubble of the reply. */
 export function WorkingBubble({ run }: { run: LiveRun }) {
@@ -20,12 +21,19 @@ export function WorkingBubble({ run }: { run: LiveRun }) {
     return () => clearTimeout(timer);
   }, [run.startedAt]);
 
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (bubbleRef.current) noteDots(bubbleRef.current);
+    return noteDotsGone;
+  });
+
   // Going away and coming back doesn't start the dots over.
   const [phase] = useState(() => Date.now() % DOT_CYCLE_MS);
 
   return (
     <div>
       <div
+        ref={bubbleRef}
         role="status"
         className="bg-bubble-them text-bubble-them-muted rounded-bubble flex min-h-10 w-fit max-w-[min(100%-2.75rem,40rem)] items-center gap-2.5 px-3.5 py-[9px]"
       >

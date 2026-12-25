@@ -90,5 +90,7 @@ export function useDraft(instanceId: string) {
     [change],
   );
 
-  return { text, change, append };
+  const getLatest = useCallback(() => latestRef.current, []);
+
+  return { text, change, append, getLatest };
 }

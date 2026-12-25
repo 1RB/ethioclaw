@@ -46,14 +46,18 @@ export function MoreMenu({ pinned, canTalk, onPick, onLeave }: MoreMenuProps) {
   ] as const;
 
   return (
-    <div className="flex flex-col gap-4">
+    // Pressed with the keyboard up, it stays up
+    <div
+      className="flex flex-col gap-3"
+      onMouseDown={(event) => event.preventDefault()}
+    >
       <div className="flex flex-wrap gap-2">
         {tools.map(({ action, label, icon: Icon }) => (
           <button
             key={action}
             type="button"
             onClick={() => onPick(action)}
-            className={`press bg-muted hover:bg-accent focus-visible:ring-ring text-detail rounded-panel flex h-20 flex-1 basis-14 flex-col items-center justify-center gap-2 outline-none focus-visible:ring-2 ${action === "camera" ? "pointer-fine:hidden" : ""}`}
+            className={`press bg-muted hover:bg-accent focus-visible:ring-ring text-detail rounded-panel flex h-16 flex-1 basis-14 flex-col items-center justify-center gap-1.5 outline-none focus-visible:ring-2 ${action === "camera" ? "pointer-fine:hidden" : ""}`}
           >
             <Icon aria-hidden className="size-5.5" />
             {label}

@@ -5,6 +5,7 @@ export const EMPTY_CONVERSATION: ConversationState = {
   instanceId: "",
   messages: [],
   run: null,
+  stopping: null,
   pending: [],
   cards: {},
   openSuggestionIds: [],

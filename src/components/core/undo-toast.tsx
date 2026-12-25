@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
+import { areToastsHeld, onToastsHeld } from "./toast-layer";
 
 interface UndoToastProps {
   message: string;
@@ -17,7 +19,13 @@ export function UndoToast({
   onUndo,
   onExpire,
 }: UndoToastProps) {
-  const [isHeld, setIsHeld] = useState(false);
+  const [isPressed, setIsPressed] = useState(false);
+  const isHidden = useSyncExternalStore(
+    onToastsHeld,
+    areToastsHeld,
+    () => false,
+  );
+  const isHeld = isPressed || isHidden;
   const leftRef = useRef(duration);
   const onExpireRef = useRef(onExpire);
   onExpireRef.current = onExpire;
@@ -40,12 +48,15 @@ export function UndoToast({
     return () => document.removeEventListener("visibilitychange", handleHide);
   }, []);
 
-  const hold = () => setIsHeld(true);
-  const release = () => setIsHeld(false);
+  const hold = () => setIsPressed(true);
+  const release = () => setIsPressed(false);
 
   return (
     <div
-      className="border-border bg-popover text-popover-foreground rounded-control shadow-overlay pointer-events-auto flex min-h-13 w-[min(356px,calc(100vw-24px))] items-center gap-2 border py-1 pr-1 pl-4 text-sm"
+      className={cn(
+        "border-border bg-popover text-popover-foreground rounded-control shadow-overlay pointer-events-auto flex min-h-13 w-[min(356px,calc(100vw-24px))] items-center gap-2 border py-1 pr-1 pl-4 text-sm",
+        isHidden && "invisible",
+      )}
       onPointerEnter={hold}
       onPointerDown={hold}
       onPointerLeave={release}

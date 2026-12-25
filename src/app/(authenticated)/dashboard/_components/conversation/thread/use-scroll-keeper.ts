@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { setStillness } from "../store/thread-signals";
+import { setSettle, setStillness } from "../store/thread-signals";
 import { ScrollKeeper, type ScrollState } from "./scroll-keeper";
 
 /** Runs a ScrollKeeper on the elements of the thread and says how it stands. */
@@ -45,7 +45,11 @@ export function useScrollKeeper(onMove: () => void) {
 
   useEffect(() => {
     setStillness(() => keeperRef.current?.whenStill() ?? Promise.resolve());
-    return () => setStillness(null);
+    setSettle(() => keeperRef.current?.keep());
+    return () => {
+      setStillness(null);
+      setSettle(null);
+    };
   }, []);
 
   return { scrollerRef, contentRef, rowsRef, keeperRef, ...state };

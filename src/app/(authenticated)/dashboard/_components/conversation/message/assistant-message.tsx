@@ -6,6 +6,7 @@ import { cn } from "~/lib/utils";
 import { MoreButton } from "../actions/more-button";
 import { ReactionBadge } from "../actions/reaction-badge";
 import { useComposerUi } from "../store/use-composer-ui";
+import { useConversation } from "../store/use-conversation";
 import type { ThreadItem } from "../contract";
 import type { ReplyBlock as Block } from "./get-reply-blocks";
 import { getRunNote } from "./get-run-note";
@@ -33,7 +34,11 @@ export function AssistantMessage({
 }: AssistantMessageProps) {
   const isRunning = message.runStatus === "running";
   const summary = isRunning ? null : getWorkSummary(message);
+  const isStopping = useConversation(
+    ({ stopping }) => isRunning && stopping?.replyId === message.id,
+  );
   const note = isRunning ? null : getRunNote(message, blocks.length === 0);
+  const hasNote = isStopping || note !== null;
   const lastBubble = blocks.filter(({ type }) => type === "bubble").pop();
 
   // The first bubble takes the place of the working one, which was already there.
@@ -67,12 +72,13 @@ export function AssistantMessage({
                   isWide={block.isWide}
                   isGrowing={isRunning && !below}
                   isNew={isNew && block.key !== firstKey}
+                  opensFromDots={block.key === firstKey}
                   isLast={block === lastBubble}
                   joinsAbove={joinsPrevious}
                   joinsBelow={
                     below
                       ? below.type === "bubble"
-                      : joinsBelow && !summary && !note
+                      : joinsBelow && !summary && !hasNote
                   }
                 />
               ) : (
@@ -83,7 +89,7 @@ export function AssistantMessage({
         );
       })}
 
-      {note && (
+      {hasNote && (
         <div data-block className={blocks.length > 0 ? "pt-1.5" : undefined}>
           <RunNote replyId={message.id} note={note} />
         </div>

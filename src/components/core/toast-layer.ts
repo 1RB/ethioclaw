@@ -12,6 +12,30 @@ export function setToastInset(height: number | null) {
   else layer?.style.setProperty("--toast-inset", `${height}px`);
 }
 
+const HOLD = "toasthold";
+
+/**
+ * Undo hides while it would be in the way, and its time stands still. What failed
+ * stays visible, since that can't wait.
+ */
+export function setToastsHeld(isHeld: boolean) {
+  const layer = document.getElementById(TOAST_LAYER_ID);
+  if (!layer) return;
+  layer.toggleAttribute("data-held", isHeld);
+  layer.dispatchEvent(new Event(HOLD));
+}
+
+export function areToastsHeld(): boolean {
+  const layer = document.getElementById(TOAST_LAYER_ID);
+  return layer?.hasAttribute("data-held") ?? false;
+}
+
+export function onToastsHeld(listener: () => void): () => void {
+  const layer = document.getElementById(TOAST_LAYER_ID);
+  layer?.addEventListener(HOLD, listener);
+  return () => layer?.removeEventListener(HOLD, listener);
+}
+
 /** For `onInteractOutside`: pressing a toast is no reason to close a dialog. */
 export function keepOpenForToasts(event: Event) {
   const { target } = event;

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { getRefusal } from "~/clients/trpc/errors";
 import {
   showActionToast,
@@ -11,6 +12,11 @@ import { cn } from "~/lib/utils";
 import { MAX_MESSAGE_CHARS } from "~/server/api/routers/conversation/send-message.schema";
 import { getBubbleText } from "../actions/get-bubble-text";
 import { useFirstMessage } from "../thread/use-first-message";
+import {
+  keepRoomStill,
+  letRoomGlide,
+  settleThread,
+} from "../store/thread-signals";
 import { useComposerUi } from "../store/use-composer-ui";
 import { useConversation } from "../store/use-conversation";
 import { useConversationActions } from "../store/use-conversation-actions";
@@ -22,21 +28,26 @@ import { ComposerStatus } from "./composer-status";
 import { ComposerStrip } from "./composer-strip";
 import { FeedbackChips } from "./feedback-chips";
 import { FieldControls } from "./field-controls";
+import { flyMessage, measureWords } from "./fly-message";
 import { getComposerState } from "./get-composer-state";
 import { isLongPaste } from "./is-long-paste";
 import { joinText } from "./join-text";
 import { MentionList } from "./mention-list";
 import { MoreControl } from "./more-control";
 import type { MoreAction } from "./more-menu";
-import { useComposerHeight } from "./use-composer-height";
+import { replaceText } from "./replace-text";
+import { sinkBehind } from "./sink-behind";
+import { syncComposerHeight, useComposerHeight } from "./use-composer-height";
 import { useCrewMentions } from "./use-crew-mentions";
 import { useDictation } from "./use-dictation";
 import { useDraft } from "./use-draft";
 import { useEditLast } from "./use-edit-last";
+import { useFieldLift } from "./use-field-lift";
 import { useFieldShape } from "./use-field-shape";
 import { useFileDrop } from "./use-file-drop";
 import { IMAGE_TYPES, useImageAttachments } from "./use-image-attachments";
 import { usePastedTexts, type PastedText } from "./use-pasted-texts";
+import { useSavedReply } from "./use-saved-reply";
 
 /** Send takes the place of Save, so a second tap or Enter must not send. */
 const LATE_PRESS_MS = 400;
@@ -65,6 +76,9 @@ export function Composer({ userId }: { userId: string }) {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const lidRef = useRef<HTMLSpanElement>(null);
+  const aboveRef = useRef<HTMLDivElement>(null);
+  const ringRef = useRef<HTMLSpanElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const editEndedAtRef = useRef(-Infinity);
@@ -81,12 +95,19 @@ export function Composer({ userId }: { userId: string }) {
     text: draft,
     change: setDraft,
     append: appendToDraft,
+    getLatest: getDraft,
   } = useDraft(instanceId);
   useFirstMessage(userId, appendToDraft);
   const [caret, setCaret] = useState(0);
   const attachments = useImageAttachments();
   const { images, pendingCount } = attachments;
   const pasted = usePastedTexts(instanceId);
+  useSavedReply({
+    instanceId,
+    mode,
+    draft,
+    hasContent: () => getDraft().trim() !== "" || pasted.hasAny(),
+  });
   const stripCount = images.length + pendingCount + pasted.texts.length;
 
   // The draft and its photos wait underneath while another message is edited.
@@ -106,7 +127,7 @@ export function Composer({ userId }: { userId: string }) {
     return message?.unsent !== null;
   });
   const canUseSpeech = useSpeechSupport();
-  const dictation = useDictation(appendToDraft);
+  const dictation = useDictation(appendToDraft, ringRef);
   const {
     isListening,
     interim,
@@ -123,8 +144,12 @@ export function Composer({ userId }: { userId: string }) {
     text,
     caret,
     onPick: (start, end, mention) => {
+      const rest = text.slice(end);
+      const spaces = rest.length - rest.trimStart().length;
+      const range = { start, end: end + spaces };
+      if (replaceText(fieldRef.current, range, mention)) return;
       const position = start + mention.length;
-      setText(text.slice(0, start) + mention + text.slice(end).trimStart());
+      setText(text.slice(0, start) + mention + rest.trimStart());
       setCaret(position);
       requestAnimationFrame(() => {
         focusComposer();
@@ -162,15 +187,22 @@ export function Composer({ userId }: { userId: string }) {
     if (!isEditing) void attachments.addFiles(files);
   });
 
+  const above = `${state.bar} ${hasStrip}`;
   useFieldShape({
     boxRef,
     rowRef,
     fieldRef,
     text: shown,
     subject: editedId ?? "",
-    above: `${state.bar} ${hasStrip}`,
+    above,
     followsEnd: isListening,
   });
+  const noteKey = useFieldLift({ boxRef, lidRef, above });
+
+  // Nobody types these, so the thread may make room for them gently
+  useLayoutEffect(() => {
+    if (isListening) letRoomGlide();
+  }, [isListening, shown]);
 
   useEffect(() => {
     setComposerField(fieldRef.current);
@@ -227,6 +259,7 @@ export function Composer({ userId }: { userId: string }) {
     if (isListening) cancelDictation();
     editEndedAtRef.current = -Infinity;
     lastPastedRef.current = null;
+    keepRoomStill();
     setText(next);
     setCaret(nextCaret);
     if (next.trim()) composing();
@@ -236,6 +269,7 @@ export function Composer({ userId }: { userId: string }) {
     showUndoToast({
       message: "Changes discarded",
       onUndo: () => editAgain(id, discarded),
+      isAtTop: true,
     });
   };
 
@@ -264,6 +298,13 @@ export function Composer({ userId }: { userId: string }) {
     }
   };
 
+  /** For what is about to go from above the words. */
+  const sinkAbove = () => {
+    if (aboveRef.current && rootRef.current) {
+      sinkBehind(aboveRef.current, rootRef.current);
+    }
+  };
+
   const submit = () => {
     if (!canSubmit) return;
     if (editedId) {
@@ -271,33 +312,46 @@ export function Composer({ userId }: { userId: string }) {
     } else {
       if (performance.now() - editEndedAtRef.current < LATE_PRESS_MS) return;
       const { mode: current } = useComposerUi.getState();
+      const isOnlyWords =
+        !isListening && !hasStrip && current.type === "new" && fieldRef.current;
+      const words = isOnlyWords ? measureWords(isOnlyWords) : null;
+      sinkAbove();
       cancelDictation();
-      send({
-        text: outgoing,
-        images: images.map(({ data, width, height }) => ({
-          data,
-          width,
-          height,
-        })),
-        quote:
-          current.type === "reply"
-            ? {
-                id: current.target.messageId,
-                bubbleKey: current.target.bubbleKey,
-                approvalId: current.target.approvalId,
-              }
-            : undefined,
+      let id = "";
+      // The message, the empty field and the thread in one drawing, so that all
+      // of it can be one movement
+      flushSync(() => {
+        id = send({
+          text: outgoing,
+          images: images.map(({ data, width, height }) => ({
+            data,
+            width,
+            height,
+          })),
+          quote:
+            current.type === "reply"
+              ? {
+                  id: current.target.messageId,
+                  bubbleKey: current.target.bubbleKey,
+                  approvalId: current.target.approvalId,
+                }
+              : undefined,
+        });
+        setDraft("");
+        attachments.clear();
+        pasted.clear();
+        lastPastedRef.current = null;
+        dictation.clearProblem();
+        useComposerUi.setState({
+          mode: { type: "new" },
+          feedbackFor: null,
+          isPastingEmail: false,
+        });
       });
-      setDraft("");
-      attachments.clear();
-      pasted.clear();
-      lastPastedRef.current = null;
-      dictation.clearProblem();
-      useComposerUi.setState({
-        mode: { type: "new" },
-        feedbackFor: null,
-        isPastingEmail: false,
-      });
+      letRoomGlide();
+      if (rootRef.current) syncComposerHeight(rootRef.current);
+      settleThread();
+      if (words) flyMessage(id, words, boxRef.current);
     }
     setCaret(0);
     // Not on touch after dictating: the keyboard wasn't up, so it stays down.
@@ -309,6 +363,10 @@ export function Composer({ userId }: { userId: string }) {
   const editLast = useEditLast();
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    noteKey();
+    keepRoomStill();
+    // Escape for the menu of the +, which leaves the focus here
+    if (event.defaultPrevented) return;
     // Safari ends a Japanese or Chinese word before the Enter that confirmed it
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     const { key, shiftKey, altKey } = event;
@@ -392,9 +450,12 @@ export function Composer({ userId }: { userId: string }) {
   };
 
   const editPasted = ({ id, text: long }: PastedText) => {
+    if (stripCount === 1) sinkAbove();
     pasted.remove(id);
+    // Not as if typed: undo would take the text out again, with no card left
     change([shown.trimEnd(), long].filter(Boolean).join("\n\n"));
     focusComposer();
+    letRoomGlide();
     requestAnimationFrame(showEnd);
   };
 
@@ -402,6 +463,15 @@ export function Composer({ userId }: { userId: string }) {
     showUndoToast({
       message: "Pasted text removed",
       onUndo: pasted.remove(id),
+      isAtTop: true,
+    });
+  };
+
+  const removeImage = (id: number) => {
+    showUndoToast({
+      message: "Photo removed",
+      onUndo: attachments.remove(id),
+      isAtTop: true,
     });
   };
 
@@ -436,8 +506,17 @@ export function Composer({ userId }: { userId: string }) {
               isDragging && !isEditing && "ring-signal ring-2",
             )}
           >
+            {/* The upper edge, for as long as it is on its way */}
+            <span
+              ref={lidRef}
+              aria-hidden
+              className="rounded-t-field pointer-events-none absolute inset-x-0 top-0 z-10 h-5.5 border border-b-0 opacity-0"
+            />
             {/* Sideways above a keyboard there is only so much room */}
-            <div className="max-h-[calc(var(--shell-height,100dvh)-4rem)] overflow-x-hidden overflow-y-auto overscroll-contain">
+            <div
+              ref={aboveRef}
+              className="max-h-[calc(var(--shell-height,100dvh)-4rem)] overflow-x-hidden overflow-y-auto overscroll-contain"
+            >
               {state.bar && barTarget && (
                 <ComposerBar
                   key={`${state.bar}-${barTarget.messageId}`}
@@ -445,6 +524,7 @@ export function Composer({ userId }: { userId: string }) {
                   target={barTarget}
                   id={barId}
                   onClose={() => {
+                    if (!hasStrip) sinkAbove();
                     endMode();
                     focusComposer();
                   }}
@@ -455,8 +535,14 @@ export function Composer({ userId }: { userId: string }) {
                   images={images}
                   pendingCount={pendingCount}
                   pasted={pasted.texts}
-                  onRemoveImage={attachments.remove}
-                  onRemovePasted={removePasted}
+                  onRemoveImage={(id) => {
+                    if (stripCount === 1 && !state.bar) sinkAbove();
+                    removeImage(id);
+                  }}
+                  onRemovePasted={(id) => {
+                    if (stripCount === 1 && !state.bar) sinkAbove();
+                    removePasted(id);
+                  }}
                   onEditPasted={editPasted}
                 />
               )}
@@ -507,11 +593,12 @@ export function Composer({ userId }: { userId: string }) {
                 }
                 autoCapitalize="sentences"
                 rows={1}
-                className="text-bubble placeholder:text-muted-foreground block max-h-[clamp(2.75rem,calc(var(--shell-height,100dvh)*0.34-var(--above,0px)/2),12.25rem)] min-w-0 resize-none overscroll-contain bg-transparent mask-[linear-gradient(transparent,black_0.625rem)] py-2.5 pr-2 pl-[min(1rem,5vw)] outline-none @max-[30rem]:group-data-long/field:col-span-2 @max-[30rem]:group-data-long/field:pr-[min(1rem,5vw)]"
+                className="text-bubble placeholder:text-muted-foreground block max-h-[clamp(2.75rem,calc(var(--shell-height,100dvh)*0.34-var(--above,0px)/2),12.25rem)] min-w-0 resize-none overscroll-contain bg-transparent mask-[linear-gradient(transparent,black_0.625rem)] py-2.5 pr-2 pl-[min(1rem,5vw)] outline-none placeholder:transition-colors placeholder:duration-120 group-data-leaving/field:placeholder:text-transparent group-data-leaving/field:placeholder:transition-none @max-[30rem]:group-data-long/field:col-span-2 @max-[30rem]:group-data-long/field:pr-[min(1rem,5vw)]"
               />
               <FieldControls
                 state={state}
                 canSubmit={canSubmit}
+                ringRef={ringRef}
                 onMic={isListening ? dictation.stop : dictation.start}
                 onSubmit={submit}
               />

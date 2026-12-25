@@ -92,16 +92,15 @@
 
   --ease-spring-ui: var(--spring-ui);
   --ease-spring-sheet: var(--spring-sheet);
-  --ease-spring-send: var(--spring-send);
   --ease-spring-pop: var(--spring-pop);
 
-  --animate-bubble-send: bubble-send 450ms var(--spring-send) both;
+  --animate-bubble-send: bubble-send 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-bubble-in: bubble-in 160ms var(--ease-out) both;
   --animate-reaction-in: reaction-in 440ms var(--spring-pop) both;
   --animate-screen-in: screen-in 350ms var(--spring-ui) both;
   --animate-screen-out: screen-out 350ms var(--spring-ui) both;
   --animate-pane-in: fade-in 120ms var(--ease-out) both;
-  --animate-dot: dot 1.2s ease-in-out infinite;
+  --animate-dot: dot 1.5s ease-in-out infinite;
 }
 
 :root {
@@ -150,10 +149,9 @@
   --size-row: 0.9375rem;
   --leading-row: 1.25rem;
 
-  /* Springs, sampled. Each fits one duration: 410, 460, 450 and 440ms. */
+  /* Springs, sampled. Each fits one duration: 410, 460 and 440ms. */
   --spring-ui: linear(0, 0.102, 0.291, 0.478, 0.632, 0.748, 0.831, 0.889, 0.928, 0.953, 0.97, 0.981, 0.988, 0.993, 0.995, 0.997, 1);
   --spring-sheet: linear(0, 0.1, 0.287, 0.473, 0.627, 0.743, 0.827, 0.886, 0.925, 0.952, 0.969, 0.98, 0.987, 0.992, 0.995, 0.997, 1);
-  --spring-send: linear(0, 0.065, 0.206, 0.37, 0.526, 0.659, 0.766, 0.847, 0.906, 0.946, 0.973, 0.989, 0.999, 1.004, 1.006, 1.006, 1.006, 1.005, 1.004, 1.003, 1);
   --spring-pop: linear(0, 0.061, 0.203, 0.375, 0.547, 0.698, 0.82, 0.912, 0.975, 1.015, 1.037, 1.045, 1.045, 1.04, 1.032, 1.024, 1.017, 1.011, 1.006, 1.002, 1, 0.999, 0.998, 0.998, 1);
 }
 
@@ -219,8 +217,9 @@
 @keyframes bubble-send {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.98);
+    transform: translateY(12px);
   }
+  28% { opacity: 1; }
 }
 
 @keyframes bubble-in {
@@ -245,9 +244,13 @@
   to { transform: translateX(100%); }
 }
 
+@keyframes arrow-pop {
+  50% { scale: 1.2; }
+}
+
 @keyframes dot {
-  0%, 60%, 100% { opacity: 0.3; }
-  30% { opacity: 1; }
+  0%, 60%, 100% { opacity: 0.4; scale: 0.75; }
+  30% { opacity: 1; scale: 1; }
 }
 
 @layer base {
@@ -393,12 +396,15 @@
   &[data-listening] {
     --glass-line: var(--signal);
   }
-  &:focus-within:not([data-listening]) {
-    --glass-line: color-mix(
-      in oklab,
-      var(--muted-foreground) 60%,
-      transparent
-    );
+  /* With a finger, the keyboard says it already */
+  @media (pointer: fine) {
+    &:focus-within:not([data-listening]) {
+      --glass-line: color-mix(
+        in oklab,
+        var(--muted-foreground) 60%,
+        transparent
+      );
+    }
   }
 }
 
@@ -589,6 +595,13 @@
   }
   @keyframes bubble-in {
     from { opacity: 0; }
+  }
+  @keyframes dot {
+    0%, 60%, 100% { opacity: 0.4; }
+    30% { opacity: 1; }
+  }
+  @keyframes arrow-pop {
+    from { opacity: 1; }
   }
   @keyframes reaction-in {
     from { opacity: 0; }

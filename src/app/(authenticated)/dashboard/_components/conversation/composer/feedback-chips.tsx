@@ -1,6 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
+import { letRoomGlide } from "../store/thread-signals";
 import { useComposerUi } from "../store/use-composer-ui";
 import { useConversationActions } from "../store/use-conversation-actions";
 
@@ -28,6 +29,7 @@ export function FeedbackChips() {
             type="button"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
+              letRoomGlide();
               close();
               send({ text, quote: { id: messageId, bubbleKey, approvalId } });
             }}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { followKeyboard } from "./follow-keyboard";
+import { KEYBOARD_MOVE } from "./keyboard-move";
 
 /**
  * The fixed frame of the app. Where the browser doesn't resize the page for the
@@ -11,10 +12,20 @@ import { followKeyboard } from "./follow-keyboard";
 export function KeyboardShell({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => (ref.current ? followKeyboard(ref.current) : undefined), []);
+  useEffect(() => {
+    const shell = ref.current;
+    if (!shell) return;
+    return followKeyboard(shell, (distance) =>
+      shell.dispatchEvent(new CustomEvent(KEYBOARD_MOVE, { detail: distance })),
+    );
+  }, []);
 
   return (
-    <div ref={ref} className="group/shell fixed inset-x-0 top-0 h-dvh">
+    <div
+      ref={ref}
+      data-shell=""
+      className="group/shell fixed inset-x-0 top-0 h-dvh"
+    >
       {children}
     </div>
   );

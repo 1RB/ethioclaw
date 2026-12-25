@@ -99,7 +99,13 @@ export function UserMessage({
           <ReactionBadge message={message} bubbleKey="" />
         </MessageGestures>
         <HoverActions message={message} bubbleKey="" />
-        <div className="-mr-1 flex h-10 items-center self-end">
+        <div
+          className={cn(
+            "-mr-1 flex h-10 items-center self-end",
+            isNew &&
+              "transition-opacity delay-280 duration-150 starting:opacity-0",
+          )}
+        >
           <TouchActions message={message} />
         </div>
       </div>

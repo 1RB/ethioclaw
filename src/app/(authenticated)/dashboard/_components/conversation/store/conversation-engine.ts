@@ -123,6 +123,7 @@ export class ConversationEngine {
   private live: LiveReply | null = null;
   private polledRun: LiveRun | null = null;
   private frozen: { replyId: string | null; at: number } | null = null;
+  private stopping: { replyId: string | null } | null = null;
   private resumedRunId: string | null = null;
 
   private pollTimer: ReturnType<typeof setTimeout> | undefined;
@@ -232,6 +233,10 @@ export class ConversationEngine {
       isOnline: navigator.onLine,
       getReactions: (id) => this.reactions.getDelivery(id),
     });
+    const stopped = this.stopping?.replyId;
+    if (messages.some((m) => m.id === stopped && m.runStatus !== "running")) {
+      this.stopping = null;
+    }
     const run = this.getRun();
     const isSameRun =
       run?.runId === state.run?.runId &&
@@ -241,6 +246,7 @@ export class ConversationEngine {
     conversationStore.setState({
       messages,
       run: isSameRun ? state.run : run,
+      stopping: this.stopping,
       isOnline,
       cards: this.cards,
       hasOlder: this.olderCursor !== null,
@@ -524,7 +530,7 @@ export class ConversationEngine {
 
   // Sending
 
-  send(message: OutgoingMessage): void {
+  send(message: OutgoingMessage): string {
     const { action } = message;
     if (action?.type === "suggestion") {
       const { openSuggestionIds } = conversationStore.getState();
@@ -533,7 +539,7 @@ export class ConversationEngine {
       });
     }
     const id = message.id ?? crypto.randomUUID();
-    if (this.outbox.get(id) || this.rows.has(id)) return;
+    if (this.outbox.get(id) || this.rows.has(id)) return id;
     // One with an id was written before, so it is simply there
     if (!message.id) markFresh(id);
     if (message.images?.length) {
@@ -544,6 +550,7 @@ export class ConversationEngine {
       message,
       message.quote && this.getQuoteExcerpt(message.quote),
     );
+    return id;
   }
 
   private getQuoteExcerpt(quote: NonNullable<OutgoingMessage["quote"]>) {
@@ -736,17 +743,27 @@ export class ConversationEngine {
 
   async stop(): Promise<void> {
     const replyId = this.getRun()?.replyId ?? null;
+    const stopping = { replyId };
     this.frozen = { replyId, at: Date.now() };
+    this.stopping = stopping;
     this.publish();
+    const end = () => {
+      if (this.stopping !== stopping) return;
+      this.stopping = null;
+      this.publish();
+    };
     try {
       await this.utils.client.conversation.stop.mutate({ replyId });
     } catch (error) {
       this.frozen = null;
-      this.publish();
+      end();
       showTrpcErrorToast(error);
       return;
     }
     await this.pollAfresh();
+    // The reply can take a moment longer to end. `publish` sees when it did.
+    if (replyId) setTimeout(end, FROZEN_MS);
+    else end();
   }
 
   async edit(id: string, text: string): Promise<EditOutput> {

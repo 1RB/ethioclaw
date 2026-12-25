@@ -1,3 +1,6 @@
+import { mayRoomGlide, tellRowsShift } from "../store/thread-signals";
+import { glide, hasReducedMotion } from "./glide";
+
 /** Space left between the header and what is scrolled to. */
 const TOP_GAP = 12;
 /** Closer than this counts as being at the end. */
@@ -5,9 +8,8 @@ const END_REACH = 160;
 /** Scrolling down to here means following again. */
 const FOLLOW_REACH = 8;
 const STILL_MS = 120;
-const GLIDE_MS = 280;
-/** Less than this isn't seen as a move. */
-const MIN_GLIDE = 4;
+/** Less than this is a browser bar or a line of text, not a keyboard. */
+const MIN_KEYBOARD = 120;
 /** After opening, cards and pictures still find their size. */
 const SETTLE_MS = 1_500;
 /** Scroll events this soon after the wheel or a key are the user's. */
@@ -26,10 +28,6 @@ interface Anchor {
   top: number;
   /** To the end of the thread. Changes only with what is in it. */
   toEnd: number;
-}
-
-function hasReducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /**
@@ -122,15 +120,25 @@ export class ScrollKeeper {
     if (this.scroller.clientHeight === 0) return;
     this.measureCover();
     const anchor = this.getAnchor();
+    const isSameWidth = this.scroller.clientWidth === this.lastWidth;
+    const lostRoom = this.lastRoom - this.scroller.clientHeight;
+    const isKeyboard = this.isKeyboard();
     if (this.isFollowing) {
-      // What only changes the room, such as the keyboard, takes the rows along.
+      // Where only the room changes, such as for a line someone types, the rows
+      // are simply there, unless a finger asked for it.
       const hasChanged =
         anchor &&
+        isSameWidth &&
         performance.now() - this.openedAt > SETTLE_MS &&
-        Math.abs(this.getToEnd(anchor.element) - anchor.toEnd) >= 0.5 &&
-        this.scroller.clientWidth === this.lastWidth;
+        (Math.abs(this.getToEnd(anchor.element) - anchor.toEnd) >= 0.5 ||
+          mayRoomGlide());
       this.moveTo(this.getFollowTop());
-      if (hasChanged) this.glideFrom(anchor);
+      if (hasChanged) this.glideFrom(anchor, isKeyboard);
+    } else if (anchor && isKeyboard && this.heading === null) {
+      // The last line in sight is the one being answered, so it stays.
+      // From where it was: with more room, the browser may have moved it too.
+      this.moveTo(this.lastTop + lostRoom);
+      if (mayRoomGlide()) this.glideFrom(anchor, true);
     } else if (anchor) {
       const moved = this.getTop(anchor.element) - anchor.top;
       if (Math.abs(moved) >= 0.5) {
@@ -233,7 +241,10 @@ export class ScrollKeeper {
       this.scroller.clientHeight !== this.lastRoom;
     const isInput =
       this.isTouched || performance.now() - this.lastInputAt < INPUT_MS;
-    if (this.isFollowing && hasNewSize && !isInput) return this.keep();
+    const isOurs =
+      (this.isFollowing && hasNewSize) ||
+      (this.heading === null && this.isKeyboard());
+    if (isOurs && !isInput) return this.keep();
 
     this.lastScrollAt = performance.now();
     if (this.heading !== null && scrollTop >= this.heading - 1) {
@@ -254,24 +265,20 @@ export class ScrollKeeper {
   }
 
   /** Lets the rows start where they were, so that nothing jumps. */
-  private glideFrom({ element, top }: Anchor): void {
+  private glideFrom({ element, top }: Anchor, isKeyboard = false): void {
     const distance = top - this.getTop(element);
-    if (
-      Math.abs(distance) < MIN_GLIDE ||
-      Math.abs(distance) > this.scroller.clientHeight / 2 ||
-      this.isTouched ||
-      hasReducedMotion()
-    ) {
-      return;
-    }
-    // Added to the glides that still run, so they flow into each other.
-    this.rows.animate(
-      { transform: [`translateY(${distance}px)`, "translateY(0)"] },
-      {
-        duration: GLIDE_MS,
-        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-        composite: "add",
-      },
+    tellRowsShift(distance);
+    // Further would be a blur. A keyboard takes the field along just as far.
+    const isFar =
+      !isKeyboard && Math.abs(distance) > this.scroller.clientHeight / 2;
+    if (!isFar && !this.isTouched) glide(this.rows, distance);
+  }
+
+  /** Whether the room changed since the last time as only a keyboard does it. */
+  private isKeyboard(): boolean {
+    return (
+      this.scroller.clientWidth === this.lastWidth &&
+      Math.abs(this.lastRoom - this.scroller.clientHeight) > MIN_KEYBOARD
     );
   }
 

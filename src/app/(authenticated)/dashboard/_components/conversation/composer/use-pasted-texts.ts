@@ -89,5 +89,7 @@ export function usePastedTexts(instanceId: string) {
 
   const clear = useCallback(() => change([]), [change]);
 
-  return { texts, addedCount, add, remove, clear };
+  const hasAny = useCallback(() => latestRef.current.length > 0, []);
+
+  return { texts, addedCount, add, remove, clear, hasAny };
 }

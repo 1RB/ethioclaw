@@ -100,7 +100,7 @@ export function MessageGestures({
       <span
         ref={arrowRef}
         aria-hidden
-        className="bg-muted text-muted-foreground data-armed:bg-primary data-armed:text-primary-foreground pointer-events-none absolute top-1/2 left-1 -z-10 -mt-4 flex size-8 items-center justify-center rounded-full opacity-0"
+        className="bg-muted text-muted-foreground data-armed:bg-primary data-armed:text-primary-foreground pointer-events-none absolute top-1/2 left-1 -z-10 -mt-4 flex size-8 items-center justify-center rounded-full opacity-0 data-armed:animate-[arrow-pop_240ms_var(--spring-pop)]"
       >
         <Reply className="size-4" />
       </span>

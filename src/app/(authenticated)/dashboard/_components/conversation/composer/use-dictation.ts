@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
+import { hasReducedMotion } from "../thread/glide";
 import {
   createRecognition,
   describeSpeechError,
@@ -10,8 +17,18 @@ import {
 /** A press meant to end it can come just after it ended by itself. */
 const LATE_PRESS_MS = 400;
 
-/** Turns speech into text. `onText` gets each finished phrase. */
-export function useDictation(onText: (text: string) => void) {
+/** Some browsers don't say when speech ends, so new words count for this long. */
+const HEARING_MS = 800;
+const PULSE_MS = 240;
+
+/**
+ * Turns speech into text. `onText` gets each finished phrase. The ring shows only
+ * what the browser reports: speech, and a pulse for words that came in.
+ */
+export function useDictation(
+  onText: (text: string) => void,
+  ringRef: RefObject<HTMLElement | null>,
+) {
   const [isListening, setIsListening] = useState(false);
   const [interim, setInterim] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -22,11 +39,29 @@ export function useDictation(onText: (text: string) => void) {
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
 
+  const hearingTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pulsedAtRef = useRef(-Infinity);
+
+  const showHearing = (isHearing: boolean) => {
+    clearTimeout(hearingTimerRef.current);
+    ringRef.current?.toggleAttribute("data-hearing", isHearing);
+  };
+
+  const pulse = () => {
+    showHearing(true);
+    hearingTimerRef.current = setTimeout(() => showHearing(false), HEARING_MS);
+    const now = performance.now();
+    if (now - pulsedAtRef.current < PULSE_MS || hasReducedMotion()) return;
+    pulsedAtRef.current = now;
+    ringRef.current?.animate({ scale: [1.2, 1.32, 1.2] }, PULSE_MS);
+  };
+
   /** Drops anything not yet delivered. */
   const cancel = useCallback(() => {
     const recognition = recognitionRef.current;
     recognitionRef.current = null;
     recognition?.abort();
+    clearTimeout(hearingTimerRef.current);
     setIsListening(false);
     interimRef.current = "";
     setInterim("");
@@ -50,8 +85,11 @@ export function useDictation(onText: (text: string) => void) {
     recognitionRef.current = recognition;
     setProblem(null);
 
+    recognition.onspeechstart = () => showHearing(true);
+    recognition.onspeechend = () => showHearing(false);
     recognition.onresult = ({ results, resultIndex }) => {
       if (recognitionRef.current !== recognition) return;
+      pulse();
       let pending = "";
       for (const result of Array.from(results).slice(resultIndex)) {
         const transcript = result[0]?.transcript ?? "";

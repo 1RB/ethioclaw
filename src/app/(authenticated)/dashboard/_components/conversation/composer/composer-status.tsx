@@ -36,7 +36,10 @@ export function ComposerStatus(now: ComposerStatusProps) {
       );
     } else if (isListening !== before.isListening) {
       setText(isListening ? "Listening" : "Stopped listening");
-    } else if (pastedCount < before.pastedCount) {
+    } else if (
+      pastedCount < before.pastedCount ||
+      imageCount < before.imageCount
+    ) {
       // So that the next one is a change, and gets announced
       setText("");
     } else if (pendingCount > before.pendingCount) {

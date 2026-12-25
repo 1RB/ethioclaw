@@ -1,5 +1,10 @@
 import { bindHold } from "@ui-sdk/core";
-import { createVelocityTracker, rubberBand } from "@ui-sdk/core/gesture";
+import {
+  createVelocityTracker,
+  rubberBand,
+  solveSpring,
+} from "@ui-sdk/core/gesture";
+import { hasReducedMotion } from "../thread/glide";
 
 const HOLD_MS = 400;
 /** The bubble only gives way once it's more than a tap. */
@@ -12,6 +17,9 @@ const MAX_SHIFT = 80;
 /** A flick replies before it gets to ARM_AT. In px, and px per ms. */
 const FLICK_FROM = 24;
 const FLICK_SPEED = 0.5;
+/** The way back: period in seconds and damping, faster than which no finger is. */
+const RETURN = { response: 0.32, damping: 0.9, maxSpeed: 2, maxMs: 420 };
+const STEP_MS = 8;
 const TAP_MS = 250;
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_REACH = 24;
@@ -73,6 +81,20 @@ function getShift(el: HTMLElement): number {
   return transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m41;
 }
 
+/** Where the bubble is every `STEP_MS` on its way back, going on as the finger did. */
+function getWayBack(shift: number, velocity: number): number[] {
+  const { response, damping, maxSpeed, maxMs } = RETURN;
+  const start = Math.max(-maxSpeed, Math.min(maxSpeed, velocity));
+  const spring = solveSpring(response, damping, shift, start);
+  const way = [shift];
+  for (let t = STEP_MS; t < maxMs; t += STEP_MS) {
+    const position = spring.position(t);
+    if (Math.abs(position) < 0.5 && Math.abs(spring.velocity(t)) < 0.02) break;
+    way.push(Math.max(0, position));
+  }
+  return [...way, 0];
+}
+
 /**
  * Hold, swipe to reply and double-tap on one bubble, for fingers and pens. All of
  * it goes straight to the element's style, so a moving finger renders nothing.
@@ -87,6 +109,7 @@ export function bindMessageGestures(
   let touch: Touch | null = null;
   let pressTimer: ReturnType<typeof setTimeout> | undefined;
   let lastTap: { at: number; x: number; y: number } | null = null;
+  let wayBack: Animation[] = [];
   const speed = createVelocityTracker();
 
   const release = () => {
@@ -103,12 +126,24 @@ export function bindMessageGestures(
     arrow.toggleAttribute("data-armed", isArmed);
   };
 
-  const settle = () => {
-    el.style.transition =
-      "scale 120ms var(--ease-out), transform 410ms var(--spring-ui)";
-    arrow.style.transition =
-      "opacity 120ms var(--ease-out), transform 410ms var(--spring-ui)";
+  const settle = (shift: number, velocity: number) => {
+    el.style.transition = "";
+    arrow.style.transition = "opacity 120ms var(--ease-out)";
+    const { scale = "1" } =
+      /scale\((?<scale>[\d.]+)\)/.exec(arrow.style.transform)?.groups ?? {};
     show(0, false);
+    if (hasReducedMotion()) return;
+    const way = getWayBack(shift, velocity);
+    const duration = (way.length - 1) * STEP_MS;
+    wayBack = [
+      el.animate({ transform: way.map((x) => `translateX(${x}px)`) }, duration),
+      arrow.animate(
+        {
+          transform: way.map((x) => `translateX(${-x}px) scale(${scale})`),
+        },
+        duration,
+      ),
+    ];
   };
 
   const removeHold = bindHold(el, {
@@ -152,6 +187,7 @@ export function bindMessageGestures(
       }
       touch.phase = "swiping";
       touch.from = getShift(el) - TOLERANCE;
+      wayBack.forEach((animation) => animation.cancel());
       el.style.transition = "none";
       arrow.style.transition = "none";
     }
@@ -181,9 +217,9 @@ export function bindMessageGestures(
     stopFollowing();
 
     if (phase === "swiping") {
-      const isFlick =
-        shift >= FLICK_FROM && speed.velocity(event.timeStamp) >= FLICK_SPEED;
-      settle();
+      const velocity = speed.velocity(event.timeStamp);
+      const isFlick = shift >= FLICK_FROM && velocity >= FLICK_SPEED;
+      settle(shift, velocity);
       if (isArmed || isFlick) getHandlers().onSwipe?.();
       return;
     }
@@ -204,21 +240,21 @@ export function bindMessageGestures(
 
   function handleCancel(event: PointerEvent) {
     if (event.pointerId !== touch?.id) return;
-    const { phase } = touch;
+    const { phase, shift } = touch;
     stopFollowing();
     release();
     lastTap = null;
-    if (phase === "swiping") settle();
+    if (phase === "swiping") settle(shift, 0);
   }
 
   /** A second finger is a pinch. */
   function handleOther(event: PointerEvent) {
     if (!touch || event.pointerId === touch.id) return;
-    const { phase } = touch;
+    const { phase, shift } = touch;
     touch.phase = "over";
     release();
     lastTap = null;
-    if (phase === "swiping") settle();
+    if (phase === "swiping") settle(shift, 0);
   }
 
   const handleDown = (event: PointerEvent) => {

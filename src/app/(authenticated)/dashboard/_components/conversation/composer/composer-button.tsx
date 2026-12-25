@@ -3,8 +3,9 @@ import { cn } from "~/lib/utils";
 
 const LOOKS = {
   quiet: "text-muted-foreground hover:bg-accent hover:text-foreground",
+  /** A pale icon. Its disc comes up behind it once there is something to do. */
   solid:
-    "bg-primary text-primary-foreground not-aria-disabled:hover:bg-primary/90 aria-disabled:bg-accent aria-disabled:text-muted-foreground forced-colors:aria-disabled:text-[GrayText]",
+    "before:bg-primary text-primary-foreground aria-disabled:text-muted-foreground before:ease-spring-pop aria-disabled:before:ease-out isolate before:absolute before:inset-0 before:-z-10 before:rounded-full before:transition-[scale,opacity] before:duration-200 not-aria-disabled:hover:before:opacity-90 aria-disabled:before:scale-60 aria-disabled:before:opacity-0 aria-disabled:before:transition-opacity aria-disabled:before:duration-120 forced-colors:border forced-colors:aria-disabled:text-[GrayText]",
   /** On, until it is pressed again. */
   live: "bg-signal text-signal-foreground forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]",
 };
@@ -27,7 +28,7 @@ export function ComposerButton({
       aria-label={label}
       title={label}
       className={cn(
-        "press focus-visible:ring-ring relative my-1 flex size-9 shrink-0 items-center justify-center rounded-full outline-none after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-offset-2 [&_svg]:size-5",
+        "press focus-visible:ring-ring relative my-1 flex size-9 shrink-0 items-center justify-center rounded-full outline-none [--press-scale:0.9] after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-offset-2 [&_svg]:size-5",
         LOOKS[look],
         className,
       )}

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, type RefObject } from "react";
 
-/** One line more than this, and the words need the room more than the buttons. */
-const LINE_SHAPE_LINES = 2;
+/**
+ * With a second line, the words need the room more than the buttons. They get it
+ * right as they run out of it, so none of them jumps back up a line later.
+ */
+const LINE_SHAPE_LINES = 1;
 
 interface FieldShape {
   /** The glass around everything. It gets `data-long` and `--above`. */

@@ -78,6 +78,8 @@ export interface ConversationState {
   /** Server rows, the live reply and unsent messages, in the order shown. */
   messages: ThreadItem[];
   run: LiveRun | null;
+  /** Stop was pressed, and the server hasn't said yet how it ended. */
+  stopping: { replyId: string | null } | null;
   /** Every undecided approval, whether or not its message is loaded. */
   pending: CardState[];
   /** The current state of every approval seen so far, by id. */
@@ -95,8 +97,8 @@ export interface ConversationState {
 }
 
 export interface ConversationActions {
-  /** Never refuses and never waits. */
-  send: (message: OutgoingMessage) => void;
+  /** Never refuses and never waits. Returns the id of the message. */
+  send: (message: OutgoingMessage) => string;
   resend: (id: string) => void;
   discard: (id: string) => void;
   /** Tell the server that the user is typing. Call it on every change. */

@@ -17,7 +17,7 @@ const twMerge = extendTailwindMerge({
         "label",
       ],
       radius: ["control", "bubble", "bubble-joined", "panel", "field"],
-      ease: ["spring-ui", "spring-sheet", "spring-send", "spring-pop"],
+      ease: ["spring-ui", "spring-sheet", "spring-pop"],
       shadow: ["overlay"],
       animate: [
         "bubble-send",

@@ -69,6 +69,14 @@ export function Thread({ assistantName }: { assistantName: string }) {
           .slice(seenAt + 1)
           .filter((id) => getRow(id)?.message.role === "assistant").length;
 
+  // From the first message on, a free line keeps new words from starting behind
+  // the field. It stays, so that nothing sinks when a reply ends.
+  const isOnItsWay = Boolean(getRow(lastId)?.message.delivery);
+  const [hasFreeLine, setHasFreeLine] = useState(false);
+  if (isReady && !hasFreeLine && (isRunning || isOnItsWay)) {
+    setHasFreeLine(true);
+  }
+
   useLayoutEffect(() => {
     checkRef.current = check;
     check();
@@ -175,7 +183,13 @@ export function Thread({ assistantName }: { assistantName: string }) {
             {isReady && ids.length === 0 && (
               <EmptyThread assistantName={assistantName} />
             )}
-            <div ref={rowsRef} className="relative shrink-0 pb-3">
+            <div
+              ref={rowsRef}
+              className={cn(
+                "relative shrink-0",
+                hasFreeLine ? "pb-[2.125rem]" : "pb-3",
+              )}
+            >
               {ids.map((id) => (
                 <ThreadRow
                   key={id}

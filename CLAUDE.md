@@ -67,7 +67,7 @@ There is one thread, at `/dashboard`. Everything else (Info and the pages behind
 - **`_components/shell/`** holds the thread and the pane, and moves between them. `screens.ts` knows how deep a route is, `use-screen-stack.ts` what Back does. A new page inside Info uses `PageFrame`.
 - **`_components/conversation/store/`** is a plain class outside React (`conversation-engine.ts`) with an outbox, streaming and polling. Components read `useConversation` and call `useConversationActions`; they never fetch messages themselves. `contract.ts` is what the other folders may rely on.
 - **`_components/conversation/{thread,message,actions,composer,search,voice}/`** draw it. A target is a `BubbleTarget`, never a DOM node.
-- **The message field** takes the form of what someone does: a line, a page from the third line, a card for a long paste, listening, editing. No control there may turn into another one or move, since a second tap would do something else, and typing causes no motion. `get-composer-state.ts` decides which controls there are, `use-field-shape.ts` the shape. Whatever takes words out of the field has to offer them back.
+- **The message field** takes the form of what someone does: a line, a page from the second line, a card for a long paste, listening, editing. No control there may turn into another one or move, since a second tap would do something else. Send may look asleep, but keeps its place and meaning. `get-composer-state.ts` decides which controls there are, `use-field-shape.ts` the shape. Whatever takes words out of the field has to offer them back.
 - **Sending** goes through `POST /api/chat`, the only route that streams. Everything else about messages is tRPC, in `src/server/api/routers/conversation/`. To send something from another page use `useAskAssistant()`. Never put prompts in the URL.
 - **The server** answers everything that waits as one turn. The rules for that are in `src/server/api/routers/trustclaw/agent/CLAUDE.md`. Read them before touching messages, runs or approvals.
 - **Say only what is true.** No "Seen", no typing delays, no claimed feelings. A call without an answer "may have gone through"; it did not fail.
@@ -87,7 +87,9 @@ There is one thread, at `/dashboard`. Everything else (Info and the pages behind
 - Sheets are `ResponsiveSheet`: a drawer on phones, a side panel on wide screens. Nothing that opens in a Radix portal works inside it on phones, so use a native select or a second step.
 - Deleting something small shows `showUndoToast` instead of asking first. Dialogs are for what can't be undone.
 - Controls are at least 44px to tap, in size or with `after:-inset-*`. Text fields are at least 16px, or iOS zooms in.
-- Animate only `transform`, `translate`, `scale` and `opacity`, with the tokens in `globals.css`, and nothing that a person does by keyboard.
+- Animate only `transform`, `translate`, `scale` and `opacity`, with the tokens in `globals.css`, and `clip-path` where something opens in place, since it moves no layout.
+- Typing causes no motion. What a finger does may move, and then everything it sets off moves on one clock: `GLIDE` in `thread/glide.ts`. The final layout is there from the first frame and only the way to it is drawn, so a tap in the middle hits the right thing. Call `letRoomGlide()` where a finger changes how much room the thread has. The one exception for keys is Enter, which sends with the same flight as the button.
+- `element.animate` isn't covered by the reduced-motion styles, so check `hasReducedMotion()` before every movement.
 
 ## Principles
 

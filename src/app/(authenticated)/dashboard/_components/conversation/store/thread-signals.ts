@@ -33,3 +33,49 @@ export function setStillness(wait: (() => Promise<void>) | null): void {
 export function whenStill(): Promise<void> {
   return waitForStillness();
 }
+
+/** Long enough for the drawing that follows a tap. */
+const ROOM_GLIDE_MS = 100;
+let roomGlidesUntil = -Infinity;
+
+/**
+ * Call it where a finger is about to change how much room the thread has, so
+ * that the rows glide there. Without it they are simply in their new place,
+ * which is right for typing.
+ */
+export function letRoomGlide(): void {
+  roomGlidesUntil = performance.now() + ROOM_GLIDE_MS;
+}
+
+/** For keys, right after a tap. */
+export function keepRoomStill(): void {
+  roomGlidesUntil = -Infinity;
+}
+
+export function mayRoomGlide(): boolean {
+  return performance.now() < roomGlidesUntil;
+}
+
+let settle: () => void = () => undefined;
+
+export function setSettle(callback: (() => void) | null): void {
+  settle = callback ?? (() => undefined);
+}
+
+/** Puts the thread in place now, not only once the browser noticed the change. */
+export function settleThread(): void {
+  settle();
+}
+
+type ShiftListener = (distance: number) => void;
+const shiftListeners = new Set<ShiftListener>();
+
+/** Tells how far the rows were moved up, whether or not they glide there. */
+export function onRowsShift(listener: ShiftListener): () => void {
+  shiftListeners.add(listener);
+  return () => shiftListeners.delete(listener);
+}
+
+export function tellRowsShift(distance: number): void {
+  shiftListeners.forEach((listener) => listener(distance));
+}

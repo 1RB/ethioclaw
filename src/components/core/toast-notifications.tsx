@@ -70,6 +70,8 @@ interface UndoToastOptions {
    */
   onExpire?: () => void;
   duration?: number;
+  /** For something at the end of the thread, which it would cover. */
+  isAtTop?: boolean;
 }
 
 export function showUndoToast({
@@ -77,6 +79,7 @@ export function showUndoToast({
   onUndo,
   onExpire,
   duration = 5_000,
+  isAtTop = false,
 }: UndoToastOptions) {
   let isSettled = false;
   const settle = (id: string | number, callback?: () => void) => {
@@ -95,6 +98,10 @@ export function showUndoToast({
         onExpire={() => settle(id, onExpire)}
       />
     ),
-    { duration: Infinity, onDismiss: ({ id }) => settle(id, onExpire) },
+    {
+      duration: Infinity,
+      onDismiss: ({ id }) => settle(id, onExpire),
+      ...(isAtTop && { position: "top-center" }),
+    },
   );
 }

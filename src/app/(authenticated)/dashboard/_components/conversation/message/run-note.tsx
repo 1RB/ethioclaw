@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
 import { Spinner } from "~/components/ui/spinner";
 import { useConversationActions } from "../store/use-conversation-actions";
 import type { RunNote as Note } from "./get-run-note";
 
 interface RunNoteProps {
   replyId: string;
-  note: Note;
+  /** Null while it is still being stopped. */
+  note: Note | null;
 }
 
 /** Says when a reply isn't the whole answer, and offers the way on. */
@@ -23,11 +25,17 @@ export function RunNote({ replyId, note }: RunNoteProps) {
   };
 
   return (
-    <div className="max-w-[40rem] space-y-2 px-1">
-      <p className="text-muted-foreground text-detail break-words">
-        {note.text}
-      </p>
-      {note.action && (
+    // Room for the button that mostly follows, so the thread moves once
+    <div className={cn("max-w-[40rem] space-y-2 px-1", !note && "min-h-18")}>
+      <div role="status">
+        <p
+          key={note?.text}
+          className="text-muted-foreground text-detail break-words transition-opacity duration-120 starting:opacity-0"
+        >
+          {note?.text ?? "Stopping…"}
+        </p>
+      </div>
+      {note?.action && (
         <Button
           variant="outline"
           size="touch"
