@@ -25,7 +25,7 @@ const mono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://ethioclaw.com"),
+  metadataBase: new URL("https://claw.et"),
   title: {
     default: "EthioClaw: an assistant you text",
     template: "%s · EthioClaw",
@@ -46,7 +46,7 @@ export const metadata: Metadata = {
     title: "EthioClaw: an assistant you text",
     description:
       "Text it what you need. It works in the apps you already use and, by default, asks before it sends, changes or deletes anything.",
-    url: "https://ethioclaw.com",
+    url: "https://claw.et",
     siteName: "EthioClaw",
     type: "website",
     locale: "en_US",
