@@ -27,6 +27,7 @@ export async function addUsage(
         RETURNING "costMicros"
       )
       SELECT
+        (SELECT "createdAt" FROM "user" WHERE id = ${userId}) AS "createdAt",
         COALESCE((SELECT "costMicros" FROM own), 0) AS "userMicros",
         (SELECT "costMicros" FROM everyone) AS "totalMicros"
     `,

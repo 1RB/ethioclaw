@@ -7,5 +7,7 @@ export const getTodayUsageOutput = z.object({
   isServiceFull: z.boolean(),
   /** In their timezone, such as "tomorrow at 3:00 AM". */
   startsAgain: z.string(),
+  /** The day a new account gets the usual limit, such as "January 1". */
+  goesUpOn: z.string().nullable(),
 });
 export type GetTodayUsageOutput = z.infer<typeof getTodayUsageOutput>;

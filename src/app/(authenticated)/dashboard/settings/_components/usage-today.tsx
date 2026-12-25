@@ -40,6 +40,8 @@ export function UsageToday() {
         {data.isServiceFull &&
           "The service has reached its limit for everyone today. "}
         Starts again {data.startsAgain}.
+        {data.goesUpOn &&
+          ` New accounts start with a smaller limit. Yours goes up on ${data.goesUpOn}.`}
       </p>
     </div>
   );

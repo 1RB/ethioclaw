@@ -9,6 +9,7 @@ export async function readUsage(
   const [row] = aiUsageRow.array().parse(
     await db.$queryRaw`
       SELECT
+        (SELECT "createdAt" FROM "user" WHERE id = ${userId}) AS "createdAt",
         COALESCE((
           SELECT "costMicros" FROM ai_usage
           WHERE "userId" = ${userId} AND day = ${day}::date

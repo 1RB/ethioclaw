@@ -1,7 +1,9 @@
+import moment from "moment-timezone";
 import { protectedProcedure } from "~/server/api/trpc";
 import { db } from "~/server/clients/db";
 import { describeReset } from "./ai-limit/describe-limit";
 import { getReachedLimit, getUsedPercent } from "./ai-limit/get-limits";
+import { getLimitRise } from "./ai-limit/new-account";
 import { readUsage } from "./ai-limit/read-usage";
 import { getUsageDay } from "./ai-limit/usage-day";
 import { getTodayUsageOutput } from "./getTodayUsage.schema";
@@ -17,9 +19,11 @@ export const getTodayUsage = protectedProcedure
         select: { timezone: true },
       }),
     ]);
+    const rise = usage.createdAt && getLimitRise(usage.createdAt);
     return {
       percent: getUsedPercent(usage),
       isServiceFull: getReachedLimit(usage) === "total",
       startsAgain: describeReset(timezone),
+      goesUpOn: rise && moment.tz(rise, timezone).format("MMMM D"),
     };
   });

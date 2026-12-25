@@ -89,6 +89,7 @@ export class AiBudget {
       this.unsavedMicros += sum;
       if (this.usage?.day !== day) return;
       this.keep(day, {
+        createdAt: this.usage.createdAt,
         userMicros: this.usage.userMicros + sum,
         totalMicros: this.usage.totalMicros + sum,
       });
@@ -100,6 +101,7 @@ export class AiBudget {
     const last = this.usage?.day === day ? this.usage : null;
     this.usage = {
       day,
+      createdAt: next.createdAt,
       userMicros: Math.max(next.userMicros, last?.userMicros ?? 0),
       totalMicros: Math.max(next.totalMicros, last?.totalMicros ?? 0),
     };

@@ -22,6 +22,12 @@ export const env = createEnv({
       .positive()
       .finite()
       .default(1),
+    // Instead of the one above in an account's first 7 days
+    AI_DAILY_LIMIT_NEW_USER_USD: z.coerce
+      .number()
+      .positive()
+      .finite()
+      .default(0.25),
     AI_DAILY_LIMIT_TOTAL_USD: z.coerce.number().positive().finite().default(20),
 
     // Telegram bot (optional - Telegram features disabled when missing)
@@ -62,6 +68,7 @@ export const env = createEnv({
     COMPOSIO_API_KEY: process.env.COMPOSIO_API_KEY,
     FIREWORKS_API_KEY: process.env.FIREWORKS_API_KEY,
     AI_DAILY_LIMIT_PER_USER_USD: process.env.AI_DAILY_LIMIT_PER_USER_USD,
+    AI_DAILY_LIMIT_NEW_USER_USD: process.env.AI_DAILY_LIMIT_NEW_USER_USD,
     AI_DAILY_LIMIT_TOTAL_USD: process.env.AI_DAILY_LIMIT_TOTAL_USD,
     TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
     TELEGRAM_BOT_USERNAME: process.env.TELEGRAM_BOT_USERNAME,
@@ -84,18 +91,17 @@ export const env = createEnv({
     NEXT_PUBLIC_APP_URL:
       process.env.NODE_ENV === "development"
         ? `http://localhost:${process.env.PORT ?? "3000"}`
-        : process.env.NEXT_PUBLIC_APP_URL ??
+        : (process.env.NEXT_PUBLIC_APP_URL ??
           (process.env.VERCEL_PROJECT_PRODUCTION_URL
             ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
             : process.env.VERCEL_URL
               ? `https://${process.env.VERCEL_URL}`
-              : undefined),
+              : undefined)),
   },
   // SKIP_ENV_VALIDATION is for local lint/typecheck without a full .env.
   // Never honour it in production — security-critical secrets like
   // CRON_SECRET and BETTER_AUTH_SECRET must always be present at runtime.
   skipValidation:
-    !!process.env.SKIP_ENV_VALIDATION &&
-    process.env.NODE_ENV !== "production",
+    !!process.env.SKIP_ENV_VALIDATION && process.env.NODE_ENV !== "production",
   emptyStringAsUndefined: true,
 });

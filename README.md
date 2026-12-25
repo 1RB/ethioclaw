@@ -163,6 +163,7 @@ For Telegram, point your bot's webhook at `<NEXT_PUBLIC_APP_URL>/api/telegram-we
 | `REDIS_URL` _(optional)_ | Resumable streams, and sign-in limits that hold across processes |
 | `RESEND_API_KEY`, `EMAIL_FROM` _(optional)_ | Emails a link when someone forgot their password, see `DEPLOY.md` |
 | `AI_DAILY_LIMIT_PER_USER_USD` _(optional)_ | What one person's model calls may cost in a day, in estimated US dollars. Default 1 |
+| `AI_DAILY_LIMIT_NEW_USER_USD` _(optional)_ | The same for an account in its first 7 days, so that throwaway accounts can't use up everyone's limit as easily. Default 0.25 |
 | `AI_DAILY_LIMIT_TOTAL_USD` _(optional)_ | The same for everyone together. Default 20 |
 | `TELEGRAM_BOT_TOKEN` _(optional)_ | Telegram bot |
 | `TELEGRAM_BOT_USERNAME` _(optional)_ | Telegram bot |
