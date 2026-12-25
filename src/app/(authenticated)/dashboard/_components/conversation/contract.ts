@@ -132,7 +132,7 @@ export interface ComposerUi {
     input: "touch" | "pointer" | "keyboard";
   } | null;
   sheet: {
-    type: "steps" | "versions" | "text" | "request";
+    type: "steps" | "versions" | "text" | "full" | "request";
     target: BubbleTarget;
   } | null;
   /** The bubble that a 👎 asks about. */
@@ -143,41 +143,13 @@ export interface ComposerUi {
   isVoiceOpen: boolean;
 }
 
-export type ComposerState =
-  | {
-      type: "empty";
-      leading: "plus";
-      trailing: "mic" | "send_disabled";
-      inField: null;
-      bar: "reply" | null;
-      thumbnails: 0;
-    }
-  | {
-      type: "draft";
-      leading: "plus";
-      trailing: "send";
-      inField: "mic" | null;
-      bar: "reply" | null;
-      thumbnails: number;
-    }
-  | {
-      type: "dictating";
-      leading: "plus";
-      trailing: "done";
-      inField: "send" | null;
-      bar: "reply" | null;
-      thumbnails: number;
-    }
-  | {
-      type: "editing";
-      leading: null;
-      trailing: "save" | "save_disabled";
-      inField: null;
-      bar: "edit";
-      thumbnails: 0;
-      /** Set while `getDoneInTurn` finds anything. Its texts are the wording. */
-      notice: "already_done" | null;
-    };
+export interface ComposerState {
+  /** Whether the + does anything. It keeps its place either way. */
+  canAdd: boolean;
+  mic: "off" | "on" | "hidden";
+  action: "send" | "save";
+  bar: "reply" | "edit" | null;
+}
 
 /** Unsaved changes to a request, by approval id, so a row can unmount freely. */
 export interface CardDrafts {

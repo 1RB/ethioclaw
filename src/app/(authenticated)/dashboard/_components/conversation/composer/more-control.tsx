@@ -22,15 +22,17 @@ import { MoreMenu, type MoreAction } from "./more-menu";
 const PRELOAD_MS = 1_000;
 
 const PLUS =
-  "glass text-foreground pointer-events-auto my-0 size-11 after:inset-0";
+  "glass text-foreground aria-disabled:opacity-40 pointer-events-auto my-0 size-11 after:inset-0";
 
 interface MoreControlProps {
+  /** It keeps its place while there is nothing to add to. */
+  isDisabled: boolean;
   canTalk: boolean;
   onPick: (action: MoreAction) => void;
 }
 
 /** The + beside the field: a sheet on phones, a small popover on wide screens. */
-export function MoreControl({ canTalk, onPick }: MoreControlProps) {
+export function MoreControl({ isDisabled, canTalk, onPick }: MoreControlProps) {
   const [isOpen, setIsOpen] = useState(false);
   const isWide = useMediaQuery("(min-width: 64rem)");
   // Asked for ahead, so that the chips don't push the rest down as it opens.
@@ -59,9 +61,16 @@ export function MoreControl({ canTalk, onPick }: MoreControlProps) {
 
   if (isWide) {
     return (
-      <Popover open={isOpen} onOpenChange={setIsOpen}>
+      <Popover
+        open={isOpen}
+        onOpenChange={(open) => setIsOpen(open && !isDisabled)}
+      >
         <PopoverTrigger asChild>
-          <ComposerButton label="Add and more" className={PLUS}>
+          <ComposerButton
+            label="Add and more"
+            aria-disabled={isDisabled}
+            className={PLUS}
+          >
             <Plus className="size-6!" />
           </ComposerButton>
         </PopoverTrigger>
@@ -86,10 +95,12 @@ export function MoreControl({ canTalk, onPick }: MoreControlProps) {
       <ComposerButton
         label="Add and more"
         className={PLUS}
+        aria-disabled={isDisabled}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onPointerDown={preloadResponsiveSheet}
         onClick={() => {
+          if (isDisabled) return;
           keepsFocusRef.current = true;
           setIsOpen(true);
         }}

@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, Check, Mic } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { getRefusal } from "~/clients/trpc/errors";
-import { showActionToast } from "~/components/core/toast-notifications";
+import {
+  showActionToast,
+  showUndoToast,
+} from "~/components/core/toast-notifications";
 import { useMediaQuery } from "~/components/core/use-media-query";
 import { cn } from "~/lib/utils";
 import { MAX_MESSAGE_CHARS } from "~/server/api/routers/conversation/send-message.schema";
 import { getBubbleText } from "../actions/get-bubble-text";
-import { getDoneInTurn } from "../get-done-in-turn";
 import { useFirstMessage } from "../thread/use-first-message";
 import { useComposerUi } from "../store/use-composer-ui";
 import { useConversation } from "../store/use-conversation";
@@ -16,11 +17,13 @@ import { useConversationActions } from "../store/use-conversation-actions";
 import { unlockSpeech } from "../voice/unlock-speech";
 import { useSpeechSupport } from "../voice/use-speech-support";
 import { ComposerBar } from "./composer-bar";
-import { ComposerButton } from "./composer-button";
 import { focusComposer, setComposerField, startEdit } from "./composer-focus";
-import { ComposerImages } from "./composer-images";
+import { ComposerStatus } from "./composer-status";
+import { ComposerStrip } from "./composer-strip";
 import { FeedbackChips } from "./feedback-chips";
+import { FieldControls } from "./field-controls";
 import { getComposerState } from "./get-composer-state";
+import { isLongPaste } from "./is-long-paste";
 import { joinText } from "./join-text";
 import { MentionList } from "./mention-list";
 import { MoreControl } from "./more-control";
@@ -30,10 +33,19 @@ import { useCrewMentions } from "./use-crew-mentions";
 import { useDictation } from "./use-dictation";
 import { useDraft } from "./use-draft";
 import { useEditLast } from "./use-edit-last";
+import { useFieldShape } from "./use-field-shape";
 import { useFileDrop } from "./use-file-drop";
 import { IMAGE_TYPES, useImageAttachments } from "./use-image-attachments";
+import { usePastedTexts, type PastedText } from "./use-pasted-texts";
 
-const keepFocus = (event: React.MouseEvent) => event.preventDefault();
+/** Send takes the place of Save, so a second tap or Enter must not send. */
+const LATE_PRESS_MS = 400;
+
+interface OpenEdit {
+  id: string;
+  text: string;
+  isChanged: boolean;
+}
 
 const endMode = () => useComposerUi.setState({ mode: { type: "new" } });
 
@@ -52,10 +64,16 @@ export function Composer({ userId }: { userId: string }) {
         : null;
 
   const rootRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const editEndedAtRef = useRef(-Infinity);
+  const openEditRef = useRef<OpenEdit | null>(null);
+  const lastPastedRef = useRef<string | null>(null);
   const photosRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const listId = useId();
+  const barId = useId();
   const isTouch = useMediaQuery("(pointer: coarse)");
   useComposerHeight(rootRef);
 
@@ -68,7 +86,8 @@ export function Composer({ userId }: { userId: string }) {
   const [caret, setCaret] = useState(0);
   const attachments = useImageAttachments();
   const { images, pendingCount } = attachments;
-  const imageCount = images.length + pendingCount;
+  const pasted = usePastedTexts(instanceId);
+  const stripCount = images.length + pendingCount + pasted.texts.length;
 
   // The draft and its photos wait underneath while another message is edited.
   const [editedText, setEditedText] = useState("");
@@ -86,15 +105,14 @@ export function Composer({ userId }: { userId: string }) {
     const message = messages.find(({ id }) => id === barTarget.messageId);
     return message?.unsent !== null;
   });
-  const hasDone = useConversation(({ messages }) => {
-    if (!editedId) return false;
-    const { done, uncertain } = getDoneInTurn(messages, editedId);
-    return done.length + uncertain.length > 0;
-  });
-
   const canUseSpeech = useSpeechSupport();
   const dictation = useDictation(appendToDraft);
-  const { isListening, interim, cancel: cancelDictation } = dictation;
+  const {
+    isListening,
+    interim,
+    cancel: cancelDictation,
+    finish: finishDictation,
+  } = dictation;
 
   const isEditing = editedId !== null;
   const text = isEditing ? editedText : draft;
@@ -115,37 +133,44 @@ export function Composer({ userId }: { userId: string }) {
     },
   });
 
-  const hasText = shown.trim() !== "";
-  const isTooLong = shown.length > MAX_MESSAGE_CHARS;
+  /** What would go out: the words, and below them what was pasted. */
+  const outgoing = isEditing
+    ? shown.trim()
+    : [shown, ...pasted.texts.map((item) => item.text)]
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .join("\n\n");
+  const isTooLong = outgoing.length > MAX_MESSAGE_CHARS;
+  const isChanged = isEditing && outgoing !== savedText?.trim();
   const canSubmit =
     !isTooLong &&
     (isEditing
-      ? hasText && shown.trim() !== savedText?.trim()
-      : pendingCount === 0 && (hasText || images.length > 0));
+      ? outgoing !== "" && isChanged
+      : pendingCount === 0 && (outgoing !== "" || images.length > 0));
   const state = getComposerState({
     isEditing,
     isReplying: mode.type === "reply",
-    canSubmit,
-    hasText,
-    images: imageCount,
     isListening,
     canDictate: canUseSpeech,
-    hasDone,
   });
+  const hasStrip = !isEditing && stripCount > 0;
   const problem = isTooLong
-    ? `That's too long to send. Cut it to ${MAX_MESSAGE_CHARS} characters, from ${shown.length}.`
+    ? `That's too long to send. Cut it to ${MAX_MESSAGE_CHARS} characters.`
     : (attachments.problem ?? dictation.problem);
 
   const isDragging = useFileDrop((files) => {
     if (!isEditing) void attachments.addFiles(files);
   });
 
-  useLayoutEffect(() => {
-    const field = fieldRef.current;
-    if (!field) return;
-    field.style.height = "auto";
-    field.style.height = `${field.scrollHeight}px`;
-  }, [shown, state.inField]);
+  useFieldShape({
+    boxRef,
+    rowRef,
+    fieldRef,
+    text: shown,
+    subject: editedId ?? "",
+    above: `${state.bar} ${hasStrip}`,
+    followsEnd: isListening,
+  });
 
   useEffect(() => {
     setComposerField(fieldRef.current);
@@ -156,25 +181,77 @@ export function Composer({ userId }: { userId: string }) {
 
   useEffect(() => {
     if (!editedId) return;
-    cancelDictation();
-    const field = fieldRef.current;
-    field?.setSelectionRange(field.value.length, field.value.length);
-  }, [editedId, cancelDictation]);
+    finishDictation();
+    showEnd();
+  }, [editedId, finishDictation]);
 
   useEffect(() => {
-    if (isTargetGone) endMode();
-  }, [isTargetGone]);
+    if (!isTargetGone) return;
+    const open = openEditRef.current;
+    openEditRef.current = null;
+    if (open) editEndedAtRef.current = performance.now();
+    if (open?.isChanged) {
+      showActionToast({
+        message: "That message was deleted.",
+        action: "Keep my text",
+        onAction: () => appendToDraft(open.text),
+      });
+    }
+    endMode();
+  }, [isTargetGone, appendToDraft]);
+
+  // Before the next one, which notes what is open now
+  useEffect(() => {
+    const open = openEditRef.current;
+    if (!open || open.id === editedId) return;
+    openEditRef.current = null;
+    editEndedAtRef.current = performance.now();
+    if (open.isChanged) offerUndo(open);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another one is open
+  }, [editedId]);
+
+  useEffect(() => {
+    if (!editedId || isTargetGone) return;
+    openEditRef.current = { id: editedId, text: shown, isChanged };
+  });
+
+  const showEnd = () => {
+    const field = fieldRef.current;
+    if (!field) return;
+    field.setSelectionRange(field.value.length, field.value.length);
+    field.scrollTop = field.scrollHeight;
+  };
 
   const change = (next: string, nextCaret = next.length) => {
     // Typing over the words being heard would add them twice.
     if (isListening) cancelDictation();
+    editEndedAtRef.current = -Infinity;
+    lastPastedRef.current = null;
     setText(next);
     setCaret(nextCaret);
     if (next.trim()) composing();
   };
 
+  const offerUndo = ({ id, text: discarded }: OpenEdit) => {
+    showUndoToast({
+      message: "Changes discarded",
+      onUndo: () => editAgain(id, discarded),
+    });
+  };
+
+  const editAgain = (id: string, next: string) => {
+    const open = openEditRef.current;
+    if (open?.isChanged && open.text !== next) offerUndo(open);
+    openEditRef.current = { id, text: next, isChanged: true };
+    startEdit(id);
+    setOpenedId(id);
+    setEditedText(next);
+  };
+
   const submitEdit = async (id: string) => {
     const next = shown.trim();
+    editEndedAtRef.current = performance.now();
+    openEditRef.current = null;
     endMode();
     try {
       await edit(id, next);
@@ -182,11 +259,7 @@ export function Composer({ userId }: { userId: string }) {
       showActionToast({
         message: getRefusal(error) ?? "Your edit wasn't saved.",
         action: "Edit again",
-        onAction: () => {
-          startEdit(id);
-          setOpenedId(id);
-          setEditedText(next);
-        },
+        onAction: () => editAgain(id, next),
       });
     }
   };
@@ -196,10 +269,11 @@ export function Composer({ userId }: { userId: string }) {
     if (editedId) {
       void submitEdit(editedId);
     } else {
+      if (performance.now() - editEndedAtRef.current < LATE_PRESS_MS) return;
       const { mode: current } = useComposerUi.getState();
       cancelDictation();
       send({
-        text: shown.trim(),
+        text: outgoing,
         images: images.map(({ data, width, height }) => ({
           data,
           width,
@@ -216,6 +290,9 @@ export function Composer({ userId }: { userId: string }) {
       });
       setDraft("");
       attachments.clear();
+      pasted.clear();
+      lastPastedRef.current = null;
+      dictation.clearProblem();
       useComposerUi.setState({
         mode: { type: "new" },
         feedbackFor: null,
@@ -232,12 +309,22 @@ export function Composer({ userId }: { userId: string }) {
   const editLast = useEditLast();
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.nativeEvent.isComposing) return;
+    // Safari ends a Japanese or Chinese word before the Enter that confirmed it
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     const { key, shiftKey, altKey } = event;
     const hasCommand = event.metaKey || event.ctrlKey;
     if (!shiftKey && !hasCommand && mentions.handleKey(key)) {
       event.preventDefault();
       event.stopPropagation();
+      return;
+    }
+    const pastedId = lastPastedRef.current;
+    if (key.toLowerCase() === "z" && hasCommand && !shiftKey && !isEditing) {
+      // The browser doesn't know about the card, and would undo their words
+      if (!pasted.texts.some(({ id }) => id === pastedId)) return;
+      event.preventDefault();
+      lastPastedRef.current = null;
+      if (pastedId) removePasted(pastedId);
       return;
     }
     if (key === "Enter" && !shiftKey && !altKey && (hasCommand || !isTouch)) {
@@ -254,15 +341,24 @@ export function Composer({ userId }: { userId: string }) {
   };
 
   const handlePaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    if (isEditing) return;
     const files = [...event.clipboardData.files];
+    const pastedText = event.clipboardData.getData("text/plain");
     // Office apps put a picture of the text on the clipboard next to the text.
-    if (
-      files.length === 0 ||
-      isEditing ||
-      event.clipboardData.getData("text/plain")
-    ) {
+    if (pastedText) {
+      const { selectionStart, selectionEnd, value } = event.currentTarget;
+      const isBeside =
+        selectionStart === selectionEnd &&
+        (selectionStart === 0 || selectionEnd === value.length);
+      // In the middle of their own words, it belongs right there
+      if (!isBeside || !isLongPaste(pastedText, isPastingEmail)) return;
+      event.preventDefault();
+      if (isListening) finishDictation();
+      lastPastedRef.current = pasted.add(pastedText);
+      composing();
       return;
     }
+    if (files.length === 0) return;
     event.preventDefault();
     void attachments.addFiles(files);
   };
@@ -281,42 +377,33 @@ export function Composer({ userId }: { userId: string }) {
         cameraRef.current?.click();
         return;
       case "talk":
-        cancelDictation();
+        finishDictation();
         unlockSpeech();
         useComposerUi.setState({ isVoiceOpen: true });
         return;
       case "mention": {
-        const next = joinText(draft, "@");
+        const next = joinText(shown, "@");
         change(next);
         focusComposer();
+        requestAnimationFrame(showEnd);
         return;
       }
     }
   };
 
-  const sendButton = (
-    <ComposerButton
-      key="send"
-      label="Send"
-      look="solid"
-      disabled={!canSubmit}
-      onMouseDown={keepFocus}
-      onClick={submit}
-      className="transition-[scale,opacity,background-color] starting:scale-75 starting:opacity-0"
-    >
-      <ArrowUp />
-    </ComposerButton>
-  );
-  const micButton = (
-    <ComposerButton
-      key="mic"
-      label="Dictate"
-      onMouseDown={keepFocus}
-      onClick={dictation.start}
-    >
-      <Mic />
-    </ComposerButton>
-  );
+  const editPasted = ({ id, text: long }: PastedText) => {
+    pasted.remove(id);
+    change([shown.trimEnd(), long].filter(Boolean).join("\n\n"));
+    focusComposer();
+    requestAnimationFrame(showEnd);
+  };
+
+  const removePasted = (id: string) => {
+    showUndoToast({
+      message: "Pasted text removed",
+      onUndo: pasted.remove(id),
+    });
+  };
 
   return (
     <div
@@ -327,44 +414,66 @@ export function Composer({ userId }: { userId: string }) {
     >
       <div className="mx-auto w-full max-w-[46rem] px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] group-data-[keyboard=open]/shell:pb-2 md:px-4 md:pb-[max(1rem,env(safe-area-inset-bottom))]">
         {problem && (
-          <p
-            role="alert"
-            className="glass text-destructive text-detail rounded-field pointer-events-auto mb-2 w-fit px-4 py-2"
-          >
-            {problem}
+          <p className="glass text-destructive text-detail rounded-field pointer-events-auto mb-2 w-fit px-4 py-2">
+            <span role="alert">{problem}</span>
+            {/* Outside, or a screen reader would start over with every key */}
+            {isTooLong && ` It has ${outgoing.length} now.`}
           </p>
         )}
         {!isEditing && <FeedbackChips />}
         <div className="relative flex items-end gap-2">
           {mentions.isOpen && <MentionList id={listId} mentions={mentions} />}
-          {state.leading === "plus" && (
-            <MoreControl canTalk={canUseSpeech} onPick={handleMore} />
-          )}
+          <MoreControl
+            isDisabled={!state.canAdd}
+            canTalk={canUseSpeech}
+            onPick={handleMore}
+          />
           <div
+            ref={boxRef}
+            data-listening={isListening || undefined}
             className={cn(
-              "glass rounded-field glass-focus @container pointer-events-auto relative min-w-0 flex-1 overflow-hidden",
+              "group/field glass rounded-field glass-focus @container pointer-events-auto relative min-w-0 flex-1 overflow-hidden",
               isDragging && !isEditing && "ring-signal ring-2",
             )}
           >
-            {state.bar && barTarget && (
-              <ComposerBar
-                key={`${state.bar}-${barTarget.messageId}`}
-                bar={state.bar}
-                target={barTarget}
-                onClose={() => {
-                  endMode();
-                  focusComposer();
-                }}
-              />
-            )}
-            {state.thumbnails > 0 && (
-              <ComposerImages
-                images={images}
-                pendingCount={pendingCount}
-                onRemove={attachments.remove}
-              />
-            )}
-            <div className="flex items-end pr-1">
+            {/* Sideways above a keyboard there is only so much room */}
+            <div className="max-h-[calc(var(--shell-height,100dvh)-4rem)] overflow-x-hidden overflow-y-auto overscroll-contain">
+              {state.bar && barTarget && (
+                <ComposerBar
+                  key={`${state.bar}-${barTarget.messageId}`}
+                  bar={state.bar}
+                  target={barTarget}
+                  id={barId}
+                  onClose={() => {
+                    endMode();
+                    focusComposer();
+                  }}
+                />
+              )}
+              {hasStrip && (
+                <ComposerStrip
+                  images={images}
+                  pendingCount={pendingCount}
+                  pasted={pasted.texts}
+                  onRemoveImage={attachments.remove}
+                  onRemovePasted={removePasted}
+                  onEditPasted={editPasted}
+                />
+              )}
+            </div>
+            <div
+              ref={rowRef}
+              // The empty part belongs to the words, too
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) {
+                  event.preventDefault();
+                }
+              }}
+              onClick={(event) => {
+                if (event.target === event.currentTarget) focusComposer();
+              }}
+              className="grid cursor-text grid-cols-[minmax(0,1fr)_auto] items-end"
+            >
               <textarea
                 ref={fieldRef}
                 value={shown}
@@ -381,11 +490,14 @@ export function Composer({ userId }: { userId: string }) {
                     ? "Drop photos to add them"
                     : isListening
                       ? "Listening…"
-                      : isPastingEmail && !isEditing
-                        ? "Paste an email here"
-                        : "Message"
+                      : hasStrip
+                        ? "Add a message"
+                        : isPastingEmail && !isEditing
+                          ? "Paste an email here"
+                          : "Message"
                 }
                 aria-label={isEditing ? "Edit message" : "Message"}
+                aria-describedby={state.bar ? barId : undefined}
                 aria-autocomplete="list"
                 aria-controls={mentions.isOpen ? listId : undefined}
                 aria-activedescendant={
@@ -395,45 +507,25 @@ export function Composer({ userId }: { userId: string }) {
                 }
                 autoCapitalize="sentences"
                 rows={1}
-                className="text-bubble placeholder:text-muted-foreground block max-h-[8.125rem] min-w-0 flex-1 resize-none overscroll-contain bg-transparent py-2.5 pr-2 pl-[min(1rem,5vw)] outline-none pointer-fine:max-h-[12.25rem]"
+                className="text-bubble placeholder:text-muted-foreground block max-h-[clamp(2.75rem,calc(var(--shell-height,100dvh)*0.34-var(--above,0px)/2),12.25rem)] min-w-0 resize-none overscroll-contain bg-transparent mask-[linear-gradient(transparent,black_0.625rem)] py-2.5 pr-2 pl-[min(1rem,5vw)] outline-none @max-[30rem]:group-data-long/field:col-span-2 @max-[30rem]:group-data-long/field:pr-[min(1rem,5vw)]"
               />
-              {/* With large text, the words need the room more */}
-              {state.inField === "mic" && (
-                <div className="@max-[11rem]:hidden">{micButton}</div>
-              )}
-              {state.inField === "send" && (
-                <div className="@max-[11rem]:hidden">{sendButton}</div>
-              )}
-              {state.trailing === "mic" && micButton}
-              {(state.trailing === "send" ||
-                state.trailing === "send_disabled") &&
-                sendButton}
-              {state.trailing === "done" && (
-                <button
-                  type="button"
-                  onMouseDown={keepFocus}
-                  onClick={dictation.stop}
-                  className="press bg-signal text-signal-foreground focus-visible:ring-ring text-row relative my-1 ml-1 h-9 shrink-0 rounded-full px-4 font-medium outline-none after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-offset-2 @max-[11rem]:px-3"
-                >
-                  Done
-                </button>
-              )}
-              {(state.trailing === "save" ||
-                state.trailing === "save_disabled") && (
-                <ComposerButton
-                  label="Save"
-                  look="solid"
-                  disabled={state.trailing === "save_disabled"}
-                  onMouseDown={keepFocus}
-                  onClick={submit}
-                >
-                  <Check />
-                </ComposerButton>
-              )}
+              <FieldControls
+                state={state}
+                canSubmit={canSubmit}
+                onMic={isListening ? dictation.stop : dictation.start}
+                onSubmit={submit}
+              />
             </div>
           </div>
         </div>
       </div>
+      <ComposerStatus
+        isListening={isListening}
+        imageCount={images.length}
+        pendingCount={pendingCount}
+        pastedCount={pasted.texts.length}
+        addedCount={pasted.addedCount}
+      />
 
       <input
         ref={photosRef}

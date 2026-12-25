@@ -7,12 +7,18 @@ import {
   type Recognition,
 } from "../voice/speech-recognition";
 
+/** A press meant to end it can come just after it ended by itself. */
+const LATE_PRESS_MS = 400;
+
 /** Turns speech into text. `onText` gets each finished phrase. */
 export function useDictation(onText: (text: string) => void) {
   const [isListening, setIsListening] = useState(false);
   const [interim, setInterim] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const recognitionRef = useRef<Recognition | null>(null);
+  const interimRef = useRef("");
+  const isStoppingRef = useRef(false);
+  const endedAtRef = useRef(-Infinity);
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
 
@@ -22,27 +28,37 @@ export function useDictation(onText: (text: string) => void) {
     recognitionRef.current = null;
     recognition?.abort();
     setIsListening(false);
+    interimRef.current = "";
     setInterim("");
   }, []);
+
+  /** Ends at once and keeps the words that were still being worked out. */
+  const finish = useCallback(() => {
+    const words = interimRef.current;
+    cancel();
+    if (words) onTextRef.current(words);
+  }, [cancel]);
 
   useEffect(() => cancel, [cancel]);
 
   const start = () => {
+    if (performance.now() - endedAtRef.current < LATE_PRESS_MS) return;
     cancel();
+    isStoppingRef.current = false;
     const recognition = createRecognition();
     if (!recognition) return;
     recognitionRef.current = recognition;
     setProblem(null);
 
-    let pending = "";
     recognition.onresult = ({ results, resultIndex }) => {
       if (recognitionRef.current !== recognition) return;
-      pending = "";
+      let pending = "";
       for (const result of Array.from(results).slice(resultIndex)) {
         const transcript = result[0]?.transcript ?? "";
         if (result.isFinal) onTextRef.current(transcript);
         else pending += transcript;
       }
+      interimRef.current = pending;
       setInterim(pending);
     };
     recognition.onerror = ({ error }) => {
@@ -52,11 +68,9 @@ export function useDictation(onText: (text: string) => void) {
     };
     recognition.onend = () => {
       if (recognitionRef.current !== recognition) return;
-      recognitionRef.current = null;
+      if (!isStoppingRef.current) endedAtRef.current = performance.now();
       // Safari can end without finalising the last phrase.
-      if (pending) onTextRef.current(pending);
-      setInterim("");
-      setIsListening(false);
+      finish();
     };
 
     try {
@@ -68,7 +82,21 @@ export function useDictation(onText: (text: string) => void) {
     }
   };
 
-  const stop = () => recognitionRef.current?.stop();
+  const stop = () => {
+    isStoppingRef.current = true;
+    recognitionRef.current?.stop();
+  };
 
-  return { isListening, interim, problem, start, stop, cancel };
+  const clearProblem = () => setProblem(null);
+
+  return {
+    isListening,
+    interim,
+    problem,
+    start,
+    stop,
+    finish,
+    cancel,
+    clearProblem,
+  };
 }

@@ -13,6 +13,7 @@ import { hasReaction } from "./has-reaction";
 import { MessageImages } from "./message-images";
 import { MessageQuote } from "./message-quote";
 import { MessageStatus } from "./message-status";
+import { UserText } from "./user-text";
 
 interface UserMessageProps {
   message: ThreadItem;
@@ -86,11 +87,7 @@ export function UserMessage({
               )}
             >
               {quote && <MessageQuote quote={quote} />}
-              {text && (
-                <p className="[overflow-wrap:anywhere] break-words whitespace-pre-wrap">
-                  {text}
-                </p>
-              )}
+              {text && <UserText messageId={message.id} text={text} />}
               {hasAudio && (
                 <p className="text-detail flex items-center gap-1.5 opacity-75">
                   <Mic className="size-4" />

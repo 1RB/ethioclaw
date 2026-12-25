@@ -32,6 +32,9 @@ export function followKeyboard(shell: HTMLElement): () => void {
       isOpen && window.innerHeight - viewport.height > MIN_KEYBOARD_PX;
 
     shell.style.height = isCovered ? `${viewport.height}px` : "";
+    if (isCovered) {
+      shell.style.setProperty("--shell-height", `${viewport.height}px`);
+    } else shell.style.removeProperty("--shell-height");
     shell.style.transform =
       isCovered && viewport.offsetTop > 0
         ? `translateY(${viewport.offsetTop}px)`

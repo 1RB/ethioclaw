@@ -13,7 +13,7 @@ export function MentionList({ id, mentions }: MentionListProps) {
   const { matches, activeIndex, isLoading, error, hasCrew, pick } = mentions;
 
   return (
-    <div className="bg-popover text-popover-foreground border-border rounded-panel shadow-overlay text-row pointer-events-auto absolute inset-x-0 bottom-full z-10 mb-2 max-h-64 overflow-y-auto overscroll-contain border p-1">
+    <div className="bg-popover text-popover-foreground rounded-panel shadow-overlay text-row pointer-events-auto absolute inset-x-0 bottom-[min(100%,calc(var(--shell-height,100dvh)-4.5rem))] z-10 mb-2 max-h-[max(3.5rem,min(16rem,calc(var(--shell-height,100dvh)-var(--composer,0px)-0.5rem)))] overflow-y-auto overscroll-contain p-1">
       {isLoading && (
         <div className="space-y-2 p-3">
           <Skeleton className="h-4 w-40" />

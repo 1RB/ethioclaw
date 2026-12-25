@@ -11,11 +11,13 @@ import { stripMarkdown } from "../voice/to-speech";
 interface ComposerBarProps {
   bar: NonNullable<ComposerState["bar"]>;
   target: BubbleTarget;
+  /** For the field to refer to. */
+  id: string;
   onClose: () => void;
 }
 
 /** What is being edited or replied to, and what an edit can no longer undo. */
-export function ComposerBar({ bar, target, onClose }: ComposerBarProps) {
+export function ComposerBar({ bar, target, id, onClose }: ComposerBarProps) {
   const isEdit = bar === "edit";
   const isMine = useConversation(
     ({ messages }) =>
@@ -43,7 +45,7 @@ export function ComposerBar({ bar, target, onClose }: ComposerBarProps) {
   return (
     <div className="border-border flex items-center gap-3 border-b py-0.5 pl-4 transition-opacity duration-120 starting:opacity-0">
       <Icon aria-hidden className="text-muted-foreground size-4 shrink-0" />
-      <div className="text-detail min-w-0 flex-1 py-1">
+      <div id={id} className="text-detail min-w-0 flex-1 py-1">
         <p className="font-semibold">
           {isEdit
             ? "Editing"

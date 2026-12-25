@@ -14,6 +14,7 @@ const TITLES: Record<NonNullable<ComposerUi["sheet"]>["type"], string> = {
   steps: "What I did",
   versions: "Edits",
   text: "Select text",
+  full: "Full message",
   request: "Full request",
 };
 
@@ -41,7 +42,7 @@ export function MessageSheets() {
         <>
           {shown.type === "steps" && <StepsList replyId={message.id} />}
           {shown.type === "versions" && <VersionsList messageId={message.id} />}
-          {shown.type === "text" && (
+          {(shown.type === "text" || shown.type === "full") && (
             <SelectableText text={getBubbleText(message, shown.target)} />
           )}
           {shown.type === "request" && (

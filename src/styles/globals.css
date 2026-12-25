@@ -390,7 +390,10 @@
 }
 
 @utility glass-focus {
-  &:focus-within {
+  &[data-listening] {
+    --glass-line: var(--signal);
+  }
+  &:focus-within:not([data-listening]) {
     --glass-line: color-mix(
       in oklab,
       var(--muted-foreground) 60%,
