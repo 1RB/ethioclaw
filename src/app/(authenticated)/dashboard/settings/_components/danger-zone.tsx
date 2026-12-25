@@ -1,113 +1,121 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { trpc } from "~/clients/trpc";
+import type { RouterOutputs } from "~/clients/trpc";
+import { trpcToastOnError } from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from "~/components/ui/dialog";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
-import {
-  showSuccessToast,
-  trpcToastOnError,
-} from "~/components/core/toast-notifications";
+import { Spinner } from "~/components/ui/spinner";
+import { forgetEngine } from "../../_components/conversation/store/engine";
+import { SettingsSection } from "./settings-section";
 
-const CONFIRM_TEXT = "delete my instance";
+const CONFIRM_TEXT = "delete my assistant";
 
 export function DangerZone() {
   const [open, setOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const router = useRouter();
-
+  const utils = trpc.useUtils();
   const deleteInstance = trpc.trustclaw.deleteInstance.useMutation({
-    onSuccess: () => {
-      showSuccessToast("EthioClaw instance deleted");
-      router.push("/dashboard");
-    },
     onError: trpcToastOnError,
   });
 
-  const isConfirmed = confirmText === CONFIRM_TEXT;
+  const handleDelete = async () => {
+    let result: RouterOutputs["trustclaw"]["deleteInstance"];
+    try {
+      result = await deleteInstance.mutateAsync();
+    } catch {
+      // trpcToastOnError already told the user
+      return;
+    }
+    // Or its next request is refused, which would reload the page.
+    forgetEngine();
+    // Stale, not refetched: this screen's queries have nothing left to load.
+    void utils.invalidate(undefined, { refetchType: "none" });
+    // The next screen says what is left. It would have to ask Composio again.
+    utils.toolkits.getStillConnected.setData(undefined, result);
+    router.push("/dashboard");
+    router.refresh();
+  };
 
   return (
-    <Card className="border-destructive/50">
-      <CardHeader>
-        <CardTitle className="text-destructive">Danger Zone</CardTitle>
-        <CardDescription>
-          Irreversible actions - proceed with caution
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-medium">Delete EthioClaw Instance</p>
-            <p className="text-muted-foreground text-sm">
-              Permanently deletes your instance, all messages, memories, and
-              cron jobs.
-            </p>
-          </div>
-          <Dialog
-            open={open}
-            onOpenChange={(v) => {
-              setOpen(v);
-              if (!v) setConfirmText("");
-            }}
+    <SettingsSection
+      title="Delete assistant"
+      description="Permanently removes your assistant with its messages, memories, crew, scheduled tasks and app connections."
+    >
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setConfirmText("");
+        }}
+      >
+        <DialogTrigger asChild>
+          <Button
+            variant="outline"
+            className="text-destructive hover:text-destructive h-11 pointer-fine:h-9"
           >
+            Delete assistant
+          </Button>
+        </DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete your assistant?</DialogTitle>
+            <DialogDescription>
+              Messages, memories, crew, scheduled tasks, app connections and
+              settings are deleted for good. This can&apos;t be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-4">
+            <Label htmlFor="confirm-delete" className="block leading-normal">
+              Type <strong>{CONFIRM_TEXT}</strong> to confirm
+            </Label>
+            <Input
+              id="confirm-delete"
+              className="h-11"
+              autoComplete="off"
+              autoCapitalize="none"
+              value={confirmText}
+              onChange={(event) => setConfirmText(event.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button
+                variant="ghost"
+                className="h-11 pointer-fine:h-9"
+                disabled={deleteInstance.isPending}
+              >
+                Cancel
+              </Button>
+            </DialogClose>
             <Button
               variant="destructive"
-              onClick={() => setOpen(true)}
+              className="h-11 pointer-fine:h-9"
+              disabled={
+                confirmText !== CONFIRM_TEXT || deleteInstance.isPending
+              }
+              onClick={() => void handleDelete()}
             >
-              <Trash2 className="mr-2 h-4 w-4" />
-              Delete Instance
+              {deleteInstance.isPending && <Spinner />}
+              Delete assistant
             </Button>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Delete EthioClaw Instance</DialogTitle>
-                <DialogDescription>
-                  This action cannot be undone. All messages, memories, cron
-                  jobs, and settings will be permanently deleted.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-2 py-4">
-                <Label>
-                  Type <strong>{CONFIRM_TEXT}</strong> to confirm
-                </Label>
-                <Input
-                  value={confirmText}
-                  onChange={(e) => setConfirmText(e.target.value)}
-                  placeholder={CONFIRM_TEXT}
-                />
-              </div>
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button
-                    variant="ghost"
-                    disabled={deleteInstance.isPending}
-                  >
-                    Cancel
-                  </Button>
-                </DialogClose>
-                <Button
-                  variant="destructive"
-                  disabled={!isConfirmed || deleteInstance.isPending}
-                  onClick={() => void deleteInstance.mutateAsync()}
-                >
-                  {deleteInstance.isPending ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Deleting...
-                    </>
-                  ) : (
-                    "Delete Instance"
-                  )}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        </div>
-      </CardContent>
-    </Card>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </SettingsSection>
   );
 }

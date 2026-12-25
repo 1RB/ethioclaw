@@ -12,6 +12,7 @@ export const getInstance = protectedProcedure.query(async ({ ctx }) => {
         id: true,
         userId: true,
         anthropicModel: true,
+        approvalMode: true,
         telegramChatId: true,
         telegramLinkToken: true,
         telegramLinkTokenExpiresAt: true,
@@ -41,6 +42,7 @@ export const getInstance = protectedProcedure.query(async ({ ctx }) => {
   ]);
 
   return {
+    userId,
     instance: instance ?? null,
     onboardingState: onboardingState ?? null,
     timezone: user?.timezone ?? "UTC",

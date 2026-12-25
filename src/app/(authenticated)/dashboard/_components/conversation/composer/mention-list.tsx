@@ -1,0 +1,66 @@
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { Skeleton } from "~/components/ui/skeleton";
+import { cn } from "~/lib/utils";
+import type { useCrewMentions } from "./use-crew-mentions";
+
+interface MentionListProps {
+  id: string;
+  mentions: ReturnType<typeof useCrewMentions>;
+}
+
+export function MentionList({ id, mentions }: MentionListProps) {
+  const { matches, activeIndex, isLoading, error, hasCrew, pick } = mentions;
+
+  return (
+    <div className="bg-popover text-popover-foreground border-border rounded-panel shadow-overlay text-row absolute inset-x-0 bottom-full z-10 mb-2 max-h-64 overflow-y-auto overscroll-contain border p-1">
+      {isLoading && (
+        <div className="space-y-2 p-3">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-4 w-32" />
+        </div>
+      )}
+      {error && !hasCrew && (
+        <p className="text-muted-foreground p-3">
+          Your crew couldn&apos;t be loaded.
+        </p>
+      )}
+      {!isLoading && !error && !hasCrew && (
+        <Link
+          href="/dashboard/crew"
+          className="hover:bg-accent focus-visible:ring-ring rounded-control flex min-h-11 items-center justify-between gap-3 px-3 outline-none focus-visible:ring-2"
+        >
+          You have no crew yet. Add someone to hand work to.
+          <ArrowRight className="size-4 shrink-0" />
+        </Link>
+      )}
+      {matches.length > 0 && (
+        <ul id={id} role="listbox" aria-label="Crew">
+          {matches.map((member, i) => (
+            <li
+              key={member.id}
+              id={`${id}-${i}`}
+              role="option"
+              aria-selected={i === activeIndex}
+              // Keeps focus in the textarea
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(member.name)}
+              className={cn(
+                "hover:bg-accent rounded-control flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2",
+                i === activeIndex && "bg-accent",
+              )}
+            >
+              <span aria-hidden className="text-base">
+                {member.emoji}
+              </span>
+              <span className="font-medium">{member.name}</span>
+              <span className="text-muted-foreground min-w-0 truncate">
+                {member.role}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

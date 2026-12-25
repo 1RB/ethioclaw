@@ -15,6 +15,14 @@ const config = {
         ],
       },
       {
+        // Updates to it must reach people at once
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache" },
+          { key: "Content-Type", value: "text/javascript; charset=utf-8" },
+        ],
+      },
+      {
         source: "/:path*",
         headers: [
           {
@@ -35,7 +43,7 @@ const config = {
           },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+            value: "camera=(), microphone=(self), geolocation=(), interest-cohort=()",
           },
           ...(process.env.NODE_ENV === "production"
             ? [
@@ -60,6 +68,22 @@ const config = {
                 },
               ]
             : []),
+        ],
+      },
+      {
+        // Its address holds a token until the page has read it. Not
+        // no-referrer: Safari may then send its requests without an origin
+        source: "/reset-password",
+        headers: [{ key: "Referrer-Policy", value: "same-origin" }],
+      },
+      {
+        // Files from users. The last match wins, and a route can't override these.
+        source: "/api/chat/image/:path*",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'none'; frame-ancestors 'none'; sandbox",
+          },
         ],
       },
     ];

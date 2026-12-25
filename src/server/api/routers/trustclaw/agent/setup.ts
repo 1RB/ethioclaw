@@ -1,33 +1,25 @@
-import { ToolLoopAgent, stepCountIs } from "ai";
-import type { ToolSet, SystemModelMessage } from "ai";
-import { db } from "~/server/clients/db";
+import type { SystemModelMessage, ToolSet } from "ai";
+import { env } from "~/env";
 import { resolveModel } from "~/server/clients/ai-model";
 import { createComposioClient } from "~/server/clients/composio";
-import { buildSystemPrompt } from "./system-prompt";
-import {
-  createCustomTools,
-  searchMemoriesForContext,
-} from "./tools";
-import { getContextWindow } from "./context/context-window";
+import { db } from "~/server/clients/db";
+import { withTimeout } from "~/server/with-timeout";
+import type { AiBudget } from "../ai-limit/ai-budget";
+import type { GateContext } from "./approvals/gate-context";
+import { gateTools } from "./approvals/gate-tools";
+import { deepSanitize, sanitizeString } from "./context/build-context";
 import { pruneContext } from "./context/context-pruning";
-import {
-  loadContextMessages,
-  buildContext,
-  toPlainRecordSafe,
-  toPrismaJson,
-  runPostResponseTasks,
-  sanitizeString,
-  deepSanitize,
-} from "./context/build-context";
-import {
-  DEFAULT_COMPACTION_SETTINGS,
-  type CompactionSettings,
-} from "./context/token-estimation";
-import { stripToolResultEchoes } from "./strip-tool-echoes";
-import { clearStreamingMessage } from "~/server/clients/redis";
+import { CONTEXT_WINDOW } from "./context/context-window";
+import type { RunRecorder } from "./run-recorder";
+import { buildSystemPrompt } from "./system-prompt";
+import { createCustomTools, searchMemoriesForContext } from "./tools";
 import type { ReconstructedMessage } from "./types";
 
-type MessageSource = "web" | "telegram" | "cron";
+export type MessageSource = "web" | "telegram" | "cron";
+
+const EPHEMERAL = {
+  anthropic: { cacheControl: { type: "ephemeral" } },
+} as const;
 
 /**
  * Wraps every tool's execute function to sanitize its return value,
@@ -57,233 +49,135 @@ function sanitizeToolResults(tools: ToolSet): ToolSet {
   return wrapped;
 }
 
-interface PrepareAgentRunParams {
-  instanceId: string;
-  userMessage: string;
-  userContentParts?: Array<
-    { type: "text"; text: string } | { type: "image"; image: string } | { type: "audio"; audio: string }
-  >;
-  source: MessageSource;
-  userMessageType?: "hidden";
+/** The user's app tools. Slow to get, so one run uses it for all its turns. */
+export interface AppSession {
+  sessionId: string;
+  tools: ToolSet;
 }
 
-interface PrepareAgentRunResult {
-  agent: ToolLoopAgent;
-  messages: ReconstructedMessage[];
+/** Throws if the apps can't be reached within `timeoutMs`. */
+export function openAppSession(
+  instanceId: string,
+  timeoutMs: number,
+): Promise<AppSession> {
+  return withTimeout(
+    createAppSession(instanceId),
+    timeoutMs,
+    "Composio didn't answer in time",
+  );
 }
 
-type PrepareResult = { status: "ready"; result: PrepareAgentRunResult };
-
-export async function prepareAgentRun(
-  params: PrepareAgentRunParams,
-): Promise<PrepareResult> {
-  const { instanceId, userMessage, userContentParts, source, userMessageType } = params;
-
-  const instance = await db.composioClawInstance.findUnique({
+async function createAppSession(instanceId: string): Promise<AppSession> {
+  const { userId } = await db.composioClawInstance.findUniqueOrThrow({
     where: { id: instanceId },
+    select: { userId: true },
   });
-
-  if (!instance) {
-    throw new Error("Instance not found");
-  }
-
-  const user = await db.user.findUnique({
-    where: { id: instance.userId },
-    select: { timezone: true },
-  });
-
-  const userTimezone = user?.timezone ?? "UTC";
-
-  const relevantMemories = await searchMemoriesForContext(instanceId, userMessage);
-
-  const systemPrompt = sanitizeString(
-    buildSystemPrompt({
-      soulPrompt: instance.soulPrompt,
-      identityPrompt: instance.identityPrompt,
-      userPrompt: instance.userPrompt,
-      relevantMemories,
-      hasCompactionSummary: !!instance.lastCompactionSummary,
-      userTimezone,
-      source,
-    }),
-  );
-
-  const dbMessages = await loadContextMessages(
-    instanceId,
-    instance.lastCompactionAt,
-  );
-  const aiMessages = buildContext(
-    dbMessages,
-    instance.lastCompactionSummary,
-    userMessage,
-    userContentParts,
-  );
-
-  const contextWindow = getContextWindow(instance.anthropicModel);
-  const { messages: prunedMessages } = pruneContext(aiMessages, contextWindow);
-
-  // Add cache breakpoint to last history message (before new user message)
-  // so the conversation prefix is cached across turns
-  if (prunedMessages.length >= 2) {
-    const lastHistoryIndex = prunedMessages.length - 2;
-    const msg = prunedMessages[lastHistoryIndex]!;
-    prunedMessages[lastHistoryIndex] = {
-      ...msg,
-      providerOptions: {
-        anthropic: { cacheControl: { type: "ephemeral" } },
-      },
-    };
-  }
-
-  const dbUserContent = userContentParts && userContentParts.length > 0
-    ? userContentParts
-    : [{ type: "text", text: userMessage }];
-
-  await db.message.create({
-    data: {
-      instanceId,
-      role: "user",
-      content: dbUserContent,
-      source,
-      ...(userMessageType && { messageType: userMessageType }),
-    },
-  });
-
   const composio = createComposioClient();
-  const session = await composio.create(instance.userId, {
+  const session = await composio.create(userId, {
     manageConnections: {
       waitForConnections: true,
+      callbackUrl: `${env.NEXT_PUBLIC_APP_URL}/dashboard`,
     },
   });
-  const composioTools = await session.tools();
-
-  const customTools = createCustomTools(instanceId, userTimezone);
-
-  const allTools: ToolSet = sanitizeToolResults({
-    ...composioTools,
-    ...customTools,
-  });
-
-  // Pre-create assistant message row so we can update it in onFinish
-  const assistantMessageRow = await db.message.create({
-    data: {
-      instanceId,
-      role: "assistant",
-      content: toPrismaJson([]),
-      source,
-      inputTokens: 0,
-      outputTokens: 0,
-      cacheReadTokens: 0,
-      cacheWriteTokens: 0,
-    },
-  });
-
-  const model = resolveModel(instance.anthropicModel);
-
-  const agent = new ToolLoopAgent({
-    model,
-    instructions: {
-      role: "system",
-      content: systemPrompt,
-      providerOptions: {
-        anthropic: { cacheControl: { type: "ephemeral" } },
-      },
-    } satisfies SystemModelMessage,
-    tools: allTools,
-    stopWhen: stepCountIs(100),
-    onFinish: async (result) => {
-      try {
-        const { totalUsage, steps } = result;
-        const inputTokens = totalUsage.inputTokens ?? 0;
-        const outputTokens = totalUsage.outputTokens ?? 0;
-        const cacheReadTokens =
-          totalUsage.inputTokenDetails?.cacheReadTokens ?? 0;
-        const cacheWriteTokens =
-          totalUsage.inputTokenDetails?.cacheWriteTokens ?? 0;
-
-        // Build assistant content from steps (UIMessage parts format)
-        const assistantParts: Array<Record<string, unknown>> = [];
-
-        for (const step of steps) {
-          for (let i = 0; i < step.toolCalls.length; i++) {
-            const tc = step.toolCalls[i]!;
-            const tr = step.toolResults[i];
-            const tcInput = toPlainRecordSafe(tc.input);
-            const tcResult = tr ? toPlainRecordSafe(tr.output) : null;
-
-            assistantParts.push({
-              type: "dynamic-tool" as const,
-              toolCallId: tc.toolCallId,
-              toolName: tc.toolName,
-              state: tcResult ? "output-available" : "input-available",
-              input: tcInput,
-              output: tcResult ?? {},
-            });
-          }
-
-          const stepText = stripToolResultEchoes(step.text);
-          if (stepText) {
-            assistantParts.push({ type: "text" as const, text: stepText });
-          }
-        }
-
-        // Update the pre-created assistant message with final content + totals
-        await db.message.update({
-          where: { id: assistantMessageRow.id },
-          data: {
-            content: toPrismaJson(assistantParts),
-            inputTokens,
-            outputTokens,
-            cacheReadTokens,
-            cacheWriteTokens,
-          },
-        });
-
-        // Fire-and-forget post-response tasks
-        const totalContextTokens = inputTokens + outputTokens;
-        const settings: CompactionSettings = {
-          contextWindow,
-          ...DEFAULT_COMPACTION_SETTINGS,
-        };
-
-        void runPostResponseTasks({
-          instanceId,
-          instance: {
-            modelId: instance.anthropicModel,
-            compactionCount: instance.compactionCount,
-            memoryFlushCount: instance.memoryFlushCount,
-            lastCompactionSummary: instance.lastCompactionSummary,
-            lastCompactionAt: instance.lastCompactionAt,
-          },
-          contextTokens: totalContextTokens,
-          settings,
-          prunedMessages,
-        });
-      } catch (error) {
-        console.error("[agent/onFinish] post-stream processing failed:", error);
-      } finally {
-        await clearStreamingMessage(instanceId).catch((error) =>
-          console.error(
-            "[agent/onFinish] clearStreamingMessage failed:",
-            error,
-          ),
-        );
-      }
-    },
-  });
-
-  return {
-    status: "ready",
-    result: {
-      agent,
-      messages: prunedMessages,
-    },
-  };
+  const tools = await session.tools();
+  // It repeats a request after a timeout or a lost connection by default, which
+  // would send an email again that had already gone out.
+  composio.getClient().maxRetries = 0;
+  return { sessionId: session.sessionId, tools };
 }
 
-export type {
-  PrepareAgentRunParams,
-  PrepareResult,
-  PrepareAgentRunResult,
-  MessageSource,
-};
+export function loadAgentInstance(id: string) {
+  return db.composioClawInstance.findUniqueOrThrow({
+    where: { id },
+    include: {
+      crew: {
+        select: { name: true, role: true },
+        orderBy: { createdAt: "asc" },
+      },
+      user: { select: { timezone: true } },
+    },
+  });
+}
+
+interface AgentSetupParams {
+  instance: Awaited<ReturnType<typeof loadAgentInstance>>;
+  /** Null if Composio can't be reached. */
+  session: AppSession | null;
+  context: GateContext;
+  recorder: RunRecorder;
+  budget: AiBudget;
+  messages: ReconstructedMessage[];
+  /** What to look up in memory. */
+  query: string;
+  shouldPause: () => Promise<boolean>;
+}
+
+/** Everything the model needs for one reply. */
+export async function setUpAgent({
+  instance,
+  session,
+  context,
+  recorder,
+  budget,
+  messages,
+  query,
+  shouldPause,
+}: AgentSetupParams) {
+  const userTimezone = instance.user.timezone ?? "UTC";
+  const model = resolveModel(instance.anthropicModel, budget);
+  const system: SystemModelMessage = {
+    role: "system",
+    content: sanitizeString(
+      buildSystemPrompt({
+        soulPrompt: instance.soulPrompt,
+        identityPrompt: instance.identityPrompt,
+        userPrompt: instance.userPrompt,
+        relevantMemories: query
+          ? await searchMemoriesForContext(instance.id, query, budget)
+          : [],
+        hasCompactionSummary: !!instance.lastCompactionSummary,
+        userTimezone,
+        source: context.source,
+        crew: instance.crew,
+        isGuarded: context.guard !== "none",
+        areAppsMissing: session === null,
+      }),
+    ),
+    providerOptions: EPHEMERAL,
+  };
+
+  const createAppTools = (recordEffect: GateContext["recordEffect"]) =>
+    session
+      ? sanitizeToolResults(
+          gateTools({
+            tools: session.tools,
+            composioSessionId: session.sessionId,
+            context: { ...context, recordEffect },
+          }),
+        )
+      : {};
+  const tools = recorder.recordTools({
+    ...createAppTools(context.recordEffect),
+    ...sanitizeToolResults(
+      createCustomTools({
+        context,
+        recorder,
+        userTimezone,
+        model,
+        budget,
+        createAppTools,
+        shouldPause,
+        hasCrew: instance.crew.length > 0,
+      }),
+    ),
+  });
+
+  const pruned = pruneContext(messages, CONTEXT_WINDOW).messages;
+  // The history before the new message is the same next time, so it is cached.
+  const cached = pruned.map((message, index) =>
+    index === pruned.length - 2
+      ? { ...message, providerOptions: EPHEMERAL }
+      : message,
+  );
+  return { model, system, tools, messages: cached };
+}

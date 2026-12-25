@@ -1,0 +1,351 @@
+/** Space left above what is scrolled to. */
+const TOP_GAP = 12;
+/** Closer than this counts as being at the end. */
+const END_REACH = 160;
+/** Scrolling down to here means following again. */
+const FOLLOW_REACH = 8;
+const STILL_MS = 120;
+const GLIDE_MS = 280;
+/** Less than this isn't seen as a move. */
+const MIN_GLIDE = 4;
+/** After opening, cards and pictures still find their size. */
+const SETTLE_MS = 1_500;
+/** Scroll events this soon after the wheel or a key are the user's. */
+const INPUT_MS = 200;
+const SCROLL_KEY = /^(Arrow|Page|Home|End)/;
+const MAX_WAIT_MS = 3_000;
+
+export interface ScrollState {
+  isAtEnd: boolean;
+  isNearTop: boolean;
+}
+
+interface Anchor {
+  element: Element;
+  /** From the top of what is visible. */
+  top: number;
+  /** To the end of the thread. Changes only with what is in it. */
+  toEnd: number;
+}
+
+function hasReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * Decides where the thread is scrolled to. At the end it stays at the end, but
+ * holds a long reply at its first line. Anywhere else, whatever is being read
+ * stays where it is, no matter what loads, grows or goes above it. It works on
+ * the elements directly, right after layout and before anything is painted. The
+ * position is always right at once, and the rows glide to where it puts them.
+ */
+export class ScrollKeeper {
+  private isFollowing = true;
+  /** Where a smooth way to the end leads. The end can move on meanwhile. */
+  private heading: number | null = null;
+  /** The reply whose first line following stops at. */
+  private heldRowId: string | null = null;
+  private anchors: Anchor[] = [];
+  private lastTop = 0;
+  private lastRoom = 0;
+  private lastWidth = 0;
+  private lastHeight = 0;
+  private openedAt = Infinity;
+  /** Before whatever is changing right now. */
+  private wasAtEnd = true;
+  private lastScrollAt = 0;
+  private lastInputAt = 0;
+  private isTouched = false;
+  private readonly cleanUp: Array<() => void> = [];
+
+  constructor(
+    private readonly scroller: HTMLElement,
+    private readonly content: HTMLElement,
+    /** At the end of the content, with one child per row. */
+    private readonly rows: HTMLElement,
+    private readonly onChange: (state: ScrollState) => void,
+  ) {
+    const observer = new ResizeObserver(() => this.keep());
+    observer.observe(scroller);
+    observer.observe(content);
+    // While they are lower than the screen, the content stays as high as it is.
+    observer.observe(rows);
+
+    const handleScroll = () => this.handleScroll();
+    const handleTouch = ({ touches }: TouchEvent) => {
+      this.isTouched = touches.length > 0;
+      if (this.isTouched) this.heading = null;
+    };
+    const handleInput = () => {
+      this.lastInputAt = performance.now();
+      this.heading = null;
+    };
+    const handleKey = ({ key }: KeyboardEvent) => {
+      if (SCROLL_KEY.test(key)) handleInput();
+    };
+    scroller.addEventListener("scroll", handleScroll, { passive: true });
+    scroller.addEventListener("wheel", handleInput, { passive: true });
+    scroller.addEventListener("keydown", handleKey);
+    for (const type of ["touchstart", "touchend", "touchcancel"] as const) {
+      scroller.addEventListener(type, handleTouch, { passive: true });
+    }
+    this.cleanUp.push(() => {
+      observer.disconnect();
+      scroller.removeEventListener("scroll", handleScroll);
+      scroller.removeEventListener("wheel", handleInput);
+      scroller.removeEventListener("keydown", handleKey);
+      for (const type of ["touchstart", "touchend", "touchcancel"] as const) {
+        scroller.removeEventListener(type, handleTouch);
+      }
+    });
+  }
+
+  destroy(): void {
+    this.cleanUp.forEach((clean) => clean());
+  }
+
+  /** Starts at the first new message if they don't all fit, or else at the end. */
+  open(firstNew: Element | null): void {
+    this.openedAt = performance.now();
+    if (firstNew && !this.fitsFrom(firstNew)) this.toElement(firstNew, "top");
+    else this.toEnd();
+  }
+
+  /** Puts the position right after anything changed. */
+  keep(): void {
+    if (this.scroller.clientHeight === 0) return;
+    const anchor = this.getAnchor();
+    if (this.isFollowing) {
+      // What only changes the room, such as the keyboard, takes the rows along.
+      const hasChanged =
+        anchor &&
+        performance.now() - this.openedAt > SETTLE_MS &&
+        Math.abs(this.getToEnd(anchor.element) - anchor.toEnd) >= 0.5 &&
+        this.scroller.clientWidth === this.lastWidth;
+      this.moveTo(this.getFollowTop());
+      if (hasChanged) this.glideFrom(anchor);
+    } else if (anchor) {
+      const moved = this.getTop(anchor.element) - anchor.top;
+      if (Math.abs(moved) >= 0.5) {
+        this.moveTo(this.scroller.scrollTop + moved);
+        // That ended the smooth way there.
+        if (this.heading !== null) return this.toEnd();
+      }
+    }
+    this.remember();
+  }
+
+  toEnd({ isSmooth = false } = {}): void {
+    this.heldRowId = null;
+    if (
+      isSmooth &&
+      !hasReducedMotion() &&
+      this.getDistance() < 3 * this.scroller.clientHeight
+    ) {
+      // Taken up again on arrival
+      this.isFollowing = false;
+      this.heading = this.getEnd();
+      this.scroller.scrollTo({ top: this.heading, behavior: "smooth" });
+      return;
+    }
+    this.heading = null;
+    this.isFollowing = true;
+    const anchor = this.getAnchor();
+    this.moveTo(this.getFollowTop());
+    if (anchor) this.glideFrom(anchor);
+    this.remember();
+  }
+
+  /** From now on, following goes no further than the first line of this reply. */
+  hold(rowId: string): void {
+    // One that is being read stays, whatever comes after it.
+    if (this.isFollowing && this.wasAtEnd) this.heldRowId = rowId;
+  }
+
+  /** Shows an element, from its first line if it doesn't fit. */
+  toElement(element: Element, place: "center" | "top"): void {
+    const { height } = element.getBoundingClientRect();
+    const room = this.scroller.clientHeight - height;
+    const gap = place === "center" ? Math.max(TOP_GAP, room / 2) : TOP_GAP;
+    this.isFollowing = false;
+    this.heading = null;
+    this.moveTo(this.scroller.scrollTop + this.getTop(element) - gap);
+    this.remember();
+  }
+
+  isNearTop(): boolean {
+    return this.scroller.scrollTop < 1.5 * this.scroller.clientHeight;
+  }
+
+  isVisible(element: Element): boolean {
+    const top = this.getTop(element);
+    const { height } = element.getBoundingClientRect();
+    const reach = Math.min(height / 2, 80);
+    return top + height > reach && top < this.scroller.clientHeight - reach;
+  }
+
+  /** Whether everything from this element on fits on the screen. */
+  fitsFrom(element: Element): boolean {
+    const top = this.scroller.scrollTop + this.getTop(element);
+    return this.content.offsetHeight - top <= this.scroller.clientHeight;
+  }
+
+  /** Resolves once nobody is scrolling, or at the very top, where nothing can move. */
+  whenStill(): Promise<void> {
+    const startedAt = performance.now();
+    return new Promise((resolve) => {
+      const check = () => {
+        const now = performance.now();
+        const isStill = !this.isTouched && now - this.lastScrollAt > STILL_MS;
+        const isAtTop = this.scroller.scrollTop <= 0;
+        if (isStill || isAtTop || now - startedAt > MAX_WAIT_MS) resolve();
+        else setTimeout(check, 50);
+      };
+      check();
+    });
+  }
+
+  private handleScroll(): void {
+    const { scrollTop } = this.scroller;
+    // Our own moves are known already.
+    if (Math.abs(scrollTop - this.lastTop) < 0.5) return;
+    // Where the content shrinks or the room grows, the browser moves it too.
+    const hasNewSize =
+      this.content.offsetHeight !== this.lastHeight ||
+      this.scroller.clientHeight !== this.lastRoom;
+    const isInput =
+      this.isTouched || performance.now() - this.lastInputAt < INPUT_MS;
+    if (this.isFollowing && hasNewSize && !isInput) return this.keep();
+
+    this.lastScrollAt = performance.now();
+    if (this.heading !== null && scrollTop >= this.heading - 1) {
+      this.remember();
+      return this.toEnd();
+    }
+    const distance = this.getDistance();
+    const isDown = scrollTop > this.lastTop;
+    // Bouncing back from past the end goes up, but is still the end.
+    if (distance <= 1 || (isDown && distance <= FOLLOW_REACH)) {
+      this.isFollowing = true;
+      this.heading = null;
+      this.heldRowId = null;
+    } else if (!isDown) {
+      this.isFollowing = false;
+    }
+    this.remember();
+  }
+
+  /** Lets the rows start where they were, so that nothing jumps. */
+  private glideFrom({ element, top }: Anchor): void {
+    const distance = top - this.getTop(element);
+    if (
+      Math.abs(distance) < MIN_GLIDE ||
+      Math.abs(distance) > this.scroller.clientHeight / 2 ||
+      this.isTouched ||
+      hasReducedMotion()
+    ) {
+      return;
+    }
+    // Added to the glides that still run, so they flow into each other.
+    this.rows.animate(
+      { transform: [`translateY(${distance}px)`, "translateY(0)"] },
+      {
+        duration: GLIDE_MS,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        composite: "add",
+      },
+    );
+  }
+
+  private getAnchor(): Anchor | undefined {
+    return this.anchors.find(({ element }) => element.isConnected);
+  }
+
+  private getToEnd(element: Element): number {
+    // Against the rows, so that a glide doesn't count.
+    return (
+      this.rows.getBoundingClientRect().bottom -
+      element.getBoundingClientRect().top
+    );
+  }
+
+  private getTop(element: Element): number {
+    return (
+      this.content.getBoundingClientRect().height -
+      this.getToEnd(element) -
+      this.scroller.scrollTop
+    );
+  }
+
+  private getEnd(): number {
+    // Not scrollHeight: a bubble that moves in reaches below the content.
+    return Math.max(0, this.content.offsetHeight - this.scroller.clientHeight);
+  }
+
+  private getDistance(): number {
+    return this.getEnd() - this.scroller.scrollTop;
+  }
+
+  private getFollowTop(): number {
+    const end = this.getEnd();
+    const held =
+      this.heldRowId &&
+      this.content.querySelector(`[data-row="${CSS.escape(this.heldRowId)}"]`);
+    if (!held) return end;
+    return Math.min(
+      end,
+      Math.max(0, this.scroller.scrollTop + this.getTop(held) - TOP_GAP),
+    );
+  }
+
+  private moveTo(top: number): void {
+    if (Math.abs(this.scroller.scrollTop - top) >= 0.5) {
+      this.scroller.scrollTop = top;
+    }
+    this.lastTop = this.scroller.scrollTop;
+  }
+
+  /** Notes what is being read: the first block in sight and the row it is in. */
+  private remember(): void {
+    this.lastTop = this.scroller.scrollTop;
+    this.lastRoom = this.scroller.clientHeight;
+    this.lastWidth = this.scroller.clientWidth;
+    this.lastHeight = this.content.offsetHeight;
+    const distance = this.getEnd() - this.lastTop;
+    this.wasAtEnd = distance <= FOLLOW_REACH;
+    this.onChange({
+      isAtEnd: distance <= END_REACH,
+      isNearTop: this.isNearTop(),
+    });
+    // The browser keeps this list up to date, so scrolling searches nothing.
+    const row = this.findFirstInSight(this.rows.children);
+    const block =
+      row && this.findFirstInSight(row.querySelectorAll("[data-block]"));
+    this.anchors = [block, row].flatMap((element) =>
+      element
+        ? [
+            {
+              element,
+              top: this.getTop(element),
+              toEnd: this.getToEnd(element),
+            },
+          ]
+        : [],
+    );
+  }
+
+  private findFirstInSight(elements: ArrayLike<Element>): Element | undefined {
+    let low = 0;
+    let high = elements.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      const element = elements[middle];
+      const isAbove =
+        element &&
+        this.getTop(element) + element.getBoundingClientRect().height <= 0;
+      if (isAbove) low = middle + 1;
+      else high = middle;
+    }
+    return elements[low];
+  }
+}

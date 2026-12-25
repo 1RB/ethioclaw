@@ -1,0 +1,113 @@
+"use client";
+
+import { Mic } from "lucide-react";
+import { cn } from "~/lib/utils";
+import { HoverActions } from "../actions/hover-actions";
+import { MessageGestures } from "../actions/message-gestures";
+import { MoreButton } from "../actions/more-button";
+import { ReactionBadge } from "../actions/reaction-badge";
+import { TouchActions } from "../actions/touch-actions";
+import type { ThreadItem } from "../contract";
+import { getBubbleClass } from "./bubble-shape";
+import { hasReaction } from "./has-reaction";
+import { MessageImages } from "./message-images";
+import { MessageQuote } from "./message-quote";
+import { MessageStatus } from "./message-status";
+
+interface UserMessageProps {
+  message: ThreadItem;
+  isNew: boolean;
+  isLast: boolean;
+  joinsAbove: boolean;
+  joinsBelow: boolean;
+}
+
+/** One of the user's messages. */
+export function UserMessage({
+  message,
+  isNew,
+  isLast,
+  joinsAbove,
+  joinsBelow,
+}: UserMessageProps) {
+  const { parts, quote, unsent, delivery } = message;
+
+  if (unsent) {
+    return (
+      <div className="text-muted-foreground text-label py-1 text-center">
+        <p>You unsent a message</p>
+        {unsent.alreadyDone.map((text, i) => (
+          <p key={i} className="break-words">
+            Already done: {text}
+          </p>
+        ))}
+      </div>
+    );
+  }
+
+  const images = parts.flatMap((part) => (part.type === "image" ? [part] : []));
+  const text = parts
+    .flatMap((part) => (part.type === "text" ? [part.text] : []))
+    .join("\n\n");
+  const hasAudio = parts.some(({ type }) => type === "audio");
+  const hasBubble = text !== "" || hasAudio || quote !== null;
+  const isUnsent = delivery === "failed" || delivery === "held_back";
+
+  return (
+    <div className={cn("relative", hasReaction(message, "") && "pt-4")}>
+      <div
+        data-block
+        className="group/bubble flex flex-row-reverse items-center gap-1"
+      >
+        <MessageGestures
+          message={message}
+          bubbleKey=""
+          className={cn(
+            "rounded-bubble flex max-w-[min(80%,34rem)] origin-bottom-right flex-col items-end gap-0.5",
+            isNew && "animate-bubble-send",
+          )}
+        >
+          {images.length > 0 && (
+            <MessageImages
+              images={images}
+              joinsBelow={hasBubble || joinsBelow}
+            />
+          )}
+          {hasBubble && (
+            <div
+              className={cn(
+                getBubbleClass({
+                  side: "me",
+                  joinsAbove: joinsAbove || images.length > 0,
+                  joinsBelow,
+                }),
+                "text-bubble max-w-full transition-opacity duration-150",
+                isUnsent && "opacity-60",
+              )}
+            >
+              {quote && <MessageQuote quote={quote} />}
+              {text && (
+                <p className="[overflow-wrap:anywhere] break-words whitespace-pre-wrap">
+                  {text}
+                </p>
+              )}
+              {hasAudio && (
+                <p className="text-detail flex items-center gap-1.5 opacity-75">
+                  <Mic className="size-4" />
+                  Voice message
+                </p>
+              )}
+            </div>
+          )}
+          <ReactionBadge message={message} bubbleKey="" />
+        </MessageGestures>
+        <HoverActions message={message} bubbleKey="" />
+        <div className="-mr-1 flex h-10 items-center self-end">
+          <TouchActions message={message} />
+        </div>
+      </div>
+      <MessageStatus message={message} isLast={isLast} />
+      <MoreButton message={message} />
+    </div>
+  );
+}

@@ -1,5 +1,5 @@
-import { z } from "zod";
+import type { z } from "zod";
+import { disconnectAllOutput } from "../toolkits/disconnectAll.schema";
 
-export const deleteInstanceInput = z.object({}).optional();
-
-export type DeleteInstanceInput = z.infer<typeof deleteInstanceInput>;
+export const deleteInstanceOutput = disconnectAllOutput;
+export type DeleteInstanceOutput = z.infer<typeof deleteInstanceOutput>;

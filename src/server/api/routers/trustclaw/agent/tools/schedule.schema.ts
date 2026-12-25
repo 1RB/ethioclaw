@@ -20,6 +20,12 @@ export const scheduleSchema = z.object({
     .string()
     .optional()
     .describe("Job ID to delete (required for delete)"),
+  acceptsDailyCheck: z
+    .boolean()
+    .optional()
+    .describe(
+      "Only after a refusal that named another time, and only once the user agreed to that time",
+    ),
 });
 
 export type ScheduleInput = z.infer<typeof scheduleSchema>;

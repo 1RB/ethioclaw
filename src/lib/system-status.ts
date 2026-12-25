@@ -38,11 +38,12 @@ async function checkFireworks(): Promise<ServiceStatus> {
       latencyMs,
       message: "Service unavailable",
     };
-  } catch (e) {
+  } catch (error) {
+    console.error("[status] check failed:", error);
     return {
       status: "error",
       latencyMs: Date.now() - start,
-      message: e instanceof Error ? e.message : "Network error",
+      message: "Unreachable",
     };
   }
 }
@@ -52,11 +53,12 @@ async function checkDatabase(): Promise<ServiceStatus> {
   try {
     await db.$queryRaw`SELECT 1`;
     return { status: "ok", latencyMs: Date.now() - start };
-  } catch (e) {
+  } catch (error) {
+    console.error("[status] check failed:", error);
     return {
       status: "error",
       latencyMs: Date.now() - start,
-      message: e instanceof Error ? e.message : "DB error",
+      message: "Unreachable",
     };
   }
 }
@@ -84,11 +86,12 @@ async function checkTelegram(): Promise<ServiceStatus> {
       latencyMs,
       message: `HTTP ${res.status}`,
     };
-  } catch (e) {
+  } catch (error) {
+    console.error("[status] check failed:", error);
     return {
       status: "error",
       latencyMs: Date.now() - start,
-      message: e instanceof Error ? e.message : "Network error",
+      message: "Unreachable",
     };
   }
 }

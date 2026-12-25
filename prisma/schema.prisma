@@ -25,26 +25,103 @@ enum MessageType {
   compaction_summary
   memory_flush
   hidden
+  // Written by the app: in the model's context, not in the thread
+  note
+  // What an approved call returned: in context and Activity, not in the thread
+  action_result
+}
+
+enum MessageRunStatus {
+  running
+  complete
+  stopped
+  failed
+  // Ended early because a newer message arrived. A new reply covers the turn.
+  superseded
+}
+
+enum MessageActor {
+  user
+  assistant
+}
+
+// How much a turn may do unattended, whatever the approval mode. A turn has the
+// highest guard of its messages.
+enum MessageGuard {
+  none
+  // App changes are always held. For reactions and corrections.
+  ask
+  // As ask, without memory_save and with a list-only schedule. For prompts that
+  // something the assistant read may have shaped.
+  strict
+}
+
+enum ApprovalMode {
+  ask
+  auto
+}
+
+enum ApprovalStatus {
+  pending
+  executing
+  approved
+  denied
+  failed
+  // The message that asked for it was edited or removed
+  withdrawn
+  // The assistant made a corrected request in its place
+  replaced
+}
+
+enum SuggestionStatus {
+  open
+  done
+  dismissed
 }
 
 model User {
-  id              String                 @id
-  name            String
-  email           String
-  emailVerified   Boolean                @default(false)
-  image           String?
-  timezone        String                 @default("UTC")
-  username        String?                @unique
-  displayUsername String?
-  createdAt       DateTime               @default(now())
-  updatedAt       DateTime               @updatedAt
-  sessions        Session[]
-  accounts        Account[]
-  instances       ComposioClawInstance[]
-  onboardingState OnboardingState?
+  id                 String                 @id
+  name               String
+  email              String
+  emailVerified      Boolean                @default(false)
+  image              String?
+  timezone           String                 @default("UTC")
+  username           String?                @unique
+  displayUsername    String?
+  // Set while they have no assistant because they deleted it. A visit alone then
+  // makes no new one.
+  assistantDeletedAt DateTime?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  sessions           Session[]
+  accounts           Account[]
+  instances          ComposioClawInstance[]
+  onboardingState    OnboardingState?
+  aiUsage            AiUsage[]
 
   @@unique([email])
   @@map("user")
+}
+
+// What someone's model calls cost on one day in UTC, in millionths of a dollar. It
+// belongs to the user, so a new assistant doesn't start again from nothing.
+model AiUsage {
+  userId     String
+  day        DateTime @db.Date
+  costMicros BigInt   @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@map("ai_usage")
+}
+
+// The same for everyone together. It stays when an account is deleted.
+model AiUsageTotal {
+  day        DateTime @id @db.Date
+  costMicros BigInt   @default(0)
+
+  @@map("ai_usage_total")
 }
 
 model Session {
@@ -100,7 +177,7 @@ model ComposioClawInstance {
   userId String @unique
 
   // Anthropic config
-  anthropicModel String @default("accounts/fireworks/models/kimi-k2p6")
+  anthropicModel String @default("accounts/fireworks/models/kimi-k3p1-pro")
 
   // Telegram linking
   telegramChatId             String?   @unique
@@ -108,9 +185,9 @@ model ComposioClawInstance {
   telegramLinkTokenExpiresAt DateTime?
 
   // Agent identity, stored as text
-  soulPrompt      String?
-  identityPrompt  String?
-  userPrompt      String?
+  soulPrompt     String?
+  identityPrompt String?
+  userPrompt     String?
 
   // Context compaction
   compactionCount       Int       @default(0)
@@ -118,6 +195,23 @@ model ComposioClawInstance {
   lastCompactionAt      DateTime?
   tokensAtCompaction    Int?
   memoryFlushCount      Int       @default(0)
+
+  // "ask" holds every outward-facing tool call until the user approves it
+  approvalMode ApprovalMode @default(ask)
+
+  // The conversation run that is alive. Scheduled runs don't claim it.
+  activeRunId           String?
+  activeRunHeartbeatAt  DateTime?
+  // The reply someone asked to stop. Ignored unless that reply is running.
+  stopRequestedReplyId  String?
+  // While in the future, the user is typing and a run doesn't commit to a reply
+  composingUntil        DateTime?
+  lastReadAt            DateTime?
+  // When an open client last asked for changes. Recent means no push is needed.
+  lastPolledAt          DateTime?
+  // What the newest notice is about. Pushes carry nothing, so the service worker
+  // asks for it.
+  lastNotifiedMessageId String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -128,8 +222,111 @@ model ComposioClawInstance {
   memories Memory[]
   cronJobs CronJob[]
 
+  approvals   Approval[]
+  panels      Panel[]
+  suggestions Suggestion[]
+  briefs      Brief[]
+  crew        CrewMember[]
+
+  reactions         MessageReaction[]
+  pushSubscriptions PushSubscription[]
+
   @@index([userId])
   @@map("composio_claw_instance")
+}
+
+model Approval {
+  id                String         @id @default(cuid())
+  instanceId        String
+  toolName          String
+  input             Json
+  inputHash         String
+  title             String
+  slugs             String[]
+  composioSessionId String
+  source            MessageSource  @default(web)
+  status            ApprovalStatus @default(pending)
+  error             String?
+  expiresAt         DateTime
+  decidedAt         DateTime?
+  createdAt         DateTime       @default(now())
+
+  // The newest reply that asked for this
+  messageId     String?
+  // What the assistant asked for, set once the user edited the call
+  originalInput Json?
+  // Who or what it went to, such as "sara@example.com"
+  resultNote    String?
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@index([instanceId, status, createdAt])
+  @@index([messageId])
+  @@map("composio_claw_approval")
+}
+
+model Panel {
+  id            String   @id @default(cuid())
+  instanceId    String
+  key           String
+  title         String
+  emoji         String?
+  blocks        Json
+  refreshPrompt String?
+  pinned        Boolean  @default(true)
+  refreshedAt   DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@unique([instanceId, key])
+  @@map("composio_claw_panel")
+}
+
+model Suggestion {
+  id          String           @id @default(cuid())
+  instanceId  String
+  title       String
+  detail      String?
+  actionLabel String
+  prompt      String
+  status      SuggestionStatus @default(open)
+  createdAt   DateTime         @default(now())
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@index([instanceId, status, createdAt])
+  @@map("composio_claw_suggestion")
+}
+
+model Brief {
+  id         String   @id @default(cuid())
+  instanceId String
+  headline   String
+  sections   Json
+  createdAt  DateTime @default(now())
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@index([instanceId, createdAt])
+  @@map("composio_claw_brief")
+}
+
+model CrewMember {
+  id           String   @id @default(cuid())
+  instanceId   String
+  name         String
+  emoji        String
+  role         String
+  instructions String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@unique([instanceId, name])
+  @@map("composio_claw_crew_member")
 }
 
 model Message {
@@ -140,16 +337,113 @@ model Message {
   source      MessageSource @default(web)
   messageType MessageType   @default(regular)
 
+  // How the run that writes this reply is going. Read it with getRunStatus: a
+  // killed process leaves "running" behind, which an old heartbeat gives away.
+  runStatus   MessageRunStatus @default(complete)
+  // The attempt allowed to write this reply. A retry replaces it.
+  runId       String?
+  heartbeatAt DateTime?
+  // The user message this reply answers
+  replyToId   String?
+
   inputTokens      Int?
   outputTokens     Int?
   cacheReadTokens  Int?
   cacheWriteTokens Int?
 
+  // Shared by every user message, note and reply of one turn. A reply that was
+  // superseded, continued, retried or corrected leaves the turn as it is.
+  turnId       String?
+  guard        MessageGuard @default(none)
+  // A user message or note no reply has taken yet
+  needsReply   Boolean      @default(false)
+  // The newest reply that took this message
+  answeredById String?
+
+  quotedMessageId  String?
+  quotedBubbleKey  String?
+  // The card they replied to, as a reply can show several
+  quotedApprovalId String?
+  // Copied from the stored message by the server
+  quotedText       String? @db.Text
+  // The full request behind a short label. Written by the server, for the model.
+  contextNote      String? @db.Text
+
+  editedAt            DateTime?
+  deletedAt           DateTime?
+  // When an edit or a retry put another reply in this one's place
+  replacedAt          DateTime?
+  telegramDeliveredAt DateTime?
+
   createdAt DateTime             @default(now())
+  updatedAt DateTime             @default(now()) @updatedAt
   instance  ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
 
+  revisions MessageRevision[]
+  reactions MessageReaction[]
+
   @@index([instanceId, createdAt])
+  @@index([instanceId, updatedAt])
+  @@index([instanceId, needsReply])
+  @@index([instanceId, turnId])
+  @@index([replyToId])
+  @@index([answeredById])
+  @@index([runId])
   @@map("composio_claw_message")
+}
+
+// An earlier version of an edited message
+model MessageRevision {
+  id              String   @id @default(cuid())
+  messageId       String
+  content         Json
+  // The reply to that version, if the edit replaced it
+  replacedReplyId String?
+  createdAt       DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId, createdAt])
+  @@map("composio_claw_message_revision")
+}
+
+model MessageReaction {
+  id          String       @id @default(cuid())
+  instanceId  String
+  messageId   String
+  // "<segment>.<bubble>" within a reply, "" for the whole message
+  bubbleKey   String       @default("")
+  actor       MessageActor
+  emoji       String
+  // Before this it can still be changed without the model hearing of it. Cleared
+  // once it has passed and the reaction was looked at.
+  effectAfter DateTime?
+  // When the model was told
+  seenAt      DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  message  Message              @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, bubbleKey, actor])
+  @@index([instanceId, seenAt])
+  @@map("composio_claw_message_reaction")
+}
+
+model PushSubscription {
+  id         String   @id @default(cuid())
+  instanceId String
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@index([instanceId])
+  @@map("composio_claw_push_subscription")
 }
 
 model Memory {
@@ -172,6 +466,7 @@ model CronJob {
   prompt     String
   timezone   String    @default("UTC")
   enabled    Boolean   @default(true)
+  kind       String    @default("task")
   lastRunAt  DateTime?
   nextRunAt  DateTime?
 
@@ -194,7 +489,7 @@ model OnboardingState {
   personality    String?
   emoji          String?
   lore           String   @default("") @db.Text
-  anthropicModel String   @default("accounts/fireworks/models/kimi-k2p6")
+  anthropicModel String   @default("accounts/fireworks/models/kimi-k3p1-pro")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

@@ -1,7 +1,8 @@
 "use client";
 
-import { Search, Loader2 } from "lucide-react";
+import { Search } from "lucide-react";
 import { SearchInput } from "~/components/core/search-input";
+import { Spinner } from "~/components/ui/spinner";
 
 interface ToolkitSearchProps {
   onSearch: (query: string) => void;
@@ -10,15 +11,15 @@ interface ToolkitSearchProps {
 
 export function ToolkitSearch({ onSearch, isLoading }: ToolkitSearchProps) {
   return (
-    <div className="relative w-full sm:w-72">
-      {isLoading ? (
-        <Loader2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
-      ) : (
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-      )}
+    <div className="text-muted-foreground relative w-full @xl:w-72">
+      <span className="absolute top-1/2 left-3 -translate-y-1/2">
+        {isLoading ? <Spinner /> : <Search className="size-4" />}
+      </span>
       <SearchInput
-        placeholder="Search across 500+ toolkits..."
-        className="pl-9"
+        type="search"
+        placeholder="Search apps"
+        aria-label="Search apps"
+        className="text-foreground h-11 pl-9 pointer-fine:h-9"
         debounceMs={300}
         onSearch={onSearch}
       />

@@ -1,34 +1,34 @@
-import { TRPCError } from "@trpc/server";
+import moment from "moment";
 import { protectedProcedure } from "~/server/api/trpc";
 import { db } from "~/server/clients/db";
+import { requireInstance } from "../assistant/require-instance";
+import { disconnectApps } from "../toolkits/connected-accounts";
+import { deleteInstanceOutput } from "./deleteInstance.schema";
 
-export const deleteInstance = protectedProcedure.mutation(async ({ ctx }) => {
-  const userId = ctx.session.user.id;
+/** Someone is watching a spinner. What is left can be tried again afterwards. */
+const DISCONNECT_LIMIT_MS = 6_000;
 
-  return db.$transaction(async (tx) => {
-    const instance = await tx.composioClawInstance.findUnique({
-      where: { userId },
-      select: { id: true },
+export const deleteInstance = protectedProcedure
+  .output(deleteInstanceOutput)
+  .mutation(async ({ ctx }) => {
+    const userId = ctx.session.user.id;
+    const { id: instanceId } = await requireInstance(userId);
+    const stillConnected = await disconnectApps(userId, {
+      timeoutMs: DISCONNECT_LIMIT_MS,
     });
 
-    if (!instance) {
-      throw new TRPCError({
-        code: "NOT_FOUND",
-        message: "EthioClaw instance not found",
+    await db.$transaction(async (tx) => {
+      await tx.message.deleteMany({ where: { instanceId } });
+      await tx.cronJob.deleteMany({ where: { instanceId } });
+      await tx.$queryRaw`DELETE FROM composio_claw_memory WHERE "instanceId" = ${instanceId}`;
+      // Belongs to the user, so it doesn't go with the instance. Left behind, its
+      // answers would shape the next assistant.
+      await tx.onboardingState.deleteMany({ where: { userId } });
+      await tx.composioClawInstance.deleteMany({ where: { id: instanceId } });
+      await tx.user.update({
+        where: { id: userId },
+        data: { assistantDeletedAt: moment().toDate() },
       });
-    }
-
-    await tx.message.deleteMany({
-      where: { instanceId: instance.id },
     });
-    await tx.cronJob.deleteMany({
-      where: { instanceId: instance.id },
-    });
-    await tx.$queryRaw`DELETE FROM composio_claw_memory WHERE "instanceId" = ${instance.id}`;
-    await tx.composioClawInstance.delete({
-      where: { id: instance.id },
-    });
-
-    return { success: true };
+    return { stillConnected };
   });
-});

@@ -1,102 +1,46 @@
-import Image from "next/image";
-import { ArrowRight, Bot } from "lucide-react";
-import { Button } from "~/components/ui/button";
-import Link from "next/link";
-import { AnimateOnView } from "~/components/core/animate-on-view";
-import { ChatMockup } from "./chat-mockup";
-
-const DARK_INVERT_LOGOS = new Set(["github", "linear", "notion"]);
-
-function logoInvertClass(slug: string): string {
-  return DARK_INVERT_LOGOS.has(slug) ? "invert" : "";
-}
-
-const TOOL_LOGOS = [
-  "gmail",
-  "github",
-  "jira",
-  "notion",
-  "googlecalendar",
-  "linear",
-  "figma",
-  "asana",
-  "trello",
-  "googledrive",
-  "discord",
-  "dropbox",
-] as const;
+import { BigBubble } from "./big-bubble";
+import { GiantField } from "./giant-field";
+import { WideContainer } from "./wide-container";
 
 export function HeroSection() {
   return (
-    <section className="relative overflow-hidden px-6 py-24 sm:px-8 sm:py-32 md:px-10 md:py-40 lg:py-48">
-      <div className="relative z-10 mx-auto flex max-w-6xl flex-col items-center gap-10 sm:gap-14 lg:flex-row lg:items-center lg:gap-20">
-        <AnimateOnView
-          className="flex flex-1 flex-col items-center gap-5 text-center lg:items-start lg:text-left"
-          duration={0.6}
-        >
-          <AnimateOnView
-            as="h1"
-            className="font-serif-display text-[2rem] font-normal leading-[1.05] tracking-tight text-foreground sm:text-[2.5rem] md:text-5xl lg:text-[3.5rem]"
-            delay={0.1}
-          >
-            Your 24/7 AI agent that actually does the work.{" "}
-            <span className="italic text-primary">While you sleep.</span>
-          </AnimateOnView>
-
-          {/* Mobile: raw logo row */}
-          <AnimateOnView
-            className="w-full lg:hidden"
-            animation="fade-in"
-            delay={0.15}
-          >
-            <div className="flex w-full items-center justify-center">
-              <div className="flex flex-wrap items-center justify-center gap-3 py-2">
-                {TOOL_LOGOS.map((slug) => (
-                  <Image
-                    key={slug}
-                    src={`/images/logos/${slug}.svg`}
-                    alt=""
-                    aria-hidden
-                    width={22}
-                    height={22}
-                    className={`h-[22px] w-[22px] ${logoInvertClass(slug)}`}
-                    style={{ width: 22, height: 22 }}
-                  />
-                ))}
-              </div>
-            </div>
-          </AnimateOnView>
-
-          <AnimateOnView
-            as="p"
-            className="max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg md:max-w-2xl md:text-xl"
-            delay={0.2}
-          >
-            Launch an autonomous AI agent with 1000+ integrations via{" "}
-            <strong className="text-foreground">OAuth</strong> and{" "}
-            <strong className="text-foreground">sandboxed execution</strong>.
-            No passwords. No setup. Just results.
-          </AnimateOnView>
-
-          {/* Single primary CTA */}
-          <AnimateOnView delay={0.3} className="w-full sm:w-auto">
-            <Link href="/login" className="block w-full sm:inline-block">
-              <Button
-                size="lg"
-                className="h-14 w-full px-8 text-base shadow-sm transition-transform active:scale-[0.98] sm:h-12 sm:w-auto"
+    <section id="message" className="scroll-mt-16">
+      <WideContainer className="flex flex-col pt-[clamp(0.5rem,3svh,3rem)] pb-10 md:min-h-[min(calc(100svh-4rem),62rem,60vw)] md:pb-12">
+        <div className="md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-end md:gap-x-8">
+          <h1 className="text-[min(21vw,11.5svh)] leading-[0.92] tracking-[-0.045em] md:contents md:text-[min(12.2vw,20svh,14rem)]">
+            <span className="-ml-[0.05em] block md:col-span-2">
+              An <br className="md:hidden" />
+              assistant{" "}
+            </span>
+            <span className="animate-bubble-send bg-bubble-me text-bubble-me-foreground relative mt-[0.14em] -mr-2 ml-auto block w-fit origin-bottom-right rounded-full px-[0.37em] pt-[0.2em] pb-[0.3em] whitespace-nowrap md:col-start-2 md:-mr-5">
+              you text
+              <span
+                aria-hidden
+                style={{ animationDelay: "420ms" }}
+                className="animate-reaction-in bg-popover border-border absolute -top-[0.16em] -left-[0.06em] flex h-[0.42em] items-center rounded-full border px-[0.13em] text-[1em]"
               >
-                <Bot className="mr-2 h-4 w-4" />
-                Launch Your Agent
-                <ArrowRight className="ml-1.5 h-4 w-4" />
-              </Button>
-            </Link>
-          </AnimateOnView>
-        </AnimateOnView>
-
-        <div className="flex w-full flex-1 justify-center lg:w-auto lg:justify-end">
-          <ChatMockup />
+                <span className="text-[0.24em] leading-none tracking-normal">
+                  👍
+                </span>
+              </span>
+            </span>
+          </h1>
+          <div className="space-y-0.5 text-[clamp(1.0625rem,0.75rem+1vw,1.875rem)] max-md:mt-[min(1.5rem,3svh)] md:col-start-1 md:row-start-2 md:pt-4">
+            <BigBubble from="them" joinsBelow>
+              I work in the apps you already use.
+            </BigBubble>
+            <BigBubble from="them" joinsAbove className="max-w-[22em]">
+              By default, I ask before I send, change or delete anything.
+            </BigBubble>
+          </div>
         </div>
-      </div>
+        <GiantField
+          place="hero"
+          hasStarters
+          shouldFocus
+          className="mt-[min(1.75rem,3.5svh)] md:mt-[clamp(1.75rem,7svh,5rem)]"
+        />
+      </WideContainer>
     </section>
   );
 }

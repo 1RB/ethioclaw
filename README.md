@@ -40,19 +40,26 @@ LLM and embedding calls route through Vercel AI Gateway - **no Anthropic or Open
 
 | | |
 |---|---|
-| 🔐 **OAuth Only** | Connects through OAuth. No passwords stored or shared. |
-| ⚡ **Zero Setup** | Sign up, chat, done. No API keys or config files. |
+| 🔐 **OAuth Only** | Apps connect through OAuth, so their passwords are never seen or stored here. |
+| ⚡ **Zero Setup** | Type a message, add an email and password, and it is being answered. No API keys or config files. |
 | 💤 **Works While You Sleep** | Schedule tasks and let your agent handle them on autopilot. |
 | ☁️ **Sandboxed Execution** | Every action runs in an isolated cloud environment that's gone when the task is done. |
 
 ### What it can do
 
+- **One conversation:** text it like a friend. Send several messages in a row, react, reply to one, edit or unsend, and correct it while it works
+- **Approvals:** sending, deleting, booking, paying and running code are held on the server until you approve the exact action. Change the text in the card first if you like (on by default; you can switch it off in Settings)
+- **Panels:** ask for a tracker, dashboard or checklist and it appears in the conversation, kept up to date and one tap away
+- **Crew:** specialists your assistant delegates to, or that you `@mention`
+- **Voice:** dictation and hands-free conversation in browsers with speech recognition
+- **Activity:** a plain-language log of everything it did
+- **Notifications:** when something needs you or a long task is done, on your phone or in Telegram (optional, see `DEPLOY.md`)
 - Chat with Claude in a Next.js dashboard or via a Telegram bot
 - Long-term memory backed by Postgres + pgvector
 - 3-layer context management (pruning, memory flush, summarization compaction) so conversations can run indefinitely
 - 1000+ Composio tool integrations (Gmail, GitHub, Slack, Notion, Linear, Calendar, Drive, Stripe, HubSpot, …) gated by the user's connected accounts
 - Cron-scheduled agent runs for recurring tasks
-- Username/password login via Better Auth
+- Email and password login via Better Auth
 
 ---
 
@@ -85,7 +92,7 @@ The design choices:
 │  Web (Next)  │───▶│             Next.js App                  │
 │   Telegram   │───▶│  ┌────────────────────────────────────┐  │
 │     Cron     │───▶│  │  tRPC API + agent runtime          │  │
-└──────────────┘    │  │  (prepareAgentRun → ToolLoopAgent) │  │
+└──────────────┘    │  │  (conversation → ToolLoopAgent)   │  │
                     │  └─────────┬──────────────────────────┘  │
                     │            │                              │
                     │   ┌────────┼─────────┬──────────┐        │
@@ -99,7 +106,7 @@ The design choices:
 
 - [Next.js 15](https://nextjs.org) (App Router) + React 19
 - [tRPC](https://trpc.io) for all backend logic
-- [Better Auth](https://www.better-auth.com/) (username/password)
+- [Better Auth](https://www.better-auth.com/) (email and password)
 - [Prisma](https://prisma.io) + Postgres + [pgvector](https://github.com/pgvector/pgvector)
 - [Vercel AI SDK](https://sdk.vercel.ai) + AI Gateway (LLM + embeddings)
 - [Composio SDK](https://composio.dev) for tool integrations
@@ -121,7 +128,7 @@ To get **per-minute cron precision** and **up to 800s (~13 min) per function**, 
 
 ### No rate-limiting or billing out of the box
 
-EthioClaw ships **without** rate limiting, per-user usage caps, or billing logic. If you put a EthioClaw instance on the public internet for strangers to sign up to, **any user can drain your Composio + AI Gateway credits indefinitely**. Before opening signups to anyone but yourself / a trusted handful of people, add at least:
+Apart from a limit on sign-in and sign-up attempts, EthioClaw ships **without** rate limiting, per-user usage caps, or billing logic. If you put a EthioClaw instance on the public internet for strangers to sign up to, **any user can drain your Composio + AI Gateway credits indefinitely**. Before opening signups to anyone but yourself / a trusted handful of people, add at least:
 
 - A rate limiter on the chat + cron endpoints (e.g. [Upstash Rate Limit](https://upstash.com/docs/oss/sdks/ts/ratelimit/overview), [Vercel WAF Rate Limiting](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting))
 - A monthly per-user message / tool-call cap enforced server-side
@@ -135,7 +142,7 @@ If you'd rather skip the deploy CLI and run EthioClaw locally:
 
 ```bash
 pnpm install
-cp .env.example .env       # fill in DATABASE_URL, BETTER_AUTH_SECRET, COMPOSIO_API_KEY
+cp .env.example .env       # fill in DATABASE_URL, BETTER_AUTH_SECRET, COMPOSIO_API_KEY, FIREWORKS_API_KEY, CRON_SECRET
 pnpm prisma db push        # apply schema (Postgres + pgvector required)
 pnpm dev                   # http://localhost:3000
 ```
@@ -151,8 +158,13 @@ For Telegram, point your bot's webhook at `<NEXT_PUBLIC_APP_URL>/api/telegram-we
 | `DATABASE_URL` | Postgres + pgvector connection string |
 | `BETTER_AUTH_SECRET` | Session signing key (32+ random bytes) |
 | `COMPOSIO_API_KEY` | Composio tool integrations |
+| `FIREWORKS_API_KEY` | The language models. Without it nothing is answered |
 | `CRON_SECRET` | Auth for `/api/cron/*` routes (auto-injected on Vercel) |
-| `REDIS_URL` _(optional)_ | Resumable streams + abort flags |
+| `REDIS_URL` _(optional)_ | Resumable streams, and sign-in limits that hold across processes |
+| `RESEND_API_KEY`, `EMAIL_FROM` _(optional)_ | Emails a link when someone forgot their password, see `DEPLOY.md` |
+| `AI_DAILY_LIMIT_PER_USER_USD` _(optional)_ | What one person's model calls may cost in a day, in estimated US dollars. Default 1 |
+| `AI_DAILY_LIMIT_NEW_USER_USD` _(optional)_ | The same for an account in its first 7 days, so that throwaway accounts can't use up everyone's limit as easily. Default 0.25 |
+| `AI_DAILY_LIMIT_TOTAL_USD` _(optional)_ | The same for everyone together. Default 20 |
 | `TELEGRAM_BOT_TOKEN` _(optional)_ | Telegram bot |
 | `TELEGRAM_BOT_USERNAME` _(optional)_ | Telegram bot |
 | `TELEGRAM_WEBHOOK_SECRET` _(optional)_ | Telegram webhook auth |

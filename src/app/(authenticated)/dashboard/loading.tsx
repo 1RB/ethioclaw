@@ -1,5 +1,4 @@
-import { EthioClawChatSkeleton } from "./_components/chat/trustclaw-chat.skeleton";
-
+/** The thread is in the layout, so there is nothing to wait for here. */
 export default function Loading() {
-  return <EthioClawChatSkeleton />;
+  return null;
 }

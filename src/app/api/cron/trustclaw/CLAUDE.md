@@ -2,7 +2,7 @@
 
 ## Overview
 
-Vercel Cron hits `GET /api/cron/trustclaw` every minute (configured in `vercel.json`). This endpoint finds due cron jobs, claims them atomically, groups them by instance, and dispatches one `POST /api/cron/trustclaw/execute` invocation per instance for batched execution.
+Vercel Cron hits `GET /api/cron/trustclaw` every minute (configured in `vercel.json`). This endpoint finds due cron jobs, claims them atomically, groups them by instance, and dispatches one `POST /api/cron/trustclaw/execute` invocation per instance for batched execution. The same tick also looks for conversations where something waits although no run is alive, and has `POST /api/cron/trustclaw/answer` answer them.
 
 ## Architecture
 
@@ -27,7 +27,9 @@ GET /api/cron/trustclaw        (route.ts)
               |  4. Runs agent once via after() (background)
               |  5. Releases each job's lock individually (own nextRunAt)
               v
-         runAgent() -> Telegram delivery (if linked)
+         runScheduled() -> release the locks
+              -> Telegram delivery (if linked), else a notification if it waits for an OK
+              -> POST /answer if the conversation has to go on -> memory flush and compaction
 ```
 
 ## Locking & Concurrency
@@ -36,17 +38,19 @@ Jobs use DB-level locking via atomic `UPDATE ... WHERE` to prevent duplicates:
 
 - **Claim**: Sets `lockedAt`, `lockedBy` (UUID), clears `nextRunAt`
 - **Release**: On success/error, clears lock and recomputes `nextRunAt`
+- **Order**: The lock goes as soon as the reply is stored. What comes after can take minutes, and a job still locked when the process is killed would run again
 - **Fencing**: Release queries include `WHERE lockedBy = invocationId` so a stale-reclaimed lock can't be overwritten by the original holder
 - **Stale recovery**: Jobs locked for >10 minutes are reclaimed (covers crashed functions)
 
 | Scenario | How it's handled |
 |---|---|
 | Two concurrent cron invocations | Atomic UPDATE - only one wins per row |
-| Job takes >60s, next tick fires | `nextRunAt=NULL` on claim prevents re-pick |
+| Job takes over a minute, next tick fires | `nextRunAt=NULL` on claim prevents re-pick |
 | Function crashes mid-run | Stale lock reclaimed after 10 minutes |
 | Missed Vercel tick | Job runs once on next tick, schedule resumes |
 | Job disabled while running | Toggle clears lock; running agent's release is a no-op |
 | Job deleted while running | Row gone; release updates 0 rows |
+| The day's limit for AI use is reached | Nothing runs. `nextRunAt` moves on, `lastRunAt` and `lastError` stay, and the thread gets one note a day |
 
 ## Key Files
 
@@ -54,9 +58,12 @@ Jobs use DB-level locking via atomic `UPDATE ... WHERE` to prevent duplicates:
 |---|---|
 | `route.ts` | Cron handler - claims jobs, dispatches to execute |
 | `execute/route.ts` | Per-job executor - runs agent via `after()`, releases lock |
+| `answer/route.ts` | Answers what waits for one instance in a fresh process |
+| `authorize.ts` | Checks `CRON_SECRET`, for all three routes |
+| `find-unanswered.ts` | Conversations that need a run although none is alive |
 | `execute/route.schema.ts` | Zod schema for execute endpoint body |
 | `~/server/api/routers/trustclaw/agent/tools/cron-utils.ts` | `computeNextRunAt()`, `validateCronExpression()` |
-| `~/server/api/routers/trustclaw/agent/run.ts` | `runAgent()` - the AI agent loop |
+| `~/server/api/routers/trustclaw/agent/conversation/run-scheduled.ts` | `runScheduled()` - runs beside the conversation, never claims it |
 | `~/server/api/routers/trustclaw/toggleCronJob.ts` | Clears lock when disabling a job |
 | `~/server/api/routers/trustclaw/getCronJobs.ts` | Exposes `lockedAt`, `lastError` to frontend |
 | `prisma/schema.prisma` (`CronJob` model) | `lockedAt`, `lockedBy`, `lastError` fields |

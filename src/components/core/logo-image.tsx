@@ -1,4 +1,8 @@
+"use client";
+
+import { useState } from "react";
 import Image from "next/image";
+import { cn } from "~/lib/utils";
 
 const MONOCHROME_LOGOS = new Set(["github", "notion", "linear"]);
 
@@ -13,27 +17,47 @@ interface LogoImageProps {
   loading?: "eager" | "lazy";
 }
 
+/** An app's logo, or its first letter if there is no picture. */
 export function LogoImage({
   slug,
   alt = "",
   width = 24,
   height = 24,
-  className = "",
+  className,
   style,
   priority,
   loading,
 }: LogoImageProps) {
-  const needsInvert = MONOCHROME_LOGOS.has(slug);
+  const [failedSlug, setFailedSlug] = useState<string | null>(null);
+
+  if (failedSlug === slug) {
+    return (
+      <span
+        role={alt ? "img" : undefined}
+        aria-label={alt || undefined}
+        aria-hidden={alt ? undefined : true}
+        className={cn(
+          "bg-muted text-muted-foreground inline-flex items-center justify-center rounded-sm leading-none font-medium",
+          className,
+        )}
+        style={{ width, height, fontSize: height * 0.6, ...style }}
+      >
+        {(alt || slug).charAt(0).toUpperCase()}
+      </span>
+    );
+  }
+
   return (
     <Image
       src={`/images/logos/${slug}.svg`}
       alt={alt}
       width={width}
       height={height}
-      className={`${needsInvert ? "dark:invert" : ""} ${className}`.trim()}
+      className={cn(MONOCHROME_LOGOS.has(slug) && "dark:invert", className)}
       style={style}
       priority={priority}
       loading={loading}
+      onError={() => setFailedSlug(slug)}
     />
   );
 }

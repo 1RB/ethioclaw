@@ -1,24 +1,36 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { trpc } from "~/clients/trpc";
 import { ErrorDisplay } from "~/components/core/error-display";
-import { ErrorBoundary } from "~/components/core/error-boundary";
-import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import { ToolkitCard } from "./toolkit-card";
+import { Button } from "~/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
+import { LoadMore } from "../../activity/_components/load-more";
+import { ToolkitGrid } from "./toolkit-grid";
 import { ToolkitSearch } from "./toolkit-search";
 import { ToolkitsClientSkeleton } from "./toolkits-client.skeleton";
 
-type FilterTab = "all" | "connected";
+type Filter = "all" | "connected";
+
+// The server ignores shorter searches.
+const MIN_SEARCH_LENGTH = 3;
 
 export function ToolkitsClient() {
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<FilterTab>("all");
-  const sentinelRef = useRef<HTMLDivElement>(null);
+  const [typed, setTyped] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const term = typed.trim();
+  const search = term.length >= MIN_SEARCH_LENGTH ? term : undefined;
+  const showsConnectedFirst = filter === "all" && !search;
 
-  const isConnectedFilter = filter === "connected" ? true : undefined;
-
+  const connected = trpc.toolkits.getToolkits.useInfiniteQuery(
+    { isConnected: true, limit: 20 },
+    {
+      getNextPageParam: (lastPage) => lastPage.nextCursor,
+      refetchOnMount: "always",
+      enabled: showsConnectedFirst,
+    },
+  );
   const {
     data,
     isLoading,
@@ -28,8 +40,14 @@ export function ToolkitsClient() {
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
+    isPlaceholderData,
   } = trpc.toolkits.getToolkits.useInfiniteQuery(
-    { search: search || undefined, isConnected: isConnectedFilter, limit: 20 },
+    {
+      ...(search && { search }),
+      ...(filter === "connected" && { isConnected: true }),
+      limit: 20,
+    },
     {
       getNextPageParam: (lastPage) => lastPage.nextCursor,
       placeholderData: keepPreviousData,
@@ -37,128 +55,121 @@ export function ToolkitsClient() {
     },
   );
 
-  // Intersection observer for infinite scroll
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage) {
-          void fetchNextPage();
-        }
-      },
-      { threshold: 0 },
-    );
-
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-  // Event-delegated pointer tracking for glow effect
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      const grid = e.currentTarget;
-      const cards = grid.querySelectorAll<HTMLElement>(".toolkit-card");
-
-      cards.forEach((card) => {
-        const rect = card.getBoundingClientRect();
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
-        const x = (e.clientX - centerX) / (rect.width / 2);
-        const y = (e.clientY - centerY) / (rect.height / 2);
-        card.style.setProperty("--pointer-x", x.toFixed(3));
-        card.style.setProperty("--pointer-y", y.toFixed(3));
-      });
-    },
-    [],
+  const connectedItems = showsConnectedFirst
+    ? (connected.data?.pages.flatMap((page) => page.items) ?? [])
+    : [];
+  const shownAbove = new Set(connectedItems.map((item) => item.slug));
+  const items = (data?.pages.flatMap((page) => page.items) ?? []).filter(
+    (item) => !shownAbove.has(item.slug),
   );
 
-  if (isLoading) {
-    return <ToolkitsClientSkeleton />;
-  }
-
-  if (error && !data) {
-    return (
-      <div className="mx-auto w-full max-w-5xl space-y-6 p-4 md:p-6">
-        <h1 className="text-foreground text-xl font-bold md:text-2xl">
-          Toolkits
-        </h1>
-        <ToolkitSearch onSearch={setSearch} />
-        <ErrorDisplay
-          message="Failed to load toolkits"
-          retryText="Try again"
-          onRetry={() => void refetch()}
-        />
-      </div>
-    );
-  }
-
-  const allItems = data?.pages.flatMap((page) => page.items) ?? [];
-  const isSearching = isFetching && !isFetchingNextPage && !isLoading;
-
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 p-4 md:p-6">
-      <h1 className="text-foreground text-xl font-bold md:text-2xl">
-        Toolkits
-      </h1>
-
-      <div className="sticky top-0 z-30 -mx-4 bg-background/95 px-4 py-3 backdrop-blur-sm sm:mx-0 sm:rounded-lg sm:border sm:border-border/40 sm:bg-card sm:px-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <Tabs
-            value={filter}
-            onValueChange={(v) => {
-              if (v === "all" || v === "connected") setFilter(v);
-            }}
-          >
-            <TabsList>
-              <TabsTrigger value="all">All</TabsTrigger>
-              <TabsTrigger value="connected">Connected</TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <ToolkitSearch onSearch={setSearch} isLoading={isSearching} />
+    <Tabs
+      value={filter}
+      onValueChange={(value) => {
+        if (value === "all" || value === "connected") setFilter(value);
+      }}
+      className="block"
+    >
+      <div className="bg-background sticky top-0 z-10 -mx-4 px-4 py-3 @xl:mx-0 @xl:px-0">
+        <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
+          <TabsList className="h-12.5! p-0.5! pointer-fine:h-9!">
+            <TabsTrigger value="all" className="px-[min(1rem,5vw)]">
+              All
+            </TabsTrigger>
+            <TabsTrigger value="connected" className="px-[min(1rem,5vw)]">
+              Connected
+            </TabsTrigger>
+          </TabsList>
+          <ToolkitSearch
+            onSearch={setTyped}
+            isLoading={isFetching && !isFetchingNextPage && !isLoading}
+          />
         </div>
+        {term && !search && (
+          <p className="text-muted-foreground text-row mt-2" role="status">
+            Type at least {MIN_SEARCH_LENGTH} letters to search.
+          </p>
+        )}
       </div>
 
-      {/* Shared SVG blur filter for glow effect */}
-      <svg className="sr-only" xmlns="http://www.w3.org/2000/svg">
-        <filter id="toolkit-blur">
-          <feGaussianBlur in="SourceGraphic" stdDeviation="20" />
-        </filter>
-      </svg>
-
-      <ErrorBoundary>
-        {allItems.length === 0 && !isFetching ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-            <p className="text-muted-foreground">
-              {search
-                ? "No toolkits match your search"
-                : filter === "connected"
-                  ? "No connected toolkits yet"
-                  : "No toolkits available"}
-            </p>
-          </div>
+      <TabsContent value={filter}>
+        {isLoading || connected.isLoading ? (
+          <ToolkitsClientSkeleton />
+        ) : error && !data ? (
+          <ErrorDisplay
+            message="Apps couldn't be loaded."
+            retryText="Try again"
+            onRetry={() => void refetch()}
+          />
         ) : (
           <div
-            className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-            onPointerMove={handlePointerMove}
+            className={
+              isPlaceholderData
+                ? "opacity-60 transition-opacity"
+                : "transition-opacity"
+            }
           >
-            {allItems.map((toolkit) => (
-              <ToolkitCard key={toolkit.slug} toolkit={toolkit} />
-            ))}
+            {connectedItems.length > 0 && (
+              <section className="mt-3 mb-10">
+                <h2 className="text-section">Connected</h2>
+                <div className="mt-1">
+                  <ToolkitGrid toolkits={connectedItems} />
+                </div>
+                {connected.hasNextPage && (
+                  <Button
+                    variant="ghost"
+                    className="-mx-4 mt-2 h-11"
+                    onClick={() => setFilter("connected")}
+                  >
+                    See all connected apps
+                  </Button>
+                )}
+              </section>
+            )}
+            {connectedItems.length > 0 && items.length > 0 && (
+              <h2 className="text-section mb-1">More apps</h2>
+            )}
+            {items.length > 0 ? (
+              <ToolkitGrid toolkits={items} />
+            ) : isFetching ||
+              hasNextPage ||
+              connectedItems.length > 0 ? null : search ? (
+              <p className="text-muted-foreground text-row py-10 break-words">
+                No app matches &ldquo;{search}&rdquo;. Check the spelling, or
+                try the company&apos;s name.
+              </p>
+            ) : filter === "connected" ? (
+              <div className="py-10">
+                <h2 className="text-section">No apps connected yet</h2>
+                <p className="text-muted-foreground text-row mt-1 max-w-prose">
+                  Email and calendar are good first choices. They&apos;re what
+                  the morning brief reads.
+                </p>
+                <Button
+                  variant="outline"
+                  className="mt-4 h-11 pointer-fine:h-9"
+                  onClick={() => setFilter("all")}
+                >
+                  Browse apps
+                </Button>
+              </div>
+            ) : (
+              <ErrorDisplay
+                message="No apps are available right now."
+                retryText="Check again"
+                onRetry={() => void refetch()}
+              />
+            )}
+            <LoadMore
+              hasNextPage={hasNextPage && !isPlaceholderData}
+              isFetchingNextPage={isFetchingNextPage}
+              isFetchNextPageError={isFetchNextPageError}
+              onLoadMore={() => void fetchNextPage()}
+            />
           </div>
         )}
-      </ErrorBoundary>
-
-      {/* Sentinel for infinite scroll */}
-      <div ref={sentinelRef} className="h-1" />
-
-      {isFetchingNextPage && (
-        <div className="flex justify-center py-4">
-          <span className="text-muted-foreground text-sm">Loading more...</span>
-        </div>
-      )}
-    </div>
+      </TabsContent>
+    </Tabs>
   );
 }

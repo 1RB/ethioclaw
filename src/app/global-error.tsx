@@ -1,8 +1,16 @@
 "use client";
 
-import type Error from "next/error";
+import "~/styles/globals.css";
+
+import { Geist } from "next/font/google";
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
+import { Button } from "~/components/ui/button";
+
+const sans = Geist({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
 
 export default function GlobalError({
   error,
@@ -11,36 +19,29 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  void error;
   return (
-    <html lang="en">
-      <body className="bg-background text-foreground min-h-screen flex items-center justify-center p-6">
-        <div className="mx-auto max-w-sm text-center">
-          <div className="mx-auto mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-destructive/10">
-            <AlertTriangle className="h-5 w-5 text-destructive" />
-          </div>
-          <h1 className="mb-2 text-xl font-bold tracking-tight">
-            Something went wrong
-          </h1>
-          <p className="text-muted-foreground mb-6 text-sm leading-relaxed">
-            We encountered an unexpected error. Try refreshing the page, or contact support if the issue persists.
+    <html lang="en" className={sans.variable}>
+      <body className="bg-background text-foreground flex min-h-dvh items-center px-5 font-sans antialiased">
+        <main className="mx-auto w-full max-w-sm">
+          <h1 className="text-2xl">Something went wrong</h1>
+          <p className="text-muted-foreground mt-3 leading-relaxed">
+            The page couldn&apos;t be loaded. Try again, or go back to the start
+            page.
           </p>
-          <div className="flex items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => reset()}
-              className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-            >
+          <div className="mt-6 flex flex-wrap gap-2">
+            <Button className="h-11 px-5" onClick={reset}>
               Try again
-            </button>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 rounded-md border border-border/60 bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-            >
-              Go home
-            </Link>
+            </Button>
+            <Button asChild variant="ghost" className="h-11 px-5">
+              <Link href="/">Start page</Link>
+            </Button>
           </div>
-        </div>
+          {error.digest && (
+            <p className="text-muted-foreground mt-8 text-sm break-all">
+              Reference: {error.digest}
+            </p>
+          )}
+        </main>
       </body>
     </html>
   );

@@ -6,8 +6,8 @@
 
 @theme {
   --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-serif), ui-serif, Georgia, serif;
   --font-mono: var(--font-mono), ui-monospace, "IBM Plex Mono", monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @theme inline {
@@ -49,149 +49,221 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-signal: var(--signal);
+  --color-signal-foreground: var(--signal-foreground);
+  --color-bubble-me: var(--bubble-me);
+  --color-bubble-me-foreground: var(--bubble-me-foreground);
+  --color-bubble-them: var(--bubble-them);
+  --color-bubble-them-foreground: var(--bubble-them-foreground);
+  --color-bubble-them-muted: var(--bubble-them-muted);
+  --color-bubble-link: var(--bubble-link);
+  --color-scrim: var(--scrim);
+
+  --radius-control: 12px;
+  --radius-bubble: 20px;
+  --radius-bubble-joined: 6px;
+  --radius-panel: 20px;
+  --radius-field: 22px;
+
+  --shadow-overlay: 0 8px 32px rgb(0 0 0 / 0.16);
+
+  /* Adding a size here? Add its name to src/lib/utils.ts too, or cn() takes it for a colour. */
+  --text-bubble: 1rem;
+  --text-bubble--line-height: 1.375rem;
+  --text-name: 1rem;
+  --text-name--line-height: 1.25rem;
+  --text-name--font-weight: 600;
+  --text-page-title: 1.75rem;
+  --text-page-title--line-height: 2rem;
+  --text-page-title--font-weight: 600;
+  --text-section: 0.9375rem;
+  --text-section--line-height: 1.25rem;
+  --text-section--font-weight: 600;
+  --text-row: var(--size-row);
+  --text-row--line-height: var(--leading-row);
+  --text-card-title: 1rem;
+  --text-card-title--line-height: 1.375rem;
+  --text-card-title--font-weight: 600;
+  --text-detail: 0.8125rem;
+  --text-detail--line-height: 1.125rem;
+  --text-label: 0.75rem;
+  --text-label--line-height: 1rem;
+  --text-label--font-weight: 500;
+
+  --ease-spring-ui: var(--spring-ui);
+  --ease-spring-sheet: var(--spring-sheet);
+  --ease-spring-send: var(--spring-send);
+  --ease-spring-pop: var(--spring-pop);
+
+  --animate-bubble-send: bubble-send 450ms var(--spring-send) both;
+  --animate-bubble-in: bubble-in 160ms var(--ease-out) both;
+  --animate-reaction-in: reaction-in 440ms var(--spring-pop) both;
+  --animate-screen-in: screen-in 350ms var(--spring-ui) both;
+  --animate-screen-out: screen-out 350ms var(--spring-ui) both;
+  --animate-pane-in: fade-in 120ms var(--ease-out) both;
+  --animate-dot: dot 1.2s ease-in-out infinite;
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: #F7F5F2;
-  --foreground: #1C1917;
+  --radius: 0.75rem;
+  --background: #FFFFFF;
+  --foreground: #0D0E10;
   --card: #FFFFFF;
-  --card-foreground: #1C1917;
+  --card-foreground: #0D0E10;
   --popover: #FFFFFF;
-  --popover-foreground: #1C1917;
-  --primary: #B85C38;
+  --popover-foreground: #0D0E10;
+  --primary: #0D0E10;
   --primary-foreground: #FFFFFF;
-  --secondary: #EDE9E4;
-  --secondary-foreground: #1C1917;
-  --muted: #EDE9E4;
-  --muted-foreground: #6B6560;
-  --accent: #EDE9E4;
-  --accent-foreground: #1C1917;
-  --destructive: #C9372D;
-  --border: #E0DCD7;
-  --input: #E0DCD7;
-  --ring: #B85C38;
-  --chart-1: #B85C38;
-  --chart-2: #2A6F68;
-  --chart-3: #6B6560;
-  --chart-4: #E0DCD7;
-  --chart-5: #C9372D;
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #1C1917;
-  --sidebar-primary: #B85C38;
+  --secondary: #F3F4F5;
+  --secondary-foreground: #0D0E10;
+  --muted: #F6F6F7;
+  --muted-foreground: #62666D;
+  --accent: #F0F1F2;
+  --accent-foreground: #0D0E10;
+  --destructive: #C8281E;
+  --border: #E6E7E9;
+  --input: #D9DBDE;
+  --ring: #2563EB;
+  --chart-1: #2563EB;
+  --chart-2: #15803D;
+  --chart-3: #62666D;
+  --chart-4: #A15C07;
+  --chart-5: #C8281E;
+  --sidebar: #F9F9FA;
+  --sidebar-foreground: #0D0E10;
+  --sidebar-primary: #0D0E10;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #EDE9E4;
-  --sidebar-accent-foreground: #1C1917;
-  --sidebar-border: #E0DCD7;
-  --sidebar-ring: #B85C38;
+  --sidebar-accent: #F0F1F2;
+  --sidebar-accent-foreground: #0D0E10;
+  --sidebar-border: #E6E7E9;
+  --sidebar-ring: #2563EB;
+  --signal: #2563EB;
+  --signal-foreground: #FFFFFF;
+  --bubble-me: #0D0E10;
+  --bubble-me-foreground: #FFFFFF;
+  --bubble-them: #F0F1F3;
+  --bubble-them-foreground: #0D0E10;
+  --bubble-them-muted: #5C6067;
+  --bubble-link: #1D4FD7;
+  --scrim: rgb(13 14 16 / 0.32);
+
+  --size-row: 0.9375rem;
+  --leading-row: 1.25rem;
+
+  /* Springs, sampled. Each fits one duration: 410, 460, 450 and 440ms. */
+  --spring-ui: linear(0, 0.102, 0.291, 0.478, 0.632, 0.748, 0.831, 0.889, 0.928, 0.953, 0.97, 0.981, 0.988, 0.993, 0.995, 0.997, 1);
+  --spring-sheet: linear(0, 0.1, 0.287, 0.473, 0.627, 0.743, 0.827, 0.886, 0.925, 0.952, 0.969, 0.98, 0.987, 0.992, 0.995, 0.997, 1);
+  --spring-send: linear(0, 0.065, 0.206, 0.37, 0.526, 0.659, 0.766, 0.847, 0.906, 0.946, 0.973, 0.989, 0.999, 1.004, 1.006, 1.006, 1.006, 1.005, 1.004, 1.003, 1);
+  --spring-pop: linear(0, 0.061, 0.203, 0.375, 0.547, 0.698, 0.82, 0.912, 0.975, 1.015, 1.037, 1.045, 1.045, 1.04, 1.032, 1.024, 1.017, 1.011, 1.006, 1.002, 1, 0.999, 0.998, 0.998, 1);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --size-row: 1rem;
+    --leading-row: 1.375rem;
+  }
 }
 
 .dark {
-  --background: #161412;
-  --foreground: #E8E4DF;
-  --card: #1E1C1A;
-  --card-foreground: #E8E4DF;
-  --popover: #1E1C1A;
-  --popover-foreground: #E8E4DF;
-  --primary: #D97B58;
-  --primary-foreground: #161412;
-  --secondary: #2A2623;
-  --secondary-foreground: #E8E4DF;
-  --muted: #2A2623;
-  --muted-foreground: #A8A29E;
-  --accent: #2A2623;
-  --accent-foreground: #E8E4DF;
-  --destructive: #E07A73;
-  --border: #2A2623;
-  --input: #2A2623;
-  --ring: #D97B58;
-  --chart-1: #D97B58;
-  --chart-2: #4FA89E;
-  --chart-3: #A8A29E;
-  --chart-4: #2A2623;
-  --chart-5: #E07A73;
-  --sidebar: #1E1C1A;
-  --sidebar-foreground: #E8E4DF;
-  --sidebar-primary: #D97B58;
-  --sidebar-primary-foreground: #161412;
-  --sidebar-accent: #2A2623;
-  --sidebar-accent-foreground: #E8E4DF;
-  --sidebar-border: #2A2623;
-  --sidebar-ring: #D97B58;
+  --background: #0C0D0E;
+  --foreground: #EDEEF0;
+  --card: #141517;
+  --card-foreground: #EDEEF0;
+  --popover: #191A1D;
+  --popover-foreground: #EDEEF0;
+  --primary: #EDEEF0;
+  --primary-foreground: #0C0D0E;
+  --secondary: #1D1F22;
+  --secondary-foreground: #EDEEF0;
+  --muted: #18191C;
+  --muted-foreground: #9A9EA6;
+  --accent: #212327;
+  --accent-foreground: #EDEEF0;
+  --destructive: #F2766C;
+  --border: #26282C;
+  --input: #34373C;
+  --ring: #6B9BFF;
+  --chart-1: #6B9BFF;
+  --chart-2: #5BC58A;
+  --chart-3: #9A9EA6;
+  --chart-4: #E0A44A;
+  --chart-5: #F2766C;
+  --sidebar: #101113;
+  --sidebar-foreground: #EDEEF0;
+  --sidebar-primary: #EDEEF0;
+  --sidebar-primary-foreground: #0C0D0E;
+  --sidebar-accent: #212327;
+  --sidebar-accent-foreground: #EDEEF0;
+  --sidebar-border: #26282C;
+  --sidebar-ring: #6B9BFF;
+  --signal: #6B9BFF;
+  --signal-foreground: #0C0D0E;
+  --bubble-me: #3A3D44;
+  --bubble-me-foreground: #F4F5F7;
+  --bubble-them: #1E2023;
+  --bubble-them-foreground: #EDEEF0;
+  --bubble-them-muted: #9A9EA6;
+  --bubble-link: #6B9BFF;
+  --scrim: rgb(0 0 0 / 0.56);
 }
 
-@keyframes fade-in-up {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+@keyframes agent-stroke {
+  0%, 60%, 100% { opacity: 1; }
+  30% { opacity: 0.2; }
 }
 
 @keyframes fade-in {
   from { opacity: 0; }
-  to { opacity: 1; }
 }
 
-@keyframes fade-in-scale {
+@keyframes bubble-send {
   from {
     opacity: 0;
-    transform: scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
+    transform: translateY(12px) scale(0.98);
   }
 }
 
-@keyframes fade-in-right {
+@keyframes bubble-in {
   from {
     opacity: 0;
-    transform: translateX(20px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0) scale(1);
+    transform: translateY(4px);
   }
 }
 
-@keyframes float-y {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
-}
-
-@keyframes float-y-sm {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
-}
-
-@keyframes scatter-in {
+@keyframes reaction-in {
   from {
     opacity: 0;
-    transform: scale(0.8);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
+    transform: scale(0.6);
   }
 }
 
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-8px); }
+@keyframes screen-in {
+  from { transform: translateX(100%); }
 }
 
-@keyframes blink {
-  0%, 90%, 100% { opacity: 1; }
-  95% { opacity: 0.3; }
+@keyframes screen-out {
+  to { transform: translateX(100%); }
+}
+
+@keyframes dot {
+  0%, 60%, 100% { opacity: 0.3; }
+  30% { opacity: 1; }
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    overscroll-behavior: none;
+  }
+  button, a, label, summary, [role="button"], [role="tab"], [role="switch"], [role="checkbox"] {
+    touch-action: manipulation;
   }
   body {
     @apply bg-background text-foreground;
@@ -199,10 +271,10 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-serif), ui-serif, Georgia, serif;
-    font-weight: 400;
-    letter-spacing: -0.02em;
-    line-height: 1.1;
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.022em;
+    line-height: 1.12;
   }
 
   ::-webkit-scrollbar {
@@ -231,10 +303,54 @@
   }
 }
 
-@layer utilities {
-  .font-serif-display {
-    font-family: var(--font-serif), ui-serif, Georgia, "Times New Roman", serif;
+/* The press state: scale .97 as the finger goes down. `bubble-press` is .98. */
+@utility press {
+  transition-property: scale, color, background-color, border-color, box-shadow, opacity;
+  transition-duration: 120ms;
+  transition-timing-function: var(--ease-out);
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    scale: var(--press-scale, 0.97);
   }
+}
+
+@utility bubble-press {
+  transition: scale 120ms var(--ease-out);
+  &[data-pressed] {
+    scale: 0.98;
+  }
+}
+
+/* For a bubble that can be held and swiped. Pinch zoom keeps working. */
+@utility bubble-touch {
+  touch-action: pan-y pinch-zoom;
+  @media (pointer: coarse) {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* The toaster's box in the top layer. It takes no space and no presses itself. */
+@utility above-modals {
+  inset: auto;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
+}
+
+@layer utilities {
   .text-balance {
     text-wrap: balance;
   }
@@ -244,9 +360,9 @@
     color: var(--foreground);
   }
   .prose-custom h2 {
-    font-family: var(--font-serif), ui-serif, Georgia, serif;
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
     font-size: 1.5rem;
-    font-weight: 400;
+    font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1.2;
     margin-top: 2.5rem;
@@ -335,5 +451,76 @@
     background: transparent;
     padding: 0;
     font-size: 0.8rem;
+  }
+}
+
+/* On its first opening the phone sheet is in the page for a frame before it moves
+   to the top layer. */
+[data-slot="drawer-viewport"]:not([popover]) {
+  position: fixed;
+  visibility: hidden;
+}
+
+/* Outside the layers, so that a size utility can't bring back iOS's zoom on focus. */
+@media (pointer: coarse) {
+  input, textarea, select {
+    font-size: max(16px, 1rem);
+  }
+  button, [role="button"], [role="tab"] {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+/* Nothing moves or scales. What appears or goes still fades. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-enter-scale: 1 !important;
+    --tw-enter-rotate: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-exit-rotate: 0 !important;
+    --tw-animation-duration: 120ms !important;
+    transition-property: opacity, color, background-color, border-color !important;
+    transition-duration: 120ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+
+  .press:active,
+  .bubble-press[data-pressed] {
+    scale: none !important;
+  }
+
+  @keyframes bubble-send {
+    from { opacity: 0; }
+  }
+  @keyframes bubble-in {
+    from { opacity: 0; }
+  }
+  @keyframes reaction-in {
+    from { opacity: 0; }
+  }
+  @keyframes screen-in {
+    from { opacity: 0; }
+  }
+  @keyframes screen-out {
+    to { opacity: 0; }
+  }
+  @keyframes spin {
+    50% { opacity: 0.4; }
+  }
+
+  .animate-bubble-send,
+  .animate-reaction-in,
+  .animate-screen-in,
+  .animate-screen-out {
+    animation-duration: 120ms !important;
   }
 }

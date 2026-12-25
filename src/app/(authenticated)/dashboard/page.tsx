@@ -1,34 +1,6 @@
-import { trpcServer, HydrateClient } from "~/clients/trpc/server";
-import { ErrorBoundary } from "~/components/core/error-boundary";
-import { EthioClawChat } from "./_components/chat/trustclaw-chat";
-import { OnboardingClient } from "./_components/onboarding/onboarding-client";
+export const metadata = { title: { absolute: "EthioClaw" } };
 
-export default async function Page() {
-  void trpcServer.api.trustclaw.getHistory.prefetchInfinite({ limit: 10 });
-  void trpcServer.api.trustclaw.getStreamingMessage.prefetch();
-
-  const status = await trpcServer.api.trustclaw.getStatus();
-
-  if (!status.hasInstance) {
-    void trpcServer.api.trustclaw.getInstance.prefetch();
-
-    return (
-      <HydrateClient>
-        <ErrorBoundary>
-          <OnboardingClient
-            hasExistingInstance={status.hasInstance}
-            hasOnboardingState={status.hasOnboardingState}
-          />
-        </ErrorBoundary>
-      </HydrateClient>
-    );
-  }
-
-  return (
-    <HydrateClient>
-      <ErrorBoundary>
-        <EthioClawChat />
-      </ErrorBoundary>
-    </HydrateClient>
-  );
+/** The layout shows the conversation, and creates the assistant if there is none. */
+export default function Page() {
+  return null;
 }

@@ -4,67 +4,90 @@
 
 This is the AI agent runtime for TrustClaw. It orchestrates Anthropic Claude calls with Composio tools (external service integrations) and custom tools (memory, scheduling), while managing the context window through a 3-layer system adapted from [pi-mono](https://github.com/nicholasgasior/pi-mono) and [OpenClaw](https://github.com/nicholasgasior/openclaw).
 
-Entry point: `prepareAgentRun()` in `setup.ts`, consumed by `app/api/chat/route.ts` (web), `app/api/telegram-webhook/route.ts`, and `app/api/cron/trustclaw/execute/route.ts`.
+Two entry points: `conversation/start-run.ts` answers what waits in a conversation (web, Telegram, reactions, decided approvals), and `conversation/run-scheduled.ts` runs scheduled tasks beside it.
 
-## Architecture
+## How a message is answered
 
 ```
-User message (web / telegram / cron)
-    │
-    ▼
-┌─────────────────────────────────────────────────┐
-│  setup.ts - prepareAgentRun()                   │
-│                                                 │
-│  1. Load instance from DB                       │
-│  2. Build system prompt                         │
-│  3. Load messages (compaction-aware)      ◄─── context/build-context.ts
-│  4. Prune context (trim/clear old tools)  ◄─── context/context-pruning.ts
-│  5. Save user message to DB                     │
-│  6. Init Composio session + tools               │
-│  7. Create ToolLoopAgent with Anthropic   ◄─── Vercel AI SDK
-│     (memory_save / memory_search tools           │
-│      backed by pgvector + OpenAI embeddings)     │
-│  8. Return agent + messages to caller           │
-│     (caller runs agent.stream() or .generate()) │
-│  9. Update assistant message in DB (onFinish)   │
-│ 10. Fire-and-forget post-response tasks:        │
-│     a. Memory flush (if approaching limit) ◄── compaction/memory-flush.ts
-│     b. Compaction (if over limit)         ◄─── compaction/run-compaction.ts
-└─────────────────────────────────────────────────┘
+POST /api/chat, telegram-webhook, ensureAnswered(), cron tick
+    |
+    |  one locked transaction (conversation/with-instance-lock.ts):
+    |    store the message as a row that needs a reply
+    |    claimConversation(): is a run alive? then it will answer
+    v
+startRun(instanceId, runId)  ->  runConversation(): until nothing waits
+    |
+    |  waitForQuiet()   a short window, longer while they are typing
+    |  takeTurn()       everything waiting becomes one turn with one reply row
+    |  runTurn()        context, tools, model; ends early for newer messages
+    |  deliver          Telegram, notification
+    v
+release the conversation in the same transaction that finds nothing waiting,
+then memory flush and compaction
 ```
+
+A message is a database row before anyone hears that it arrived. A run belongs to no request: it goes on when the tab closes, and Redis only carries the live stream to other processes.
+
+### Rules that must hold
+
+| Rule | Where |
+|------|-------|
+| Changes to messages, replies, notes and claims happen under `withInstanceLock` | `conversation/with-instance-lock.ts` |
+| One run per conversation. It is stale 45s after its last heartbeat, and whoever takes over clears `runId` on its replies | `conversation/claim-conversation.ts`, `run-status.ts` |
+| A call that changes something is stored before it starts, by a write that fails once `runId` is not ours. If that write fails, the call doesn't run | `run-recorder.ts` |
+| A stop, a newer message or the time limit lets a running change finish, and starts no other. A running read is left at once | `conversation/turn-control.ts` |
+| A reply that did something is never rerun. `didAct()` decides, for everyone | `conversation/did-act.ts` |
+| A turn takes the strictest guard of its messages, and passes it on to its continuations | `conversation/take-turn.ts`, `queue-note.ts` |
+| Notes have an id made from their reason, so the same thing is queued once | `conversation/queue-note.ts` |
+| A connect card's request goes on once, only from the newest card for its app and within an hour | `routers/toolkits/continue-after-connect.ts` |
+| Every model comes from `resolveModel(modelId, budget)`, so every call counts | `~/server/clients/ai-model.ts` |
+| Reactions never approve anything | `conversation/does-reaction-start-turn.ts` |
+
+`guard` is `none`, `ask` (changes are held for approval even in auto mode) or `strict` (also no memories, schedules or other lasting changes of its own). A tapped suggestion and a panel's refresh are `strict`, since an email may have shaped them.
+
+## Daily limit
+
+`../ai-limit/` keeps what someone's model calls cost today (UTC), in millionths of a dollar, for them and for everyone together. The rows belong to the user, so deleting the assistant changes nothing.
+
+- `meter-calls.ts` is middleware around the model. It counts each call, also one that was cut off, and throws `AiLimitError` instead of starting one once the limit is reached.
+- One `AiBudget` serves a whole turn. Recording a call returns the new counts, so there is one query per call and one before the turn. At most four calls of a run are under way at once, so it goes over the limit by those only.
+- At the limit `runTurn` calls no model and stores a fixed reply. In the middle of a run (`TurnEnding` "limit") the running step finishes and no other starts. Both are `complete`, so nothing is tried again.
+- These sentences are text parts with `isLimitNotice`. The model sees a neutral line in their place.
+- A turn without a new message of theirs, such as after a decided card, isn't told twice.
+- A scheduled run is skipped, with one note a day, and keeps its next time. Memory flush and compaction are skipped.
+- Embeddings come from `embedText(text, budget)` and count too. Adding a memory by hand is refused at the limit.
+- A run is cut off `OVERTIME_SECONDS` after its time limit. A host that killed it first would leave a long answer uncounted.
 
 ## Directory Structure
 
 ```
 agent/
-├── setup.ts                    # prepareAgentRun() - builds agent, tools, context
-├── index.ts                    # Re-exports prepareAgentRun, types, cron-utils
-├── types.ts                    # ReconstructedMessage, JsonValue, ToolResultOutput
-├── strip-tool-echoes.ts        # Strips echoed tool results from assistant text
+├── setup.ts                    # Loads the instance, opens the apps, builds model + tools + prompt
+├── run-agent.ts                # The model loop, shared by turns and scheduled runs
+├── run-recorder.ts             # Writes a reply as it happens, fenced by runId
+├── run-status.ts               # When a run counts as dead
 ├── system-prompt.ts            # Builds system prompt from identity + soul + user + memory
-├── error-parser.ts             # Parses Composio/Anthropic errors into user-friendly messages
-│
-├── context/                    # Context window management
-│   ├── build-context.ts        # DB loading, message reconstruction, post-response orchestration
-│   ├── context-window.ts       # Maps model IDs → context window size (200K for all Claude 4.x)
-│   ├── token-estimation.ts     # chars/4 heuristic, shouldCompact()
-│   └── context-pruning.ts      # 2-phase pruning: soft trim then hard clear of tool results
-│
-├── compaction/                 # Context compaction (summarization when context overflows)
-│   ├── run-compaction.ts       # Cut point algorithm, LLM summarization, DB persistence
-│   └── prompts.ts              # Summarization prompts, message serialization, tool failure tracking
-│
-└── tools/                      # Agent tool definitions (one tool per file + sibling .schema.ts)
-    ├── index.ts                # createCustomTools()
-    ├── memory-save.ts / .schema.ts    # Save a memory (pgvector + OpenAI embeddings)
-    ├── memory-search.ts / .schema.ts  # Cosine-similarity search over memories
-    ├── schedule.ts / .schema.ts       # Create/list/delete cron jobs
-    └── cron-utils.ts           # computeNextRunAt(), validateCronExpression()
+├── stored-content.schema.ts    # The parts of Message.content; write and read them through it
+├── tool-effect.schema.ts       # read, change, held, skipped, ...
+├── conversation/               # Rows, claims, turns, notes, reactions, the run loop
+├── approvals/                  # Holding, running and withdrawing calls
+├── telegram/                   # Delivering replies, once each
+├── context/                    # What the model sees
+├── compaction/                 # Memory flush and summaries
+└── tools/                      # One tool per file + sibling .schema.ts
 ```
+
+## What the model sees
+
+`context/load-context-rows.ts` decides which rows are visible, and `to-model-messages.ts` turns them into messages. Replaced, dropped and unsent rows are never shown. What the app adds is wrapped in `<app-note>`, which user text can't contain. Messages of the turn being answered always come last, also when the reply they interrupted was stored after them.
+
+The stored greeting is introduced by an app note, so that its example doesn't read as the user's own to-dos. A `connect_card` is shown to the model as a line of text and never as a tool call: it has no tool for it.
+
+Never tell the model something the rows don't say: an interrupted call is "may have happened", not "failed".
 
 ## 3-Layer Context Management
 
-The agent can run indefinitely without losing context. Three layers work together, all running **after** the response is sent to the user (fire-and-forget via `void runPostResponseTasks()`):
+The agent can run indefinitely without losing context. Three layers work together, and the last two run **after** the conversation was released (`compaction/run-post-run-tasks.ts`, awaited by the run):
 
 ### Layer 1: Context Pruning (`context/context-pruning.ts`)
 
@@ -85,9 +108,9 @@ Memories are stored in the `composio_claw_memory` table with 1024-dim vectors fr
 
 ### Layer 3: Compaction (`compaction/run-compaction.ts`)
 
-Runs **after** the response when `contextTokens > contextWindow - reserveTokens` (default reserve: 20K tokens).
+Runs **after** the response when `contextTokens > contextWindow - reserveTokens` (default reserve: 20K tokens), or when there are more than 150 rows since the last one. Skipped while anything waits or runs.
 
-**Cut point algorithm** (from pi-mono): Walk backwards from newest messages, accumulate token estimates (chars/4), stop at `keepRecentTokens` (20K). Snap forward to nearest valid cut point (user/assistant message - never split a tool-call/tool-result pair).
+**Cut point algorithm** (from pi-mono): Walk backwards from newest messages, accumulate token estimates (chars/4), stop at `keepRecentTokens` (20K). Only whole rows are cut off, so a call is never split from its result.
 
 **Summarization**: Calls `generateText()` with the compaction system prompt. Two modes:
 - **Initial** (no previous summary): Produces structured summary with Goal, Constraints, Progress (Done/In Progress/Blocked), Key Decisions, Next Steps, Critical Context
@@ -95,19 +118,19 @@ Runs **after** the response when `contextTokens > contextWindow - reserveTokens`
 
 **Staged summarization**: If messages to compact > 100K chars, splits into halves, summarizes each, then merges with a final LLM call.
 
-**Fallback chain**: Full summarization → retry without large tool results → minimal text description. Never throws - compaction failure just means the next turn retries.
+**Fallback chain**: Full summarization → retry without large tool results → nothing. Without a summary no message is cut off, and the next run tries again.
 
 **Persistence**: Updates `instance.lastCompactionSummary` with an optimistic lock on `compactionCount` to prevent concurrent compactions. The summary is injected as the first user message (wrapped in `<summary>` tags) on subsequent turns.
 
-## Message Flow Through DB
+## Message types
 
-Messages stored in `composio_claw_message` with `messageType`:
-- `regular` - normal user/assistant messages (loaded into context)
-- `hidden` - internal trigger messages not shown to user (excluded from context loading and history)
-- `memory_flush` - flush turn messages (excluded from context loading)
-- `compaction_summary` - reserved for future use
+- `regular` - messages and replies in the thread
+- `note` - something the user did that asks for a reply, such as a decided approval or an edit; only the model sees it
+- `action_result` - what an approved call returned
+- `hidden` - prompts of scheduled runs and the journal of a crew member's calls
+- `memory_flush`, `compaction_summary` - not loaded into context
 
-After compaction, `loadContextMessages()` only loads messages where `createdAt >= lastCompactionAt`, plus prepends the compaction summary. This keeps DB queries fast regardless of total conversation length.
+`lastCompactionAt` is the `createdAt` of the first row that was kept. Context is loaded from there, after the summary.
 
 ## Token Estimation
 
@@ -123,16 +146,21 @@ When real LLM usage is available (from `result.usage` after `streamText()`), tho
 ### Custom tools (always available)
 - **memory_save**: Persist a durable fact to the pgvector memory store
 - **memory_search**: Cosine-similarity search over memories
-- **schedule**: Create/list/delete cron jobs (see `../../../app/api/cron/trustclaw/CLAUDE.md`)
+- **delegate**: Hand a task to a crew member; its calls are recorded before they run
+- **acknowledge**: End with a reaction instead of text
+- **withdraw_request**: Take back a card before asking with a corrected one
+- **schedule**: Create/list/delete cron jobs (see `../../../app/api/cron/trustclaw/CLAUDE.md`). On a host that checks once a day, `create` returns `created: false` with the real time until the user accepted it (`acceptsDailyCheck`)
 
 ### Composio tools (dynamic)
 Created per-session via `createComposioClient(apiKey).create(orgId).tools()`. These provide integrations with external services (Gmail, Slack, GitHub, etc.) based on the user's connected accounts.
+
+If Composio doesn't answer within 6 seconds, a conversation goes on without these tools and the prompt says so. The next turn tries again. A scheduled run waits 30 seconds and then fails, which the user sees.
 
 ## System Prompt
 
 Built by `system-prompt.ts`. Sections:
 1. Soul prompt (personality/values - default or user-customized)
-2. Identity + user prompts (sourced from `OnboardingState`)
+2. Identity + user prompts (null for new assistants; written by `trustclaw.updateIdentity`)
 3. Custom tools description
 4. Messaging guidelines
 5. Session continuity note (only when compaction summary exists)
@@ -145,8 +173,11 @@ Built by `system-prompt.ts`. Sections:
 | Context window | 200,000 tokens | `context/context-window.ts` |
 | Reserve tokens | 20,000 | `context/token-estimation.ts` |
 | Keep recent tokens | 20,000 | `context/token-estimation.ts` |
-| Message safety cap | 200 | `context/build-context.ts` |
-| Max tool steps | 100 | `setup.ts` (via `stepCountIs(100)`) |
+| Message safety cap | 200 | `context/load-context-rows.ts` |
+| Stale run | 45s | `run-status.ts` |
+| Time limit of a run | 240s, of `maxDuration` 300 | `conversation/run-conversation.ts`, `run-scheduled.ts` |
+| Reaching the apps | 6s, scheduled 30s | `conversation/run-conversation.ts`, `run-scheduled.ts` |
+| Max tool steps | 100 | `run-agent.ts` |
 | Soft trim ratio | 0.3 | `context/context-pruning.ts` |
 | Hard clear ratio | 0.5 | `context/context-pruning.ts` |
 | Soft trim head/tail | 1,500 chars each | `context/context-pruning.ts` |
@@ -172,8 +203,10 @@ The compaction system is adapted from two open-source projects. All prompts and 
 
 ## External Consumers
 
-| File | Imports |
-|------|---------|
-| `app/api/chat/route.ts` | `prepareAgentRun` - web streaming via `agent.stream()` |
-| `app/api/telegram-webhook/route.ts` | `prepareAgentRun` - telegram via `agent.generate()` |
-| `app/api/cron/trustclaw/execute/route.ts` | `prepareAgentRun`, `computeNextRunAt` - cron via `agent.generate()` |
+| File | Uses |
+|------|------|
+| `app/api/chat/route.ts` | `receiveMessage`, `startRun` |
+| `app/api/telegram-webhook/*` | `receiveMessage`, `startRun`, `answerWaiting` |
+| `app/api/cron/trustclaw/execute/route.ts` | `runScheduled`, `computeNextRunSafe`, `handOver`, `runPostRunTasks` |
+| `app/api/cron/trustclaw/answer/route.ts` | `answerWaiting`, `deliverMissedReplies` |
+| `routers/conversation/ensure-answered.ts` | `answerWaiting` |

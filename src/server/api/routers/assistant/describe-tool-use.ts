@@ -1,0 +1,52 @@
+import { classifyToolCall } from "../trustclaw/agent/approvals/classify-tool-call";
+import { buildTitle } from "../trustclaw/agent/approvals/build-title";
+import { describeApp } from "../trustclaw/agent/approvals/describe-app";
+
+const BUILT_IN_TITLES: Record<string, string> = {
+  memory_save: "Saved to memory",
+  memory_search: "Looked through memory",
+  schedule: "Managed scheduled tasks",
+  panel_save: "Updated a panel",
+  panel_list: "Checked your panels",
+  suggest_action: "Added a to-do",
+  brief_publish: "Published your brief",
+  delegate: "Handed work to the crew",
+  COMPOSIO_SEARCH_TOOLS: "Looked for the right tool",
+  COMPOSIO_GET_TOOL_SCHEMAS: "Read how a tool works",
+  COMPOSIO_MANAGE_CONNECTIONS: "Set up a connection",
+  COMPOSIO_WAIT_FOR_CONNECTIONS: "Waited for a connection",
+};
+
+const DETAIL_KEYS = ["title", "headline", "content", "query", "task", "prompt"];
+
+/** Calls that only steer the conversation. They are nobody's activity. */
+const SILENT_TOOLS = new Set(["acknowledge", "withdraw_request"]);
+
+export function isSilentTool(toolName: string): boolean {
+  return SILENT_TOOLS.has(toolName);
+}
+
+export interface ToolUseDescription {
+  /** For an app's call, one sentence without the app, as on its card. */
+  title: string;
+  /** For an app's call, the app. */
+  detail: string | null;
+}
+
+/** Plain-language description of a tool call, shared by chat and Activity. */
+export function describeToolUse(
+  toolName: string,
+  input: Record<string, unknown>,
+): ToolUseDescription {
+  const builtIn =
+    Object.hasOwn(BUILT_IN_TITLES, toolName) && BUILT_IN_TITLES[toolName];
+  if (!builtIn) {
+    const { slugs } = classifyToolCall(toolName, input);
+    return { title: buildTitle(slugs, input), detail: describeApp(slugs).name };
+  }
+
+  const detail = DETAIL_KEYS.map((key) => input[key]).find(
+    (value): value is string => typeof value === "string" && value.length > 0,
+  );
+  return { title: builtIn, detail: detail?.slice(0, 300) ?? null };
+}

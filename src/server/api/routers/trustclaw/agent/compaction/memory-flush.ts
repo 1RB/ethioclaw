@@ -1,7 +1,9 @@
 import { generateText, stepCountIs } from "ai";
 import { db } from "~/server/clients/db";
 import { resolveModel } from "~/server/clients/ai-model";
-import { createCustomTools } from "../tools";
+import type { AiBudget } from "../../ai-limit/ai-budget";
+import { createMemorySaveTool } from "../tools/memory-save";
+import { createMemorySearchTool } from "../tools/memory-search";
 import { serializeMessages } from "./prompts";
 import type { ReconstructedMessage } from "../types";
 
@@ -21,6 +23,7 @@ const FLUSH_USER_PROMPT =
 interface MemoryFlushParams {
   instanceId: string;
   modelId: string;
+  budget: AiBudget;
   messages: ReconstructedMessage[];
   compactionCount: number;
 }
@@ -32,7 +35,7 @@ interface MemoryFlushResult {
 export async function runMemoryFlush(
   params: MemoryFlushParams,
 ): Promise<MemoryFlushResult> {
-  const { instanceId, modelId, messages, compactionCount } = params;
+  const { instanceId, modelId, budget, messages, compactionCount } = params;
 
   try {
     // Atomically claim this flush cycle BEFORE invoking the LLM. Two
@@ -51,12 +54,11 @@ export async function runMemoryFlush(
       return { memoriesSaved: 0 };
     }
 
-    const model = resolveModel(modelId);
+    const model = resolveModel(modelId, budget);
 
-    const allCustomTools = createCustomTools(instanceId);
     const memoryTools = {
-      memory_save: allCustomTools.memory_save,
-      memory_search: allCustomTools.memory_search,
+      memory_save: createMemorySaveTool(instanceId, budget),
+      memory_search: createMemorySearchTool(instanceId, budget),
     };
 
     const contextSummary = serializeMessages(messages);

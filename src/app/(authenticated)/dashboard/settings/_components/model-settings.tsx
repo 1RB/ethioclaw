@@ -1,113 +1,95 @@
 "use client";
 
-import { useState } from "react";
-import type { z } from "zod";
-import { Loader2 } from "lucide-react";
 import { trpc } from "~/clients/trpc";
-import { allowedModelSchema } from "~/server/api/routers/trustclaw/createInstance.schema";
-import { Button } from "~/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/ui/select";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
-import { Label } from "~/components/ui/label";
 import {
   showSuccessToast,
   trpcToastOnError,
 } from "~/components/core/toast-notifications";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
+import {
+  allowedModelSchema,
+  getUsedModel,
+  type AllowedModel,
+} from "~/server/api/routers/trustclaw/allowed-models.schema";
+import { SettingsSection } from "./settings-section";
 
-const MODELS = [
+const MODELS: { value: AllowedModel; label: string; description: string }[] = [
   {
-    value: "accounts/fireworks/models/kimi-k2p6",
-    label: "Kimi K2.6",
+    value: "accounts/fireworks/models/kimi-k3p1-pro",
+    label: "Kimi K3.1 Pro",
     description: "Most capable",
   },
   {
-    value: "accounts/fireworks/models/kimi-k2p5",
-    label: "Kimi K2.5",
-    description: "Fast & capable",
+    value: "accounts/fireworks/models/deepseek-v4p1-flash",
+    label: "DeepSeek V4.1 Flash",
+    description: "Lasts longer each day",
   },
   {
-    value: "accounts/fireworks/models/deepseek-v4-pro",
-    label: "DeepSeek V4 Pro",
-    description: "Reasoning specialist",
+    value: "accounts/fireworks/models/glm-5p3-flash",
+    label: "GLM 5.3 Flash",
+    description: "Lasts longest",
   },
-  {
-    value: "accounts/fireworks/models/glm-5p1",
-    label: "GLM 5.1",
-    description: "Efficient & versatile",
-  },
-] as const;
+];
 
-type AllowedModel = z.infer<typeof allowedModelSchema>;
-
-interface ModelSettingsProps {
-  currentModel: string;
-}
-
-export function ModelSettings({ currentModel }: ModelSettingsProps) {
-  const parsed = allowedModelSchema.catch("accounts/fireworks/models/kimi-k2p6").parse(currentModel);
-  const [selectedModel, setSelectedModel] = useState<AllowedModel>(parsed);
+export function ModelSettings({ currentModel }: { currentModel: string }) {
   const utils = trpc.useUtils();
-
   const updateSettings = trpc.trustclaw.updateSettings.useMutation({
-    onSuccess: () => {
-      showSuccessToast("Model updated");
-      void utils.trustclaw.getInstance.invalidate();
-    },
     onError: trpcToastOnError,
+    onSuccess: () => utils.trustclaw.getInstance.invalidate(),
   });
 
-  const hasChanges = selectedModel !== currentModel;
+  const current = getUsedModel(currentModel);
+  // Shows the choice at once, and falls back to the old one if saving fails
+  const selected =
+    (updateSettings.isPending
+      ? updateSettings.variables.anthropicModel
+      : undefined) ?? current;
+
+  const handleChange = async (value: string) => {
+    const model = allowedModelSchema.safeParse(value);
+    if (!model.success || model.data === current) return;
+    try {
+      await updateSettings.mutateAsync({ anthropicModel: model.data });
+      showSuccessToast("Model updated");
+    } catch {
+      // trpcToastOnError already told the user
+    }
+  };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Model</CardTitle>
-        <CardDescription>
-          Choose which model powers your assistant
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="space-y-2">
-          <Label>Model</Label>
-          <Select
-            value={selectedModel}
-            onValueChange={(val) => {
-              const model = allowedModelSchema.safeParse(val);
-              if (model.success) setSelectedModel(model.data);
-            }}
-          >
-            <SelectTrigger className="w-full sm:w-72">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {MODELS.map((m) => (
-                <SelectItem key={m.value} value={m.value}>
-                  <span>{m.label}</span>
-                  <span className="ml-2 text-muted-foreground">
-                    - {m.description}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <Button
-          variant="outline"
-          disabled={!hasChanges || updateSettings.isPending}
-          onClick={() =>
-            void updateSettings.mutateAsync({ anthropicModel: selectedModel })
-          }
-        >
-          {updateSettings.isPending ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Saving...
-            </>
-          ) : (
-            "Save"
-          )}
-        </Button>
-      </CardContent>
-    </Card>
+    <SettingsSection
+      title="Model"
+      description="The AI model that powers your assistant."
+    >
+      <Select
+        value={selected}
+        disabled={updateSettings.isPending}
+        onValueChange={(value) => void handleChange(value)}
+      >
+        <SelectTrigger aria-label="Model" className="h-11! w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {MODELS.map((model) => (
+            <SelectItem
+              key={model.value}
+              value={model.value}
+              className="min-h-11 pointer-fine:min-h-9"
+            >
+              <span>{model.label}</span>
+              <span className="text-muted-foreground ml-2">
+                {model.description}
+              </span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </SettingsSection>
   );
 }

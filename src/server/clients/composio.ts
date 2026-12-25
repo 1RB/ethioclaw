@@ -6,5 +6,7 @@ export function createComposioClient() {
   return new Composio({
     apiKey: env.COMPOSIO_API_KEY,
     provider: new VercelProvider(),
+    // SDK telemetry includes full tool arguments, such as email bodies.
+    allowTracking: false,
   });
 }

@@ -24,6 +24,7 @@ export const updateSettings = protectedProcedure
         where: { userId },
         data: {
           ...(input.anthropicModel && { anthropicModel: input.anthropicModel }),
+          ...(input.approvalMode && { approvalMode: input.approvalMode }),
         },
         select: {
           id: true,

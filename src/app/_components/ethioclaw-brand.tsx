@@ -1,34 +1,40 @@
-"use client";
-
 import Link from "next/link";
+import { cn } from "~/lib/utils";
 import { EthioClawLogo } from "./ethioclaw-logo";
 
 interface EthioClawBrandProps {
   size?: "sm" | "md" | "lg";
   logoLink?: string;
+  className?: string;
 }
 
 const SIZES = {
-  sm: { logo: 20, text: "text-xs", gap: "gap-2" },
-  md: { logo: 28, text: "text-sm", gap: "gap-2" },
-  lg: { logo: 40, text: "text-xl", gap: "gap-3" },
+  sm: { logo: 18, text: "text-base" },
+  md: { logo: 22, text: "text-lg" },
+  lg: { logo: 32, text: "text-2xl" },
 } as const;
 
-export function EthioClawBrand({ size = "md", logoLink }: EthioClawBrandProps) {
-  const s = SIZES[size];
-
-  const logo = <EthioClawLogo size={s.logo} />;
-
-  return (
-    <div className={`flex items-center ${s.gap}`}>
-      {logoLink ? (
-        <Link href={logoLink}>{logo}</Link>
-      ) : (
-        logo
-      )}
-      <span className={`${s.text} font-bold leading-none tracking-tight uppercase`}>
-        ETHIOCLAW
+export function EthioClawBrand({
+  size = "md",
+  logoLink,
+  className,
+}: EthioClawBrandProps) {
+  const { logo, text } = SIZES[size];
+  const classes = cn("inline-flex items-center gap-2", className);
+  const content = (
+    <>
+      <EthioClawLogo size={logo} />
+      <span className={cn("leading-none font-semibold tracking-tight", text)}>
+        EthioClaw
       </span>
-    </div>
+    </>
+  );
+
+  return logoLink ? (
+    <Link href={logoLink} className={classes}>
+      {content}
+    </Link>
+  ) : (
+    <div className={classes}>{content}</div>
   );
 }

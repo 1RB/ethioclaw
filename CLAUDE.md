@@ -8,7 +8,7 @@ TrustClaw - a self-hostable personal AI agent with vector memory, Composio tools
 
 - **Framework:** [Next.js 15](https://nextjs.org/docs/15/) (App Router)
 - **Styling:** [Tailwind CSS](https://tailwindcss.com/docs) + [shadcn/ui](https://ui.shadcn.com/docs/)
-- **Auth:** [Better Auth](https://www.better-auth.com/) with username/password login.
+- **Auth:** [Better Auth](https://www.better-auth.com/) with email and password. Accounts from before that can sign in with their username.
 - **Server:** [tRPC](https://trpc.io/docs/) for all backend logic
 - **Date/Time:** [moment.js](https://momentjs.com/docs/) for all date formatting and parsing
 
@@ -16,7 +16,7 @@ When you need to look up documentation for any of these libraries, use the **Con
 
 ## Architecture
 
-This dashboard uses a **single tRPC backend** running within Next.js. Auth is handled by Better Auth with username/password. Composio functionality is accessed server-side using a global API key. All LLM and embedding calls route through **Vercel AI Gateway** via plain string model IDs (e.g., `'claude-sonnet-4-5-20250929'`). Auth uses `VERCEL_OIDC_TOKEN` on Vercel deployments, or `AI_GATEWAY_API_KEY` for local dev.
+This dashboard uses a **single tRPC backend** running within Next.js. Auth is handled by Better Auth with email and password. Composio functionality is accessed server-side using a global API key. All LLM and embedding calls route through **Vercel AI Gateway** via plain string model IDs (e.g., `'claude-sonnet-4-5-20250929'`). Auth uses `VERCEL_OIDC_TOKEN` on Vercel deployments, or `AI_GATEWAY_API_KEY` for local dev.
 
 ### tRPC (Backend)
 
@@ -30,8 +30,9 @@ This dashboard uses a **single tRPC backend** running within Next.js. Auth is ha
 - Server config at `src/server/auth.ts`
 - Route handler at `src/app/api/auth/[...all]/route.ts`
 - Client module at `src/clients/auth/react.tsx` (exports `authClient` from `better-auth/react`)
-- Username/password login via Better Auth (no OAuth providers)
+- Email and password via Better Auth (no OAuth providers). The username plugin stays for older accounts: new ones have no username
 - Session model: `{ user, session }` (no org/project)
+- A forgotten password is reset by email (`src/server/email/`, `/reset-password`), only if `RESEND_API_KEY` and `EMAIL_FROM` are set. Never let an answer, its timing or a log tell who has an account
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -45,9 +46,46 @@ This dashboard uses a **single tRPC backend** running within Next.js. Auth is ha
 ┌──────────────────────┐    ┌─────────────────────────────┐
 │   tRPC Server        │    │     Better Auth Server      │
 │   (Next.js API)      │    │   src/server/auth.ts        │
-│                      │    │   + username/password       │
+│                      │    │   + email and password      │
 └──────────────────────┘    └─────────────────────────────┘
 ```
+
+### From the first message to the first answer
+
+The landing page and the first run are one flow: someone types a message, an account panel asks for email and password, and the message is already being answered in the real thread. There is no setup.
+
+- **The assistant** is created by `ensureInstance()` in the dashboard's layout, with a stored greeting (`src/lib/greeting.ts`, row id `welcome-<instanceId>`). Someone who deleted theirs (`User.assistantDeletedAt`) gets `StartAgain` instead, and only their tap makes a new one.
+- **Name and writing style** are changed in Settings with `trustclaw.updateIdentity`. It only touches the name and one paragraph of its own, so older assistants keep their personality.
+- **Connecting an app in the thread:** the send action `needs_app` stores a fixed reply with a `connect_card` and no model runs. After the sign-in the card asks `toolkits.finishConnect`, which goes on with the request once and holds every change for approval, whatever the settings are. A paragraph that is only a quote gets a Copy button (`get-draft.ts`), and the prompt asks for drafts in that form. The texts are in `src/lib/connect-app.ts`.
+- **Never promise a time the host can't keep.** With one cron check a day (`getDailyCheck()`), the schedule tool refuses until the user agreed to the real time.
+
+### The conversation is the app
+
+There is one thread, at `/dashboard`. Everything else (Info and the pages behind it) covers it on phones and stands beside it on wide screens. The thread stays mounted, so a reply goes on while another page is open.
+
+- **`_components/shell/`** holds the thread and the pane, and moves between them. `screens.ts` knows how deep a route is, `use-screen-stack.ts` what Back does. A new page inside Info uses `PageFrame`.
+- **`_components/conversation/store/`** is a plain class outside React (`conversation-engine.ts`) with an outbox, streaming and polling. Components read `useConversation` and call `useConversationActions`; they never fetch messages themselves. `contract.ts` is what the other folders may rely on.
+- **`_components/conversation/{thread,message,actions,composer,search,voice}/`** draw it. A target is a `BubbleTarget`, never a DOM node.
+- **Sending** goes through `POST /api/chat`, the only route that streams. Everything else about messages is tRPC, in `src/server/api/routers/conversation/`. To send something from another page use `useAskAssistant()`. Never put prompts in the URL.
+- **The server** answers everything that waits as one turn. The rules for that are in `src/server/api/routers/trustclaw/agent/CLAUDE.md`. Read them before touching messages, runs or approvals.
+- **Say only what is true.** No "Seen", no typing delays, no claimed feelings. A call without an answer "may have gone through"; it did not fail.
+
+### Assistant features
+
+- `src/server/api/routers/assistant/` holds the Info, approvals, panels, crew, memory, brief and activity procedures. Every one resolves the caller's instance with `requireInstance` and scopes writes by `instanceId`.
+- **Approval gate:** `agent/approvals/gate-tools.ts` wraps every Composio tool. `classify-tool-call.ts` fails closed: only slugs recognised as read-only run unattended, everything else becomes an `Approval` row. `decideApproval` runs exactly what was shown: the caller sends the hash of it, and edits are applied on the server. Any new code path that gives an agent app tools (such as `delegate`) must pass the gated set, never `session.tools()` directly.
+- **Composio repeats a request whose answer got lost** unless `composio.getClient().maxRetries = 0` is set after `session.tools()`. Without that, an email can go out three times.
+- **Panels** are validated JSON blocks (`agent/tools/panel-save.schema.ts`), never model-written HTML.
+- **Notifications** carry no content. `notifyInstance` can take 20s, so call it in `after()`, never awaited in a request.
+- Don't use React Query's `isFetchedAfterMount` on prefetched queries: hydration resets the count it relies on.
+- Dashboard pages wrap prefetched client content in `HydrationGate` with its skeleton. Streamed queries and browser-timezone dates otherwise cause hydration errors.
+
+### Phone first
+
+- Sheets are `ResponsiveSheet`: a drawer on phones, a side panel on wide screens. Nothing that opens in a Radix portal works inside it on phones, so use a native select or a second step.
+- Deleting something small shows `showUndoToast` instead of asking first. Dialogs are for what can't be undone.
+- Controls are at least 44px to tap, in size or with `after:-inset-*`. Text fields are at least 16px, or iOS zooms in.
+- Animate only `transform`, `translate`, `scale` and `opacity`, with the tokens in `globals.css`, and nothing that a person does by keyboard.
 
 ## Principles
 
@@ -357,13 +395,13 @@ const user = data?.user;
 const session = data?.session;
 ```
 
-**Username/password sign-in:**
+**Sign-in:** (older accounts may use `signIn.username`)
 
 ```typescript
 import { authClient } from "~/clients/auth/react";
 
-await authClient.signIn.username({
-  username: "user",
+await authClient.signIn.email({
+  email: "user@example.com",
   password: "password",
   callbackURL: "/dashboard",
 });

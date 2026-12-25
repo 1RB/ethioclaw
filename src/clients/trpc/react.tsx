@@ -7,8 +7,10 @@ import { type inferRouterInputs, type inferRouterOutputs } from "@trpc/server";
 import { useState } from "react";
 import SuperJSON from "superjson";
 
+import { INSTANCE_HEADER } from "~/server/api/instance-header";
 import { type AppRouter } from "~/server/api/root";
 import { createQueryClient } from "./query-client";
+import { getRequestInstance } from "./request-instance";
 import { getBaseUrl } from "./shared";
 
 let clientQueryClientSingleton: QueryClient | undefined = undefined;
@@ -56,6 +58,8 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
           headers: () => {
             const headers = new Headers();
             headers.set("x-trpc-source", "nextjs-react");
+            const instanceId = getRequestInstance();
+            if (instanceId) headers.set(INSTANCE_HEADER, instanceId);
             return headers;
           },
         }),

@@ -14,6 +14,7 @@ export type ToolResultOutput =
   | { type: "text"; value: string }
   | { type: "json"; value: JsonValue };
 
+/** User content as the model gets it. */
 export type UserContentPart =
   | { type: "text"; text: string }
   | { type: "image"; image: string };
