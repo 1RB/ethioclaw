@@ -2,6 +2,7 @@
 
 import { NotifyPrompt } from "../../notifications/notify-prompt";
 import { HoldHint } from "../actions/hold-hint";
+import { getIsWaiting } from "../store/get-is-waiting";
 import { useConversation } from "../store/use-conversation";
 import { getNextStep } from "./get-next-step";
 import { NextSteps } from "./next-steps";
@@ -19,15 +20,7 @@ export function ThreadFooter() {
     ({ stopping, messages }) =>
       stopping !== null && !messages.some(({ id }) => id === stopping.replyId),
   );
-  const isWaiting = useConversation(({ messages }) => {
-    const last = messages[messages.length - 1];
-    return (
-      last?.role === "user" &&
-      !last.unsent &&
-      !last.unanswered &&
-      (last.delivery === "sending" || last.delivery === "sent")
-    );
-  });
+  const isWaiting = useConversation(getIsWaiting);
 
   // The place of the dots, from the start. So a message sent moves the thread once.
   if (!run && (isStopping || isWaiting)) {

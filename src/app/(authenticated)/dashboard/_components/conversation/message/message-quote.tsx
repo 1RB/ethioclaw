@@ -3,35 +3,43 @@
 import type { ThreadQuote } from "~/server/api/routers/conversation/thread-message";
 import { useConversationActions } from "../store/use-conversation-actions";
 
-/** The two lines a message replies to. A tap goes there. */
+const BUBBLE =
+  "bg-background border-input text-muted-foreground text-detail block min-w-0 rounded-[1.0625rem] border px-3 py-1.5 text-left";
+
+/**
+ * What a message replies to: a small bubble of its own above it, and a line from
+ * one to the other. A tap goes there.
+ */
 export function MessageQuote({ quote }: { quote: ThreadQuote }) {
   const { jumpTo } = useConversationActions();
   const { id, bubbleKey, approvalId, excerpt, deleted } = quote;
-  const text = "line-clamp-2 [overflow-wrap:anywhere] break-words";
-  const box =
-    "border-bubble-me-foreground/40 text-detail mb-1.5 block w-full border-l-2 pl-2.5 text-left opacity-75";
 
-  if (deleted) {
-    return (
-      <p className={box}>
-        <span className={text}>Message deleted</span>
-      </p>
-    );
-  }
   return (
-    <button
-      type="button"
-      onClick={() =>
-        void jumpTo({
-          messageId: id,
-          bubbleKey,
-          approvalId: approvalId ?? undefined,
-        })
-      }
-      className={`${box} focus-visible:ring-ring relative rounded-r-sm outline-none after:absolute after:-inset-x-2 after:-inset-y-1.5 focus-visible:ring-2`}
-    >
-      <span className="sr-only">In reply to: </span>
-      <span className={text}>{excerpt}</span>
-    </button>
+    <div className="relative mb-1 flex max-w-full pr-7">
+      {deleted ? (
+        <p className={`${BUBBLE} truncate italic`}>Message deleted</p>
+      ) : (
+        <button
+          type="button"
+          onClick={() =>
+            void jumpTo({
+              messageId: id,
+              bubbleKey,
+              approvalId: approvalId ?? undefined,
+            })
+          }
+          className={`${BUBBLE} focus-visible:ring-ring relative outline-none after:absolute after:-inset-x-2 after:-inset-y-1.5 focus-visible:ring-2`}
+        >
+          <span className="sr-only">In reply to: </span>
+          <span className="line-clamp-2 [overflow-wrap:anywhere]">
+            {excerpt || "Photo"}
+          </span>
+        </button>
+      )}
+      <span
+        aria-hidden
+        className="border-input absolute top-1/2 right-3 -bottom-1 w-4 rounded-tr-[0.875rem] border-t-[1.5px] border-r-[1.5px]"
+      />
+    </div>
   );
 }

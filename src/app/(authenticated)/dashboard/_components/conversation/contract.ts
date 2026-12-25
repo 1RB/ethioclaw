@@ -149,7 +149,12 @@ export interface ComposerState {
   /** Whether the + does anything. It keeps its place either way. */
   canAdd: boolean;
   mic: "off" | "on" | "hidden";
-  action: "send" | "save";
+  /** Whether the microphone fits beside Send on a single line, too. */
+  hasRoom: boolean;
+  /** Whether Stop stands beside Send or Save, since words are in the field. */
+  canStop: boolean;
+  /** The one button at the end of the field. */
+  end: "mic" | "send" | "save" | "stop";
   bar: "reply" | "edit" | null;
 }
 

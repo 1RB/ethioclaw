@@ -250,7 +250,7 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
           }}
           className={cn(
             "pt-safe pb-safe fixed inset-0 z-50 opacity-0 transition-opacity duration-150 ease-out data-open:opacity-100",
-            isTouch && "bg-scrim",
+            isTouch && "bg-focus",
           )}
         />
         <Dialog.Content

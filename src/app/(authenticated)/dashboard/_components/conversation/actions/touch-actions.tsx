@@ -12,7 +12,7 @@ interface TouchActionsProps {
 }
 
 /**
- * The visible control beside the newest settled reply and the newest own message.
+ * The visible control beside the newest settled reply.
  * It shows nothing for any other message.
  */
 export function TouchActions({ message }: TouchActionsProps) {

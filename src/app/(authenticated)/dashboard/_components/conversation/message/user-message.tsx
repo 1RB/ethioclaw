@@ -6,7 +6,6 @@ import { HoverActions } from "../actions/hover-actions";
 import { MessageGestures } from "../actions/message-gestures";
 import { MoreButton } from "../actions/more-button";
 import { ReactionBadge } from "../actions/reaction-badge";
-import { TouchActions } from "../actions/touch-actions";
 import type { ThreadItem } from "../contract";
 import { getBubbleClass } from "./bubble-shape";
 import { hasReaction } from "./has-reaction";
@@ -51,7 +50,7 @@ export function UserMessage({
     .flatMap((part) => (part.type === "text" ? [part.text] : []))
     .join("\n\n");
   const hasAudio = parts.some(({ type }) => type === "audio");
-  const hasBubble = text !== "" || hasAudio || quote !== null;
+  const hasBubble = text !== "" || hasAudio;
   const isUnsent = delivery === "failed" || delivery === "held_back";
 
   return (
@@ -68,6 +67,7 @@ export function UserMessage({
             isNew && "animate-bubble-send",
           )}
         >
+          {quote && <MessageQuote quote={quote} />}
           {images.length > 0 && (
             <MessageImages
               images={images}
@@ -79,14 +79,13 @@ export function UserMessage({
               className={cn(
                 getBubbleClass({
                   side: "me",
-                  joinsAbove: joinsAbove || images.length > 0,
+                  joinsAbove: (joinsAbove && !quote) || images.length > 0,
                   joinsBelow,
                 }),
                 "text-bubble max-w-full transition-opacity duration-150",
                 isUnsent && "opacity-60",
               )}
             >
-              {quote && <MessageQuote quote={quote} />}
               {text && <UserText messageId={message.id} text={text} />}
               {hasAudio && (
                 <p className="text-detail flex items-center gap-1.5 opacity-75">
@@ -99,15 +98,6 @@ export function UserMessage({
           <ReactionBadge message={message} bubbleKey="" />
         </MessageGestures>
         <HoverActions message={message} bubbleKey="" />
-        <div
-          className={cn(
-            "-mr-1 flex h-10 items-center self-end",
-            isNew &&
-              "transition-opacity delay-280 duration-150 starting:opacity-0",
-          )}
-        >
-          <TouchActions message={message} />
-        </div>
       </div>
       <MessageStatus message={message} isLast={isLast} />
       <MoreButton message={message} />

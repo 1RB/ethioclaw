@@ -1,4 +1,5 @@
 import type { ConversationActions } from "../contract";
+import { useComposerUi } from "./use-composer-ui";
 import { getEngine } from "./engine";
 
 const ACTIONS: ConversationActions = {
@@ -16,7 +17,13 @@ const ACTIONS: ConversationActions = {
   kick: () => getEngine().kick(),
   markRead: (messageId) => getEngine().markRead(messageId),
   loadOlder: () => getEngine().loadOlder(),
-  jumpTo: (target) => getEngine().jumpTo(target),
+  jumpTo: (target) => {
+    // What it leads to would be out of focus. The words stay in the field
+    if (useComposerUi.getState().mode.type === "reply") {
+      useComposerUi.setState({ mode: { type: "new" } });
+    }
+    return getEngine().jumpTo(target);
+  },
 };
 
 /** The same object on every render, so it is safe in dependency lists. */

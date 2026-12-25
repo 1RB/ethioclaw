@@ -124,7 +124,7 @@ export function FirstMessageField({
           <span className="inline-block">Just an email and a password.</span>
         </p>
       )}
-      <div className="glass rounded-field glass-focus flex items-end pr-1">
+      <div className="glass rounded-field glass-focus flex items-end pr-1.5">
         <textarea
           ref={fieldRef}
           aria-label="Message"
@@ -138,7 +138,7 @@ export function FirstMessageField({
           onKeyDown={handleKeyDown}
           className={cn(
             "placeholder:text-muted-foreground block max-h-[8.125rem] min-w-0 flex-1 resize-none overscroll-contain bg-transparent px-4 outline-none",
-            isLarge ? "py-3.5 text-lg" : "text-bubble py-2.5",
+            isLarge ? "py-3.5 text-lg" : "text-bubble py-3",
           )}
         />
         <button
@@ -147,8 +147,8 @@ export function FirstMessageField({
           disabled={!isHydrated || !hasText}
           onClick={submit}
           className={cn(
-            "press bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-accent disabled:text-muted-foreground focus-visible:ring-ring relative my-1 flex size-9 shrink-0 items-center justify-center rounded-full outline-none after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-offset-2 [&_svg]:size-5",
-            isLarge && "m-1.5 size-11",
+            "press bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-accent disabled:text-muted-foreground focus-visible:ring-ring relative my-1.5 flex size-9 shrink-0 items-center justify-center rounded-full outline-none after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-offset-2 [&_svg]:size-5",
+            isLarge && "my-1.5 size-11",
           )}
         >
           <ArrowUp />

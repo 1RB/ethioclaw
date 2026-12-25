@@ -11,7 +11,6 @@ import { useConversationActions } from "../store/use-conversation-actions";
 import { EmptyThread } from "./empty-thread";
 import { JumpButton } from "./jump-button";
 import { LiveAnnouncer } from "./live-announcer";
-import { StopLane } from "./stop-lane";
 import { ThreadFooter } from "./thread-footer";
 import { ThreadRow } from "./thread-row";
 import { getRow, useRowIds } from "./thread-rows";
@@ -200,7 +199,6 @@ export function Thread({ assistantName }: { assistantName: string }) {
               ))}
               <ThreadFooter />
             </div>
-            <StopLane />
           </div>
         </div>
         {jumpButton && !hasBar && (

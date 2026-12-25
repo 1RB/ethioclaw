@@ -26,7 +26,7 @@ interface MoreControlProps {
   onPick: (action: MoreAction) => void;
 }
 
-/** The + beside the field. Its menu grows out of it and leaves the keyboard up. */
+/** The + at the start of the field. Its menu grows out of it and leaves the keyboard up. */
 export function MoreControl({ isDisabled, canTalk, onPick }: MoreControlProps) {
   const [isOpen, setIsOpen] = useState(false);
   const openedAtRef = useRef(-Infinity);
@@ -55,10 +55,10 @@ export function MoreControl({ isDisabled, canTalk, onPick }: MoreControlProps) {
               detail > 0 &&
               document.activeElement instanceof HTMLTextAreaElement;
           }}
-          className="glass text-foreground pointer-events-auto my-0 size-11 after:inset-0 aria-disabled:opacity-40"
+          className="text-foreground col-start-1 row-start-1 ml-1.5 group-data-long/field:row-start-2 aria-disabled:opacity-40"
         >
           <Plus
-            className={`ease-spring-ui size-6! transition-[rotate] duration-200 ${isOpen ? "rotate-45" : ""}`}
+            className={`ease-spring-ui size-5.5! transition-[rotate] duration-200 ${isOpen ? "rotate-45" : ""}`}
           />
         </ComposerButton>
       </PopoverTrigger>
@@ -80,7 +80,8 @@ export function MoreControl({ isDisabled, canTalk, onPick }: MoreControlProps) {
         aria-label="Add and more"
         side="top"
         align="start"
-        sideOffset={12}
+        sideOffset={14}
+        alignOffset={-6}
         collisionPadding={8}
         onPointerDownOutside={(event) => event.preventDefault()}
         onFocusOutside={keepOpenForToasts}
