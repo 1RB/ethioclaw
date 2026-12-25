@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: TITLE,
     description: DESCRIPTION,
-    url: "https://ethioclaw.com",
+    url: "https://claw.et",
     siteName: "EthioClaw",
     type: "website",
     locale: "en_US",
@@ -44,7 +44,7 @@ const jsonLd = {
   creator: {
     "@type": "Organization",
     name: "EthioClaw",
-    url: "https://ethioclaw.com",
+    url: "https://claw.et",
   },
 };
 
