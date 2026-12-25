@@ -195,6 +195,14 @@ export async function deploy(): Promise<void> {
       "Cron",
     );
 
+    if (!existingEnvKeys.has("ANTHROPIC_API_KEY")) {
+      note(
+        "Add ANTHROPIC_API_KEY to the project's environment variables in Vercel, then redeploy.\n" +
+          "Until then the assistant says that it is paused.",
+        "One more step",
+      );
+    }
+
     outro("Visit the deployment URL above to register your first user.");
   } catch (err) {
     cancel(err instanceof Error ? err.message : String(err));

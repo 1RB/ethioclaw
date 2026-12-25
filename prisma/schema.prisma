@@ -177,7 +177,7 @@ model ComposioClawInstance {
   userId String @unique
 
   // Anthropic config
-  anthropicModel String @default("accounts/fireworks/models/kimi-k3p1-pro")
+  anthropicModel String @default("claude-sonnet-5-6")
 
   // Telegram linking
   telegramChatId             String?   @unique
@@ -489,7 +489,7 @@ model OnboardingState {
   personality    String?
   emoji          String?
   lore           String   @default("") @db.Text
-  anthropicModel String   @default("accounts/fireworks/models/kimi-k3p1-pro")
+  anthropicModel String   @default("claude-sonnet-5-6")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

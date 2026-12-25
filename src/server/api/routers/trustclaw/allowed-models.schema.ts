@@ -2,17 +2,22 @@ import { z } from "zod";
 
 /** Each of them reads photos and calls tools. */
 export const allowedModelSchema = z.enum([
-  "accounts/fireworks/models/kimi-k3p1-pro",
-  "accounts/fireworks/models/deepseek-v4p1-flash",
-  "accounts/fireworks/models/glm-5p3-flash",
+  "claude-sonnet-5-6",
+  "claude-haiku-5-5",
 ]);
 export type AllowedModel = z.infer<typeof allowedModelSchema>;
 
 /** The same as the default in the Prisma schema. */
-export const DEFAULT_MODEL: AllowedModel =
-  "accounts/fireworks/models/kimi-k3p1-pro";
+export const DEFAULT_MODEL: AllowedModel = "claude-sonnet-5-6";
 
-/** What runs for a stored choice. Fireworks retires models, and those would only fail. */
+/** Models from before that were chosen because they use less of the day's limit. */
+const FORMER_CHEAP_MODELS = [
+  "accounts/fireworks/models/deepseek-v4p1-flash",
+  "accounts/fireworks/models/glm-5p3-flash",
+];
+
+/** What runs for a stored choice. It can be of a model that isn't offered anymore. */
 export function getUsedModel(stored: string): AllowedModel {
+  if (FORMER_CHEAP_MODELS.includes(stored)) return "claude-haiku-5-5";
   return allowedModelSchema.catch(DEFAULT_MODEL).parse(stored);
 }

@@ -5,17 +5,28 @@ import type { ContextRow } from "./load-context-rows";
 import type { Approvals } from "./to-history-output";
 import { describeRequestState } from "./describe-request-state";
 
+/** The API refuses more once a request has over 20 images. New ones are smaller. */
+const MAX_EDGE = 3_000;
+
 export interface UserRowFacts {
   approvals: Approvals;
   /** Messages with a note further down that says what an edit changed. */
   correctedIds: Set<string>;
+  /**
+   * What the provider's safety check declined. While its text is in there, the
+   * check would end the replies after it too.
+   */
+  leftOutIds: Set<string>;
 }
 
 function describeQuote(
   row: Pick<ContextRow, "quotedMessageId" | "quotedApprovalId" | "quotedText">,
-  approvals: Approvals,
+  { approvals, leftOutIds }: UserRowFacts,
 ): string | null {
   if (!row.quotedMessageId) return null;
+  if (leftOutIds.has(row.quotedMessageId)) {
+    return "They are replying to a message that was declined.";
+  }
   const approval = row.quotedApprovalId && approvals.get(row.quotedApprovalId);
   if (approval) {
     const { title, status } = describeRequestState(approval);
@@ -30,13 +41,13 @@ function describeQuote(
 export function toUserParts(
   row: ContextRow,
   parts: StoredPart[],
-  { approvals, correctedIds }: UserRowFacts,
+  facts: UserRowFacts,
 ): UserContentPart[] {
   if (row.deletedAt) {
     return [{ type: "text", text: appNote("They unsent this message.") }];
   }
 
-  const quote = describeQuote(row, approvals);
+  const quote = describeQuote(row, facts);
   const content = parts.flatMap((part): UserContentPart[] => {
     switch (part.type) {
       case "text":
@@ -44,7 +55,9 @@ export function toUserParts(
           ? [{ type: "text", text: escapeAppNote(part.text) }]
           : [];
       case "image":
-        return [{ type: "image", image: part.image }];
+        return Math.max(part.width ?? 0, part.height ?? 0) > MAX_EDGE
+          ? [{ type: "text", text: "[A photo that is too large to look at]" }]
+          : [{ type: "image", image: part.image }];
       case "audio":
         return [{ type: "text", text: "[Voice message]" }];
       case "dynamic-tool":
@@ -57,7 +70,7 @@ export function toUserParts(
     ...(row.contextNote
       ? [`What this asks for in full:\n${row.contextNote}`]
       : []),
-    ...(correctedIds.has(row.id)
+    ...(facts.correctedIds.has(row.id)
       ? [
           "They edited this later. What was done right after it followed the earlier text.",
         ]

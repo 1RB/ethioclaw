@@ -70,7 +70,8 @@ export async function runMemoryFlush(
       messages: [{ role: "user" as const, content: flushPrompt }],
       tools: memoryTools,
       stopWhen: stepCountIs(3),
-      maxOutputTokens: 1_000,
+      // What the model thinks counts too.
+      maxOutputTokens: 4_000,
     });
 
     let memoriesSaved = 0;

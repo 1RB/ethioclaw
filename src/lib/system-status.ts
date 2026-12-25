@@ -1,5 +1,6 @@
 import { env } from "~/env";
 import { db } from "~/server/clients/db";
+import { checkModels } from "./check-models";
 
 export interface ServiceStatus {
   status: "ok" | "degraded" | "error" | "unknown";
@@ -12,40 +13,10 @@ export interface SystemStatus {
   timestamp: string;
   region: string;
   services: {
-    fireworks: ServiceStatus;
+    models: ServiceStatus;
     database: ServiceStatus;
     telegram: ServiceStatus;
   };
-}
-
-async function checkFireworks(): Promise<ServiceStatus> {
-  if (!env.FIREWORKS_API_KEY) {
-    return { status: "unknown", latencyMs: 0, message: "No API key configured" };
-  }
-  const start = Date.now();
-  try {
-    const res = await fetch("https://api.fireworks.ai/inference/v1/models", {
-      method: "GET",
-      headers: { Authorization: `Bearer ${env.FIREWORKS_API_KEY}` },
-      signal: AbortSignal.timeout(8000),
-    });
-    const latencyMs = Date.now() - start;
-    if (res.ok) {
-      return { status: "ok", latencyMs };
-    }
-    return {
-      status: res.status === 412 ? "degraded" : "error",
-      latencyMs,
-      message: "Service unavailable",
-    };
-  } catch (error) {
-    console.error("[status] check failed:", error);
-    return {
-      status: "error",
-      latencyMs: Date.now() - start,
-      message: "Unreachable",
-    };
-  }
 }
 
 async function checkDatabase(): Promise<ServiceStatus> {
@@ -97,20 +68,26 @@ async function checkTelegram(): Promise<ServiceStatus> {
 }
 
 export async function getSystemStatus(): Promise<SystemStatus> {
-  const [fireworks, database, telegram] = await Promise.all([
-    checkFireworks(),
+  const [models, database, telegram] = await Promise.all([
+    checkModels(),
     checkDatabase(),
     checkTelegram(),
   ]);
 
-  const hasError = fireworks.status === "error" || database.status === "error" || telegram.status === "error";
-  const hasDegraded = fireworks.status === "degraded" || database.status === "degraded" || telegram.status === "degraded";
+  const hasError =
+    models.status === "error" ||
+    database.status === "error" ||
+    telegram.status === "error";
+  const hasDegraded =
+    models.status === "degraded" ||
+    database.status === "degraded" ||
+    telegram.status === "degraded";
   const overall = hasError ? "error" : hasDegraded ? "degraded" : "ok";
 
   return {
     overall,
     timestamp: new Date().toISOString(),
     region: process.env.VERCEL_REGION ?? "unknown",
-    services: { fireworks, database, telegram },
+    services: { models, database, telegram },
   };
 }

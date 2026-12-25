@@ -13,8 +13,8 @@ export const env = createEnv({
     // Composio API (global key)
     COMPOSIO_API_KEY: z.string(),
 
-    // Fireworks API (for direct Fireworks model access)
-    FIREWORKS_API_KEY: z.string().optional(),
+    // Claude API. Without it the assistant says that it is paused
+    ANTHROPIC_API_KEY: z.string().optional(),
 
     // What model calls may cost in a day (UTC), in estimated US dollars
     AI_DAILY_LIMIT_PER_USER_USD: z.coerce
@@ -28,7 +28,7 @@ export const env = createEnv({
       .positive()
       .finite()
       .default(0.25),
-    AI_DAILY_LIMIT_TOTAL_USD: z.coerce.number().positive().finite().default(20),
+    AI_DAILY_LIMIT_TOTAL_USD: z.coerce.number().positive().finite().default(15),
 
     // Telegram bot (optional - Telegram features disabled when missing)
     TELEGRAM_BOT_TOKEN: z.string().optional(),
@@ -66,7 +66,7 @@ export const env = createEnv({
     NODE_ENV: process.env.NODE_ENV,
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
     COMPOSIO_API_KEY: process.env.COMPOSIO_API_KEY,
-    FIREWORKS_API_KEY: process.env.FIREWORKS_API_KEY,
+    ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
     AI_DAILY_LIMIT_PER_USER_USD: process.env.AI_DAILY_LIMIT_PER_USER_USD,
     AI_DAILY_LIMIT_NEW_USER_USD: process.env.AI_DAILY_LIMIT_NEW_USER_USD,
     AI_DAILY_LIMIT_TOTAL_USD: process.env.AI_DAILY_LIMIT_TOTAL_USD,

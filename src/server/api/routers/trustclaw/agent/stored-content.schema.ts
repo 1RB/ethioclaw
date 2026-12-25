@@ -9,6 +9,8 @@ export const storedTextPart = z.object({
   whilePending: z.array(z.string()).optional(),
   /** The app wrote this because the day's limit was reached. No model said it. */
   isLimitNotice: z.literal(true).optional(),
+  /** The app wrote this because the provider's safety check ended the reply. */
+  isDeclined: z.literal(true).optional(),
 });
 export type StoredTextPart = z.infer<typeof storedTextPart>;
 

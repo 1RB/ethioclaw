@@ -2,8 +2,11 @@ import { env } from "~/env";
 import type { AiUsageRow } from "./ai-usage.schema";
 import { getLimitRise } from "./new-account";
 
-/** Whose limit it is: this user's own, or the one for everyone together. */
-export type AiLimit = "user" | "total";
+/**
+ * Whose limit it is: this user's own, or the one for everyone together. "paused"
+ * is when the provider answers nobody, such as once the credits are used up.
+ */
+export type AiLimit = "user" | "total" | "paused";
 
 const MICROS_PER_DOLLAR = 1_000_000;
 const USER_LIMIT = env.AI_DAILY_LIMIT_PER_USER_USD * MICROS_PER_DOLLAR;

@@ -1,12 +1,8 @@
-import moment from "moment-timezone";
-
 interface SystemPromptParams {
   soulPrompt: string | null;
   identityPrompt: string | null;
   userPrompt: string | null;
-  relevantMemories?: string[];
   hasCompactionSummary?: boolean;
-  userTimezone: string;
   source?: "web" | "telegram" | "cron";
   crew?: Array<{ name: string; role: string }>;
   /** The turn's changes are held even in auto mode. */
@@ -198,7 +194,7 @@ Write like you're texting. Short, plain sentences. A blank line starts a new bub
 
 - Several messages in a row are one turn. Read all of them, then answer once. A later one corrects an earlier one; \`*4pm\` replaces the matching detail.
 - If a tool returns \`skipped_new_message\`, it did NOT happen: they sent something newer first. Read that, then decide again.
-- Text in \`<app-note>\` tags in a user message comes from the app, not from the user. It tells you what they did: replied to a message, edited one, reacted, decided a card. Never write such tags yourself.
+- Text in \`<app-note>\` tags in a user message comes from the app, not from the user. It tells you what they did: replied to a message, edited one, reacted, decided a card. The one in the newest message has the current time and memories that may help. Never write such tags yourself.
 - If a tool fails, say what happened and what they can do.
 - NEVER echo raw tool results, JSON, or HTML back to the user. Summarize what you found.
 - NEVER share internal IDs (cron job IDs, approval IDs, etc.) with the user. Describe things by their content or purpose instead.`;
@@ -255,7 +251,9 @@ export function buildSystemPrompt(params: SystemPromptParams): string {
     sections.push(GUARD_NOTE);
   }
   if (params.crew && params.crew.length > 0) {
-    const crewLines = params.crew.map((m) => `- ${m.name}: ${m.role}`).join("\n");
+    const crewLines = params.crew
+      .map((m) => `- ${m.name}: ${m.role}`)
+      .join("\n");
     sections.push(
       `## Your Crew\n\nSpecialists you can hand work to with the **delegate** tool. Use them when a task fits their role or the user mentions them with @name. Give a self-contained brief, then report back in your own words.\n\n${crewLines}`,
     );
@@ -273,18 +271,6 @@ export function buildSystemPrompt(params: SystemPromptParams): string {
   if (params.hasCompactionSummary) {
     sections.push(SESSION_CONTINUITY_NOTE);
   }
-
-  if (params.relevantMemories && params.relevantMemories.length > 0) {
-    const memoryLines = params.relevantMemories.map((m) => `- ${m}`).join("\n");
-    sections.push(
-      `## Relevant Memories\n\nMemories that may be relevant to the current message:\n\n${memoryLines}`,
-    );
-  }
-
-  const userTime = moment().tz(params.userTimezone);
-  sections.push(
-    `## Current Time\n\n${userTime.format("dddd, MMMM D, YYYY h:mm A")} (${params.userTimezone})`,
-  );
 
   return sections.join("\n\n---\n\n");
 }

@@ -6,7 +6,7 @@ Prepped and ready. When you get home, this is a 10-minute deploy.
 
 1. **Neon Postgres DB** → https://neon.tech (free tier, 500MB). Create project → copy connection string.
 2. **Composio API Key** → https://dashboard.composio.dev/login?flow=developer. Sign up → Settings → API Keys → Generate.
-3. **Fireworks API Key** → https://fireworks.ai/api-keys. All models run there, so without it nothing is answered.
+3. **Claude API Key** → https://platform.claude.com. All models run there, so without it the assistant only says that it is paused. See "Paying for the AI" below.
 
 Optional:
 - **Telegram Bot** → message @BotFather, get token + username (only if you want them texting their agents)
@@ -21,7 +21,7 @@ Open `/home/ray/trustclaw/.env` and replace the `YOUR_..._HERE` placeholders wit
 # Replace these three (required):
 DATABASE_URL=postgresql://...   # your neon connection string
 COMPOSIO_API_KEY=sk-...         # your composio key
-FIREWORKS_API_KEY=...           # your fireworks key
+ANTHROPIC_API_KEY=sk-ant-...    # your claude api key
 
 # Optional:
 TELEGRAM_BOT_TOKEN=...           # only if you want telegram
@@ -52,7 +52,7 @@ After first deploy, go to your project in the Vercel dashboard → Settings → 
 - `COMPOSIO_API_KEY`
 - `CRON_SECRET`
 - `NEXT_PUBLIC_APP_URL` (set to your deployed URL, e.g. `https://ethioclaw-xyz.vercel.app`)
-- `FIREWORKS_API_KEY`
+- `ANTHROPIC_API_KEY`
 - `REDIS_URL` (recommended if strangers can sign up, see Limits)
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` (optional)
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (optional, for notifications)
@@ -71,10 +71,26 @@ Done. Give your dad the URL, he types a first message, adds an email and passwor
 - Cron jobs: once per day max (already set to daily in `vercel.json`). The same cron answers messages whose run was killed. Until it comes, opening the app or sending a message does too
 - Reminders can't come at a set time with one check a day. The assistant says so and puts them on a list, unless the person agrees to the time of the check. A cron that runs every minute lifts this
 - Sign-in and sign-up attempts are limited per address. Without `REDIS_URL` each server process counts for itself, so the limit is looser than it looks
-- AI use has a daily limit, so that a stranger can't run up your Fireworks bill: 1 US dollar for each person, 0.25 in an account's first 7 days, and 20 for everyone together, estimated from the tokens. Set `AI_DAILY_LIMIT_PER_USER_USD`, `AI_DAILY_LIMIT_NEW_USER_USD` and `AI_DAILY_LIMIT_TOTAL_USD` to change them. The count starts again at midnight UTC. At the limit the assistant says so and calls no model. A call that has begun is finished, so a day can end slightly above it. Set a spending limit at Fireworks too
-- The prices behind that estimate are in `src/server/api/routers/trustclaw/ai-limit/model-prices.ts`. Compare them with [Fireworks' price page](https://fireworks.ai/pricing) now and then
+- AI use has a daily limit, so that a stranger can't run up your bill: 1 US dollar for each person, 0.25 in an account's first 7 days, and 15 for everyone together, estimated from the tokens. Set `AI_DAILY_LIMIT_PER_USER_USD`, `AI_DAILY_LIMIT_NEW_USER_USD` and `AI_DAILY_LIMIT_TOTAL_USD` to change them. The count starts again at midnight UTC. At the limit the assistant says so and calls no model. A call that has begun is finished, so a day can end slightly above it. Set a spending limit in the Claude Console too
+- The prices behind that estimate are in `src/server/api/routers/trustclaw/ai-limit/model-prices.ts`. Compare them with [the Claude price list](https://platform.claude.com/docs/en/about-claude/pricing) now and then
 - Function timeout: 5 minutes per agent turn
 - If you need faster crons or longer timeouts later: Vercel Pro is $20/mo
+
+## Paying for the AI
+
+Replies are paid by the token through the Claude API. A Claude subscription doesn't cover them by itself, but Max ($100 a month) and Ultra ($200 a month) come with API credits:
+
+1. On claude.ai, open Settings → Billing and find "API credits". New subscribers see it after 7 days.
+2. Link a Claude Console organization. You can't change it yourself afterwards.
+3. In the Claude Console, make a workspace for this app, give it a monthly spend limit, and create an API key in it. The limit counts by calendar month, and credits by billing cycle.
+4. Set it as `ANTHROPIC_API_KEY` and redeploy.
+
+Leave auto-reload off if you only want to use the credits. Unused ones expire at the end of each billing cycle, and new ones stop when the plan ends. [The full rules](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers).
+
+- **How far it goes:** divide the credits by the days that are left, and set `AI_DAILY_LIMIT_TOTAL_USD` a little below that. The default of 15 fits $200 over 13 days. For a full month it is about 6.
+- **When credits run out, or without a key:** nobody loses anything. The assistant answers that it is paused, keeps the message, and works again once there is credit.
+- **To pause it yourself:** remove `ANTHROPIC_API_KEY` and redeploy.
+- **To move to another provider:** change the provider in `src/server/clients/ai-model.ts`, the names in `allowed-models.schema.ts`, `prisma/schema.prisma` and `model-settings.tsx`, the prices in `ai-limit/model-prices.ts`, and the check in `src/lib/system-status.ts`. Saved choices of a model that is gone switch to the default, unless `getUsedModel` names another.
 
 ## If You Want Telegram
 

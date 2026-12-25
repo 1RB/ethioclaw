@@ -58,6 +58,10 @@ function toMessages(
         ]
       : messages;
   }
+  if (facts.leftOutIds.has(row.id)) {
+    const text = appNote("A message here was declined and is left out.");
+    return [{ role: "user", content: [{ type: "text", text }] }];
+  }
   if (row.messageType === "note") {
     const note = facts.notes.get(row.id);
     return note

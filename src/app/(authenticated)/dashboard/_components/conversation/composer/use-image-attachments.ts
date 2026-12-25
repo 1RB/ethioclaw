@@ -26,7 +26,7 @@ const MAX_EDGE = 1600;
 async function toOutgoingImage(file: File): Promise<OutgoingImage> {
   const bitmap = await createImageBitmap(file);
   const { width, height } = bitmap;
-  if (file.size <= SHRINK_ABOVE) {
+  if (file.size <= SHRINK_ABOVE && Math.max(width, height) <= MAX_EDGE) {
     bitmap.close();
     return { data: await readAsDataUrl(file), width, height };
   }

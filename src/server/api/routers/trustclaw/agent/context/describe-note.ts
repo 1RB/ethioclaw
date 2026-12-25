@@ -11,6 +11,8 @@ export interface NoteFacts {
   requests: Array<{ title: string; status: string }>;
   /** Whether the assistant is to answer this note now. */
   isOpen: boolean;
+  /** Whether the message it is about was declined, so its text stays out. */
+  isLeftOut: boolean;
 }
 
 function joinTexts(items: ReplyRecord["done"]): string {
@@ -35,7 +37,7 @@ function describeRecords(records: ReplyRecord[], doneLabel: string): string[] {
 
 /** What a note of the app says to the model, worked out when it is read. */
 export function describeNote(reason: NoteReason, facts: NoteFacts): string {
-  const { records, currentText, requests, isOpen } = facts;
+  const { records, currentText, requests, isOpen, isLeftOut } = facts;
   const lines = (parts: string[], instruction: string) =>
     [...parts, ...(isOpen ? [instruction] : [])].join("\n");
 
@@ -61,7 +63,7 @@ export function describeNote(reason: NoteReason, facts: NoteFacts): string {
       return lines(
         [
           "They edited an earlier message.",
-          `Before: "${reason.previousText}"`,
+          `Before: ${isLeftOut ? "it was declined and is left out" : `"${reason.previousText}"`}`,
           `Now: ${currentText === null ? "it was removed" : `"${currentText}"`}`,
           ...describeRecords(records, "Already done because of it"),
           "Nothing was undone.",

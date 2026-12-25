@@ -95,7 +95,8 @@ export const getUsage = protectedProcedure
       day.outputTokens += output;
       day.cacheReadTokens += cacheRead;
       day.cacheWriteTokens += cacheWrite;
-      day.totalTokens += input + output + cacheRead + cacheWrite;
+      // The input includes what was read from the cache or written to it.
+      day.totalTokens += input + output;
       day.messages += 1;
 
       totalInput += input;
@@ -123,8 +124,8 @@ export const getUsage = protectedProcedure
       dailyMap.set(date, day);
     }
 
-    const daily = Array.from(dailyMap.values()).sort(
-      (a, b) => a.date.localeCompare(b.date),
+    const daily = Array.from(dailyMap.values()).sort((a, b) =>
+      a.date.localeCompare(b.date),
     );
 
     return {
@@ -135,7 +136,7 @@ export const getUsage = protectedProcedure
         outputTokens: totalOutput,
         cacheReadTokens: totalCacheRead,
         cacheWriteTokens: totalCacheWrite,
-        totalTokens: totalInput + totalOutput + totalCacheRead + totalCacheWrite,
+        totalTokens: totalInput + totalOutput,
         toolCalls: totalToolCalls,
         messages: messages.length,
       },

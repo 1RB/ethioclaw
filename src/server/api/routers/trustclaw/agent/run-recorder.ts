@@ -29,6 +29,10 @@ const CLOSE_ATTEMPTS = 3;
 const MAY_HAVE_RUN =
   "The connection broke off, so this may have gone through. Don't do it again before you checked or asked the user.";
 
+/** The provider's safety check ended the answer, often before its first word. */
+const DECLINED =
+  "I can't help with that one. If I got you wrong, try saying it another way.";
+
 interface RunRecorderParams {
   instanceId: string;
   messageId: string;
@@ -278,6 +282,11 @@ export class RunRecorder {
   async finishStep(step: StepResult<ToolSet>) {
     this.steps.push(step);
     this.text = "";
+    // A run can go on after a call that came before the check.
+    this.notice =
+      step.finishReason === "content-filter"
+        ? [{ type: "text", text: DECLINED, isDeclined: true }]
+        : [];
     await this.save();
   }
 

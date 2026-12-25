@@ -19,7 +19,9 @@ const RUN_NOTES: Record<Exclude<RunStatus, "complete">, string> = {
 
 /** In its own words, the model could take it for something to say again. */
 const LIMIT_NOTE =
-  "[The day's limit was reached here, so the app ended this reply. What wasn't answered or finished is still open if they ask for it again.]";
+  "[A limit was reached here, so the app ended this reply. What wasn't answered or finished is still open if they ask for it again.]";
+
+const DECLINED_NOTE = "[This reply was ended by a safety check.]";
 
 /** A stored reply as the model said it, with each call followed by its result. */
 export function toAssistantMessages(
@@ -46,8 +48,14 @@ export function toAssistantMessages(
     else content.push({ type: "text", text });
   };
 
+  const isDeclined = parts.some(
+    (part) => part.type === "text" && part.isDeclined,
+  );
   for (const part of parts) {
-    if (part.type === "text") {
+    if (part.type === "text" && isDeclined) {
+      // What it had written stays out, like the message it answered.
+      if (part.isDeclined) addText(DECLINED_NOTE);
+    } else if (part.type === "text") {
       addText(part.isLimitNotice ? LIMIT_NOTE : part.text);
     }
     if (part.type === "connect_card") {

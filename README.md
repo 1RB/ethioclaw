@@ -32,7 +32,9 @@ That's it. The CLI handles the entire flow.
 - A [GitHub account](https://github.com) (`gh auth login` once)
 - A free [Composio API key](https://dashboard.composio.dev/login?next=%2F~%2Fproject%2Fsettings%2Fapi-keys&flow=developer) (install the cli `curl -fsSL https://composio.dev/install | bash`)
 
-LLM and embedding calls route through Vercel AI Gateway - **no Anthropic or OpenAI API keys required.**
+- A [Claude API key](https://platform.claude.com), added to the project as `ANTHROPIC_API_KEY`. Until then the assistant says that it is paused. `DEPLOY.md` shows how to pay for it with the credits of a Max or Ultra plan
+
+Embeddings, for memory, go through Vercel AI Gateway and need no key.
 
 ---
 
@@ -126,12 +128,12 @@ EthioClaw runs fine on the free Hobby plan, but Vercel applies two limits that a
 
 To get **per-minute cron precision** and **up to 800s (~13 min) per function**, upgrade to [Vercel Pro](https://vercel.com/pricing) and re-run the CLI (or manually flip `vercel.json` back to `* * * * *` + bump `maxDuration`).
 
-### No rate-limiting or billing out of the box
+### Limits before strangers sign up
 
-Apart from a limit on sign-in and sign-up attempts, EthioClaw ships **without** rate limiting, per-user usage caps, or billing logic. If you put a EthioClaw instance on the public internet for strangers to sign up to, **any user can drain your Composio + AI Gateway credits indefinitely**. Before opening signups to anyone but yourself / a trusted handful of people, add at least:
+Sign-in and sign-up attempts are limited, and AI use has a daily limit for each person and for everyone together (see `DEPLOY.md`). There is **no** limit on Composio calls and no billing. Before opening signups to anyone but yourself / a trusted handful of people, consider adding:
 
 - A rate limiter on the chat + cron endpoints (e.g. [Upstash Rate Limit](https://upstash.com/docs/oss/sdks/ts/ratelimit/overview), [Vercel WAF Rate Limiting](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting))
-- A monthly per-user message / tool-call cap enforced server-side
+- A per-user cap on tool calls enforced server-side
 - Billing or invite-only signup if you want to recoup costs
 
 ---
@@ -142,7 +144,7 @@ If you'd rather skip the deploy CLI and run EthioClaw locally:
 
 ```bash
 pnpm install
-cp .env.example .env       # fill in DATABASE_URL, BETTER_AUTH_SECRET, COMPOSIO_API_KEY, FIREWORKS_API_KEY, CRON_SECRET
+cp .env.example .env       # fill in DATABASE_URL, BETTER_AUTH_SECRET, COMPOSIO_API_KEY, ANTHROPIC_API_KEY, CRON_SECRET
 pnpm prisma db push        # apply schema (Postgres + pgvector required)
 pnpm dev                   # http://localhost:3000
 ```
@@ -158,13 +160,13 @@ For Telegram, point your bot's webhook at `<NEXT_PUBLIC_APP_URL>/api/telegram-we
 | `DATABASE_URL` | Postgres + pgvector connection string |
 | `BETTER_AUTH_SECRET` | Session signing key (32+ random bytes) |
 | `COMPOSIO_API_KEY` | Composio tool integrations |
-| `FIREWORKS_API_KEY` | The language models. Without it nothing is answered |
+| `ANTHROPIC_API_KEY` | The language models. Without it the assistant says that it is paused |
 | `CRON_SECRET` | Auth for `/api/cron/*` routes (auto-injected on Vercel) |
 | `REDIS_URL` _(optional)_ | Resumable streams, and sign-in limits that hold across processes |
 | `RESEND_API_KEY`, `EMAIL_FROM` _(optional)_ | Emails a link when someone forgot their password, see `DEPLOY.md` |
 | `AI_DAILY_LIMIT_PER_USER_USD` _(optional)_ | What one person's model calls may cost in a day, in estimated US dollars. Default 1 |
 | `AI_DAILY_LIMIT_NEW_USER_USD` _(optional)_ | The same for an account in its first 7 days, so that throwaway accounts can't use up everyone's limit as easily. Default 0.25 |
-| `AI_DAILY_LIMIT_TOTAL_USD` _(optional)_ | The same for everyone together. Default 20 |
+| `AI_DAILY_LIMIT_TOTAL_USD` _(optional)_ | The same for everyone together. Default 15 |
 | `TELEGRAM_BOT_TOKEN` _(optional)_ | Telegram bot |
 | `TELEGRAM_BOT_USERNAME` _(optional)_ | Telegram bot |
 | `TELEGRAM_WEBHOOK_SECRET` _(optional)_ | Telegram webhook auth |

@@ -2,6 +2,8 @@ import { generateText, stepCountIs, zodSchema } from "ai";
 import type { LanguageModel, Tool, ToolSet } from "ai";
 import moment from "moment-timezone";
 import { db } from "~/server/clients/db";
+import { AiLimitError } from "../../ai-limit/ai-limit-error";
+import { isServicePaused } from "../../ai-limit/is-service-paused";
 import type { GateContext } from "../approvals/gate-context";
 import { getHeldCalls } from "../approvals/get-held-calls";
 import { toJsonValue } from "../context/build-context";
@@ -96,9 +98,16 @@ export function createDelegateTool({
               ...(result.text && { result: result.text }),
               note: `${member.name} stopped early to let you read a newer message, or because time or the day's limit ran out. The task is NOT finished. \`calls\` lists what they had already done. Don't repeat those.`,
             }
-          : { result: result.text || "Finished without a written result." };
+          : result.finishReason === "content-filter"
+            ? { error: `${member.name} couldn't help with this task.` }
+            : { result: result.text || "Finished without a written result." };
       } catch (error) {
-        const reason = error instanceof Error ? error.message : "unknown error";
+        const isEnded = isServicePaused(error) || error instanceof AiLimitError;
+        const reason = isEnded
+          ? "the assistant is paused or a limit was reached"
+          : error instanceof Error
+            ? error.message
+            : "unknown error";
         outcome = {
           error: `${member.name} stopped before finishing: ${reason.slice(0, 200)}`,
           note: "`calls` lists what they had already done. Don't repeat those.",

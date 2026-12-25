@@ -10,6 +10,8 @@ import { gateTools } from "./approvals/gate-tools";
 import { deepSanitize, sanitizeString } from "./context/build-context";
 import { pruneContext } from "./context/context-pruning";
 import { CONTEXT_WINDOW } from "./context/context-window";
+import { describeMoment } from "./context/describe-moment";
+import { fitToApi } from "./context/fit-to-api";
 import type { RunRecorder } from "./run-recorder";
 import { buildSystemPrompt } from "./system-prompt";
 import { createCustomTools, searchMemoriesForContext } from "./tools";
@@ -132,11 +134,7 @@ export async function setUpAgent({
         soulPrompt: instance.soulPrompt,
         identityPrompt: instance.identityPrompt,
         userPrompt: instance.userPrompt,
-        relevantMemories: query
-          ? await searchMemoriesForContext(instance.id, query, budget)
-          : [],
         hasCompactionSummary: !!instance.lastCompactionSummary,
-        userTimezone,
         source: context.source,
         crew: instance.crew,
         isGuarded: context.guard !== "none",
@@ -172,10 +170,24 @@ export async function setUpAgent({
     ),
   });
 
-  const pruned = pruneContext(messages, CONTEXT_WINDOW).messages;
-  // The history before the new message is the same next time, so it is cached.
-  const cached = pruned.map((message, index) =>
-    index === pruned.length - 2
+  const current = describeMoment(
+    fitToApi(pruneContext(messages, CONTEXT_WINDOW).messages),
+    {
+      memories: query
+        ? await searchMemoriesForContext(instance.id, query, budget)
+        : [],
+      timezone: userTimezone,
+    },
+  );
+  // The history before the new message is the same next time, so it is cached. The
+  // place that was cached last time is marked too: a reply with many steps would
+  // put it too far back to be found.
+  const lastTime = current
+    .slice(0, -1)
+    .map(({ role }) => role)
+    .lastIndexOf("user");
+  const cached = current.map((message, index) =>
+    index === current.length - 2 || index === lastTime - 1
       ? { ...message, providerOptions: EPHEMERAL }
       : message,
   );

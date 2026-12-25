@@ -49,6 +49,20 @@ export async function loadContextFacts(
   rows: ParsedRow[],
   openIds: Set<string>,
 ): Promise<ContextFacts> {
+  const declinedIds = new Set(
+    rows.flatMap(({ row, parts }) =>
+      parts.some((part) => part.type === "text" && part.isDeclined)
+        ? [row.id]
+        : [],
+    ),
+  );
+  const leftOutIds = new Set(
+    rows.flatMap(({ row }) =>
+      declinedIds.has(row.answeredById ?? "") && !openIds.has(row.id)
+        ? [row.id]
+        : [],
+    ),
+  );
   const notes = rows.flatMap(({ row }) => {
     const reason =
       row.messageType === "note" ? parseNoteReason(row.contextNote) : null;
@@ -129,11 +143,13 @@ export async function loadContextFacts(
             ),
       requests: requests.map(describeRequestState),
       isOpen,
+      isLeftOut: leftOutIds.has(getSubjectId(reason) ?? ""),
     });
   };
 
   return {
     approvals: new Map(approvals.map((approval) => [approval.id, approval])),
+    leftOutIds,
     correctedIds: new Set(
       notes.flatMap(({ reason }) =>
         reason.type === "edited" ? [reason.messageId] : [],

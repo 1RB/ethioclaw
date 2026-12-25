@@ -55,6 +55,8 @@ A message is a database row before anyone hears that it arrived. A run belongs t
 - These sentences are text parts with `isLimitNotice`. The model sees a neutral line in their place.
 - A turn without a new message of theirs, such as after a decided card, isn't told twice.
 - A scheduled run is skipped, with one note a day, and keeps its next time. Memory flush and compaction are skipped.
+- "paused" is the third kind of limit: there is no key, or the provider refuses every call, such as once the credits are used up (`is-service-paused.ts`). Without a key it is known before the turn, otherwise from the first call. Nothing is stored, so it ends by itself.
+- A reply that the provider's safety check ended has a text part with `isDeclined`. The message it answered is left out of the context from then on, since the check would end later replies too.
 - Embeddings come from `embedText(text, budget)` and count too. Adding a memory by hand is refused at the limit.
 - A run is cut off `OVERTIME_SECONDS` after its time limit. A host that killed it first would leave a long answer uncounted.
 
@@ -66,7 +68,7 @@ agent/
 ├── run-agent.ts                # The model loop, shared by turns and scheduled runs
 ├── run-recorder.ts             # Writes a reply as it happens, fenced by runId
 ├── run-status.ts               # When a run counts as dead
-├── system-prompt.ts            # Builds system prompt from identity + soul + user + memory
+├── system-prompt.ts            # Builds system prompt from identity + soul + user
 ├── stored-content.schema.ts    # The parts of Message.content; write and read them through it
 ├── tool-effect.schema.ts       # read, change, held, skipped, ...
 ├── conversation/               # Rows, claims, turns, notes, reactions, the run loop
@@ -164,13 +166,14 @@ Built by `system-prompt.ts`. Sections:
 3. Custom tools description
 4. Messaging guidelines
 5. Session continuity note (only when compaction summary exists)
-6. Current time
+
+The time and the memories that match go into the newest message (`context/describe-moment.ts`), so that the prompt and the history stay the same from one request to the next and can be cached.
 
 ## Key Constants
 
 | Constant | Value | Location |
 |----------|-------|----------|
-| Context window | 200,000 tokens | `context/context-window.ts` |
+| Context window | 262,144 tokens | `context/context-window.ts` |
 | Reserve tokens | 20,000 | `context/token-estimation.ts` |
 | Keep recent tokens | 20,000 | `context/token-estimation.ts` |
 | Message safety cap | 200 | `context/load-context-rows.ts` |

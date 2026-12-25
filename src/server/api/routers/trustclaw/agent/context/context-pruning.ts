@@ -7,6 +7,8 @@ import { estimateUserChars } from "./estimate-user-content";
 const SOFT_TRIM_RATIO = 0.3;
 const HARD_CLEAR_RATIO = 0.5;
 const KEEP_LAST_ASSISTANTS = 3;
+/** The border moves by this many, since each move makes the cached history useless. */
+const BORDER_STEP = 10;
 const SOFT_TRIM_MAX_CHARS = 4_000;
 const SOFT_TRIM_HEAD_CHARS = 1_500;
 const SOFT_TRIM_TAIL_CHARS = 1_500;
@@ -49,17 +51,13 @@ function deepCloneMessages(
   return structuredClone(messages);
 }
 
+/** Where the replies that stay whole begin: at least the last few. */
 function findProtectedBoundary(messages: ReconstructedMessage[]): number {
-  let assistantCount = 0;
-  for (let i = messages.length - 1; i >= 0; i--) {
-    if (messages[i]!.role === "assistant") {
-      assistantCount++;
-      if (assistantCount >= KEEP_LAST_ASSISTANTS) {
-        return i;
-      }
-    }
-  }
-  return 0;
+  const assistants = messages.flatMap(({ role }, index) =>
+    role === "assistant" ? [index] : [],
+  );
+  const prunable = Math.max(0, assistants.length - KEEP_LAST_ASSISTANTS);
+  return assistants[prunable - (prunable % BORDER_STEP)] ?? 0;
 }
 
 export function pruneContext(

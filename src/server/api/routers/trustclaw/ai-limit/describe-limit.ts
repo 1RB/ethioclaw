@@ -18,6 +18,9 @@ export function describeReset(timezone: string): string {
 
 /** The reply to a message that no model was asked about. */
 export function getLimitReply(limit: AiLimit, timezone: string): string {
+  if (limit === "paused") {
+    return "The assistant is paused right now, so I can't answer this. It isn't anything you did. Your message is kept here. Ask me again later.";
+  }
   const when = describeReset(timezone);
   return limit === "user"
     ? `You've reached today's limit, so I can't answer this now. It starts again ${when}. Your message is kept here. Ask me again then.`
@@ -26,6 +29,9 @@ export function getLimitReply(limit: AiLimit, timezone: string): string {
 
 /** The end of a reply that was already being worked on. */
 export function getLimitEnding(limit: AiLimit, timezone: string): string {
+  if (limit === "paused") {
+    return "I'm stopping here because the assistant is paused right now, so this may not be finished. It isn't anything you did. Ask me to go on later.";
+  }
   const when = describeReset(timezone);
   return limit === "user"
     ? `I'm stopping here because you've reached today's limit, so this may not be finished. It starts again ${when}. Ask me to go on then.`
@@ -34,6 +40,9 @@ export function getLimitEnding(limit: AiLimit, timezone: string): string {
 
 /** Instead of saving a memory, which needs a model to be found again. */
 export function getMemoryRefusal(limit: AiLimit, timezone: string): string {
+  if (limit === "paused") {
+    return "The assistant is paused right now, so this can't be saved. Try again later.";
+  }
   const reason =
     limit === "user"
       ? "You've reached today's limit"
@@ -43,6 +52,9 @@ export function getMemoryRefusal(limit: AiLimit, timezone: string): string {
 
 /** Said once a day at most, however many scheduled tasks are due. */
 export function getSkippedNote(limit: AiLimit, timezone: string): string {
+  if (limit === "paused") {
+    return "I skipped a scheduled task because the assistant is paused right now. Your tasks stay on their schedule.";
+  }
   const reason =
     limit === "user"
       ? "today's limit is reached"

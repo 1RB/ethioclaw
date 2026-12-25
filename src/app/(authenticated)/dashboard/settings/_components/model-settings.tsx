@@ -21,19 +21,14 @@ import { SettingsSection } from "./settings-section";
 
 const MODELS: { value: AllowedModel; label: string; description: string }[] = [
   {
-    value: "accounts/fireworks/models/kimi-k3p1-pro",
-    label: "Kimi K3.1 Pro",
+    value: "claude-sonnet-5-6",
+    label: "Claude Sonnet 5.6",
     description: "Most capable",
   },
   {
-    value: "accounts/fireworks/models/deepseek-v4p1-flash",
-    label: "DeepSeek V4.1 Flash",
+    value: "claude-haiku-5-5",
+    label: "Claude Haiku 5.5",
     description: "Lasts longer each day",
-  },
-  {
-    value: "accounts/fireworks/models/glm-5p3-flash",
-    label: "GLM 5.3 Flash",
-    description: "Lasts longest",
   },
 ];
 

@@ -1,5 +1,6 @@
 import type { LanguageModelMiddleware } from "ai";
-import type { ModelPrice } from "./model-prices";
+import type { AllowedModel } from "../allowed-models.schema";
+import { getModelPrice } from "./model-prices";
 
 type WrapGenerate = NonNullable<LanguageModelMiddleware["wrapGenerate"]>;
 type CallParams = Parameters<WrapGenerate>[0]["params"];
@@ -32,7 +33,7 @@ function estimatePromptTokens({ prompt, tools }: CallParams): number {
 }
 
 interface CallToPrice {
-  price: ModelPrice;
+  modelId: AllowedModel;
   params: CallParams;
   /** What the provider reported. Missing if the call broke off before that. */
   usage?: CallUsage;
@@ -42,7 +43,7 @@ interface CallToPrice {
 
 /** What a call cost in millionths of a dollar, estimated where nothing says so. */
 export function getCallCost({
-  price,
+  modelId,
   params,
   usage,
   estimatedOutputTokens,
@@ -50,15 +51,20 @@ export function getCallCost({
   const input = usage?.inputTokens.total;
   const output = usage?.outputTokens.total;
   if (!input) {
+    const promptTokens = estimatePromptTokens(params);
+    const price = getModelPrice(modelId, promptTokens);
     return Math.ceil(
-      estimatePromptTokens(params) * price.input +
+      promptTokens * price.input +
         Math.max(output ?? 0, estimatedOutputTokens) * price.output,
     );
   }
-  const cached = Math.min(usage?.inputTokens.cacheRead ?? 0, input);
+  const price = getModelPrice(modelId, input);
+  const read = Math.min(usage?.inputTokens.cacheRead ?? 0, input);
+  const written = Math.min(usage?.inputTokens.cacheWrite ?? 0, input - read);
   return Math.ceil(
-    (input - cached) * price.input +
-      cached * price.cachedInput +
+    (input - read - written) * price.input +
+      read * price.cachedInput +
+      written * price.cacheWrite +
       (output ?? estimatedOutputTokens) * price.output,
   );
 }

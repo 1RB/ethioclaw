@@ -1,8 +1,10 @@
 import { APICallError, type LanguageModelMiddleware } from "ai";
-import moment from "moment";
+import moment, { type Moment } from "moment";
+import type { AllowedModel } from "../allowed-models.schema";
 import type { AiBudget } from "./ai-budget";
 import { estimateTokens, getCallCost, type CallUsage } from "./call-cost";
-import { getModelPrice } from "./model-prices";
+import { getStartedUsage } from "./get-started-usage";
+import { isServicePaused } from "./is-service-paused";
 
 type WrapStream = NonNullable<LanguageModelMiddleware["wrapStream"]>;
 type StreamPart =
@@ -24,6 +26,17 @@ function wasRefused(error: Error | null): boolean {
   );
 }
 
+function estimateOutputByTime(
+  startedAt: Moment,
+  { maxOutputTokens = Infinity }: { maxOutputTokens?: number },
+): number {
+  const seconds = moment().diff(startedAt, "seconds", true);
+  return Math.min(
+    Math.ceil(seconds * ASSUMED_TOKENS_PER_SECOND),
+    maxOutputTokens,
+  );
+}
+
 function toError(error: unknown): Error | null {
   return error instanceof Error ? error : null;
 }
@@ -41,10 +54,9 @@ function getWrittenText(part: StreamPart): string {
  * used up. A call that is cut off counts by what is known of it.
  */
 export function meterCalls(
-  modelId: string,
+  modelId: AllowedModel,
   budget: AiBudget,
 ): LanguageModelMiddleware {
-  const price = getModelPrice(modelId);
   return {
     specificationVersion: "v3",
 
@@ -55,7 +67,7 @@ export function meterCalls(
         const result = await doGenerate();
         await budget.endCall(
           getCallCost({
-            price,
+            modelId,
             params,
             usage: result.usage,
             estimatedOutputTokens: estimateTokens(
@@ -65,26 +77,23 @@ export function meterCalls(
         );
         return result;
       } catch (error) {
-        const estimatedOutputTokens = Math.min(
-          Math.ceil(
-            moment().diff(startedAt, "seconds", true) *
-              ASSUMED_TOKENS_PER_SECOND,
-          ),
-          params.maxOutputTokens ?? Infinity,
-        );
+        if (isServicePaused(error)) budget.pause();
+        const estimatedOutputTokens = estimateOutputByTime(startedAt, params);
         await budget.endCall(
           wasRefused(toError(error))
             ? 0
-            : getCallCost({ price, params, estimatedOutputTokens }),
+            : getCallCost({ modelId, params, estimatedOutputTokens }),
         );
         throw error;
       }
     },
 
-    wrapStream: async ({ doStream, params }) => {
+    wrapStream: async ({ model, params }) => {
       const { abortSignal } = params;
       await budget.startCall(abortSignal);
+      const startedAt = moment();
       let writtenTokens = 0;
+      let startedUsage: CallUsage | undefined;
       let isCounted = false;
       const count = async (usage?: CallUsage, isFree = false) => {
         if (isCounted) return;
@@ -94,10 +103,14 @@ export function meterCalls(
           isFree
             ? 0
             : getCallCost({
-                price,
+                modelId,
                 params,
-                usage,
-                estimatedOutputTokens: Math.ceil(writtenTokens),
+                usage: usage ?? startedUsage,
+                // What the model thinks isn't in the stream, but it is billed.
+                estimatedOutputTokens: Math.max(
+                  Math.ceil(writtenTokens),
+                  startedUsage ? estimateOutputByTime(startedAt, params) : 0,
+                ),
               }),
         );
       };
@@ -106,15 +119,22 @@ export function meterCalls(
       abortSignal?.addEventListener("abort", countCutOff, { once: true });
 
       try {
-        const result = await doStream();
+        const result = await model.doStream({
+          ...params,
+          includeRawChunks: true,
+        });
         const reader = result.stream.getReader();
         return {
           ...result,
           stream: new ReadableStream<StreamPart>({
             pull: async (controller) => {
               try {
-                const { done, value } = await reader.read();
-                if (done) {
+                let { done, value } = await reader.read();
+                while (value?.type === "raw") {
+                  startedUsage ??= getStartedUsage(value.rawValue) ?? undefined;
+                  ({ done, value } = await reader.read());
+                }
+                if (done || !value) {
                   await count();
                   controller.close();
                   return;
@@ -135,6 +155,7 @@ export function meterCalls(
           }),
         };
       } catch (error) {
+        if (isServicePaused(error)) budget.pause();
         await count(undefined, wasRefused(toError(error)));
         throw error;
       }

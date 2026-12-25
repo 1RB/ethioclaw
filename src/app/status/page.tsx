@@ -38,7 +38,7 @@ export default async function StatusPage() {
           <StatusRow
             name="AI models"
             description="Generates the assistant's replies"
-            service={services.fireworks}
+            service={services.models}
           />
           <StatusRow
             name="Database"

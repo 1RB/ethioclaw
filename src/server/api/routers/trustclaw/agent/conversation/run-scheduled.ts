@@ -154,17 +154,34 @@ export async function runScheduled({
   }
   const hasFinished = recorder.hasFinished(MAX_STEPS);
   const { reached } = budget;
+  // Before the first word, which is when the provider turned out to answer nobody.
+  const isSkipped = reached === "paused" && !recorder.hasStarted;
   const isLimited = reached !== null && !hasFailed && !hasFinished;
   if (isLimited) recorder.addLimitNotice(getLimitEnding(reached, timezone));
   const isDone = isLimited || (!hasFailed && hasFinished);
   const status = hasTimedOut ? "stopped" : isDone ? "complete" : "failed";
   const closed = await recorder.close(status, async (tx) => {
+    if (isSkipped) {
+      await tx.message.update({
+        where: { id: replyId },
+        data: { replacedAt: new Date(), runId: null },
+      });
+      return { queued: false };
+    }
     await tx.message.update({
       where: { id: replyId },
       data: { createdAt: await getNextCreatedAt(tx, instanceId) },
     });
     return continueAfterApprovals(tx, { instanceId, target: { replyId } });
   });
+  if (isSkipped) {
+    const noteId = await storeSkippedNote({
+      instanceId,
+      limit: "paused",
+      timezone,
+    });
+    return { type: "skipped", noteId };
+  }
   const usage = recorder.steps.at(-1)?.usage;
   return {
     type: "ran",

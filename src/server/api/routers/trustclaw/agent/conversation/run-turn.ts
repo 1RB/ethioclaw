@@ -236,8 +236,13 @@ export async function runTurn({
     // Another run can use up the rest between two steps of this one.
     if (reached && !recorder.hasFinished(MAX_STEPS)) control.end("limit");
     if (reached && control.ending === "limit") {
+      // The pause is known only once a call was refused.
+      isRepeated =
+        !recorder.hasStarted &&
+        !isAsked &&
+        (await isRepeatedNotice(instanceId, turn.createdAt));
       recorder.addLimitNotice(
-        (recorder.hasStarted ? getLimitEnding : getLimitReply)(
+        (recorder.hasStarted || !isAsked ? getLimitEnding : getLimitReply)(
           reached,
           instance.user.timezone,
         ),

@@ -22,7 +22,7 @@ Thanks for wanting to help! Whether you're fixing a bug, building a new feature,
    cp .env.example .env
    ```
 
-   Fill in `DATABASE_URL` (Postgres + pgvector), `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), and `COMPOSIO_API_KEY` (free at [Composio](https://dashboard.composio.dev/login?next=%2F~%2Fproject%2Fsettings%2Fapi-keys&flow=developer)).
+   Fill in `DATABASE_URL` (Postgres + pgvector), `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `ANTHROPIC_API_KEY` ([Claude Console](https://platform.claude.com)), and `COMPOSIO_API_KEY` (free at [Composio](https://dashboard.composio.dev/login?next=%2F~%2Fproject%2Fsettings%2Fapi-keys&flow=developer)).
 
 4. **Apply the schema and run the dev server:**
 

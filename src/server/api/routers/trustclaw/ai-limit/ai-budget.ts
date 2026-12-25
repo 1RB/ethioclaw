@@ -1,3 +1,4 @@
+import { env } from "~/env";
 import { addUsage } from "./add-usage";
 import { AiLimitError } from "./ai-limit-error";
 import type { AiUsageRow } from "./ai-usage.schema";
@@ -17,6 +18,8 @@ export class AiBudget {
   /** What couldn't be saved. The next write takes it along. */
   private unsavedMicros = 0;
   private readonly saving = new Set<Promise<void>>();
+  /** Without a key there is nobody to ask. */
+  private isPaused = !env.ANTHROPIC_API_KEY;
   private runningCalls = 0;
   /** Calls that wait for another one to end. */
   private readonly waiting: (() => void)[] = [];
@@ -25,10 +28,16 @@ export class AiBudget {
 
   /** The limit that is reached as far as is known. */
   get reached(): AiLimit | null {
+    if (this.isPaused) return "paused";
     // A count from before midnight says nothing about today.
     return this.usage?.day === getUsageDay()
       ? getReachedLimit(this.usage)
       : null;
+  }
+
+  /** The provider refuses every call, so this run makes no more of them. */
+  pause(): void {
+    this.isPaused = true;
   }
 
   /** Asks the database, since other runs count too. */
@@ -44,8 +53,8 @@ export class AiBudget {
     else await new Promise<void>((resolve) => this.waiting.push(resolve));
     try {
       signal?.throwIfAborted();
-      const limit =
-        this.usage?.day === getUsageDay() ? this.reached : await this.check();
+      const isKnown = this.isPaused || this.usage?.day === getUsageDay();
+      const limit = isKnown ? this.reached : await this.check();
       if (limit) throw new AiLimitError();
     } catch (error) {
       this.letNextStart();

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Roll your Fireworks API key end-to-end:
+ * Roll your Claude API key end-to-end:
  *   update .env → test the key → push to Vercel → deploy
  *
  * Usage:
@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const ENV_PATH = path.resolve(process.cwd(), ".env");
-const FIREWORKS_MODELS_URL = "https://api.fireworks.ai/inference/v1/models";
+const ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages";
 
 function readEnv(): string {
   if (!fs.existsSync(ENV_PATH)) {
@@ -54,8 +54,19 @@ async function testKey(key: string): Promise<{
 }> {
   const start = Date.now();
   try {
-    const res = await fetch(FIREWORKS_MODELS_URL, {
-      headers: { Authorization: `Bearer ${key}` },
+    const res = await fetch(ANTHROPIC_MESSAGES_URL, {
+      // A real request, since only that shows whether there is credit.
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model: "claude-haiku-5-5",
+        max_tokens: 1,
+        messages: [{ role: "user", content: "Hi" }],
+      }),
     });
     const latencyMs = Date.now() - start;
     let body: unknown;
@@ -86,7 +97,7 @@ function printResult(result: Awaited<ReturnType<typeof testKey>>) {
   const icon = result.ok ? "\u2713" : "\u2717";
   const color = result.ok ? "" : ""; // no colors, keep it clean
   console.log(
-    `  ${icon} Fireworks responded ${result.status} ${result.statusText} (${result.latencyMs}ms)`
+    `  ${icon} The Claude API responded ${result.status} ${result.statusText} (${result.latencyMs}ms)`,
   );
   if (!result.ok && result.body) {
     const msg = (result.body as Record<string, unknown>)?.error || result.body;
@@ -98,16 +109,16 @@ function pushToVercel(key: string) {
   console.log("  \u2192 Pushing to Vercel env...");
   try {
     execSync(
-      `echo "${key}" | npx vercel env add FIREWORKS_API_KEY production --yes`,
+      `echo "${key}" | npx vercel env add ANTHROPIC_API_KEY production --yes`,
       {
         stdio: "pipe",
         cwd: process.cwd(),
-      }
+      },
     );
     console.log("  \u2713 Vercel env updated");
   } catch (err) {
     console.error("  \u2717 Failed to push to Vercel:", String(err));
-    console.log("    Run manually:  vercel env add FIREWORKS_API_KEY");
+    console.log("    Run manually:  vercel env add ANTHROPIC_API_KEY");
     process.exit(1);
   }
 }
@@ -130,10 +141,10 @@ async function main() {
 
   if (cmd === "test" || cmd === "--test") {
     const env = readEnv();
-    const match = env.match(/^FIREWORKS_API_KEY=(.+)$/m);
+    const match = env.match(/^ANTHROPIC_API_KEY=(.+)$/m);
     const current = match?.[1]?.trim();
     if (!current) {
-      console.error("\n  \u2717 FIREWORKS_API_KEY not found in .env\n");
+      console.error("\n  \u2717 ANTHROPIC_API_KEY not found in .env\n");
       process.exit(1);
     }
     console.log(`\n  Testing current key: ${mask(current)}`);
@@ -146,7 +157,7 @@ async function main() {
   const newKey = args.find((a) => !a.startsWith("-"));
   if (!newKey) {
     console.log(`
-  Fireworks key roll
+  Claude key roll
 
   Usage:
     pnpm key:roll <new-key>           update .env, test, push to Vercel, deploy
@@ -154,27 +165,29 @@ async function main() {
     pnpm key:test                     test current key in .env
 
   Example:
-    pnpm key:roll fw_xxxxxxxxxx
+    pnpm key:roll sk-ant-xxxxxxxxxx
 `);
     process.exit(0);
   }
 
   const localOnly = args.includes("--local") || args.includes("-l");
 
-  console.log(`\n  Rolling Fireworks key...`);
+  console.log(`\n  Rolling Claude key...`);
   console.log(`  New key: ${mask(newKey)}`);
 
   // 1. Update .env
-  updateEnv("FIREWORKS_API_KEY", newKey);
+  updateEnv("ANTHROPIC_API_KEY", newKey);
   console.log(`  \u2713 .env updated`);
 
   // 2. Test key
-  console.log(`  \u2192 Testing against ${FIREWORKS_MODELS_URL}...`);
+  console.log(`  \u2192 Testing against ${ANTHROPIC_MESSAGES_URL}...`);
   const result = await testKey(newKey);
   printResult(result);
 
   if (!result.ok) {
-    console.error("\n  \u2717 Key test failed. .env was updated but not deployed.\n");
+    console.error(
+      "\n  \u2717 Key test failed. .env was updated but not deployed.\n",
+    );
     console.log("  Fix the key and re-run.");
     process.exit(1);
   }

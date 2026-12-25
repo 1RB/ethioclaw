@@ -1,7 +1,7 @@
 // Adapted from pi-mono: packages/coding-agent/src/core/compaction/compaction.ts:376-438 (cut point algorithm)
 // Adaptive chunking / staged summarization from openclaw: src/agents/compaction.ts:110-129, 244-305
 // Fallback chain from openclaw: src/agents/compaction.ts:176-242, without its last step
-import { generateText } from "ai";
+import { generateText, type FinishReason } from "ai";
 import { db } from "~/server/clients/db";
 import { resolveModel } from "~/server/clients/ai-model";
 import type { AiBudget } from "../../ai-limit/ai-budget";
@@ -43,6 +43,8 @@ interface CompactionResult {
 
 const ADAPTIVE_CHUNK_THRESHOLD = 100_000;
 const LARGE_TOOL_RESULT_THRESHOLD = 10_000;
+/** What the model thinks counts too, and a summary that is cut off is of no use. */
+const MAX_SUMMARY_TOKENS = 16_000;
 
 /**
  * The index of the first row to keep. Only whole rows are cut off, since a row
@@ -65,9 +67,17 @@ export function findCutPoint(
   return oldestKept;
 }
 
-/** Without a text there is nothing that could stand for the messages. */
-function requireText(text: string): string {
-  if (!text.trim()) throw new Error("The model returned no summary");
+/** Only a whole text can stand for the messages. */
+function requireText({
+  text,
+  finishReason,
+}: {
+  text: string;
+  finishReason: FinishReason;
+}): string {
+  if (!text.trim() || finishReason !== "stop") {
+    throw new Error(`The model returned no whole summary: ${finishReason}`);
+  }
   return text;
 }
 
@@ -95,10 +105,10 @@ async function summarize(
     model,
     system: COMPACTION_SYSTEM_PROMPT,
     messages: [{ role: "user", content: prompt }],
-    maxOutputTokens: 4_000,
+    maxOutputTokens: MAX_SUMMARY_TOKENS,
   });
 
-  return requireText(result.text);
+  return requireText(result);
 }
 
 async function stagedSummarize(
@@ -138,10 +148,10 @@ async function stagedSummarize(
         content: `<summary-1>\n${firstSummary}\n</summary-1>\n\n<summary-2>\n${secondSummary}\n</summary-2>\n\n${MERGE_SUMMARIES_PROMPT}`,
       },
     ],
-    maxOutputTokens: 4_000,
+    maxOutputTokens: MAX_SUMMARY_TOKENS,
   });
 
-  return requireText(mergeResult.text);
+  return requireText(mergeResult);
 }
 
 function stripLargeToolResults(
