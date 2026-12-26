@@ -1,31 +1,13 @@
 import Link from "next/link";
-import {
-  Activity,
-  Blocks,
-  Brain,
-  CalendarClock,
-  ChevronRight,
-  LayoutGrid,
-  Settings,
-  Users,
-} from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { PAGES, SETTINGS_PAGE } from "../shell/destinations";
 import { GroupedList } from "../shell/grouped-list";
-
-const LINKS = [
-  { href: "/dashboard/info/panels", label: "Panels", icon: LayoutGrid },
-  { href: "/dashboard/activity", label: "Activity", icon: Activity },
-  { href: "/dashboard/automations", label: "Automations", icon: CalendarClock },
-  { href: "/dashboard/memory", label: "Memory", icon: Brain },
-  { href: "/dashboard/crew", label: "Crew", icon: Users },
-  { href: "/dashboard/toolkits", label: "Apps", icon: Blocks },
-  { href: "/dashboard/settings", label: "Settings", icon: Settings },
-] as const;
 
 export function InfoLinks() {
   return (
     <nav aria-label="Everything else">
       <GroupedList>
-        {LINKS.map(({ href, label, icon: Icon }) => (
+        {[...PAGES, SETTINGS_PAGE].map(({ href, label, icon: Icon }) => (
           <li key={href}>
             <Link
               href={href}

@@ -33,9 +33,10 @@ export function PrivateField({
       >
         {label}
         {site && (
-          <strong className="text-foreground block font-medium break-words">
-            Goes to {site}
-          </strong>
+          <>
+            {" for "}
+            <span className="text-foreground break-words">{site}</span>
+          </>
         )}
       </label>
       {options ? (
@@ -58,7 +59,7 @@ export function PrivateField({
           type={picker ?? (kind === "other" ? "text" : "password")}
           value={value}
           disabled={isDisabled}
-          placeholder={isSaved ? "Use the saved password" : undefined}
+          placeholder={isSaved ? "Saved" : undefined}
           autoComplete={autofill ?? "off"}
           autoCapitalize="none"
           autoCorrect="off"

@@ -1,4 +1,7 @@
+import { useEffect, useRef } from "react";
+import { UserRound } from "lucide-react";
 import type { RouterOutputs } from "~/clients/trpc";
+import { AgentMark } from "~/components/core/agent-mark";
 import { formatHitDate } from "./format-hit-date";
 import { markMatches } from "./mark-matches";
 
@@ -12,32 +15,51 @@ interface SearchHitProps {
 }
 
 export function SearchHit({ hit, query, isCurrent, onPick }: SearchHitProps) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const isMine = hit.role === "user";
+
+  // The keys can lead to one that is further down
+  useEffect(() => {
+    if (isCurrent) ref.current?.scrollIntoView({ block: "nearest" });
+  }, [isCurrent]);
+
   return (
     <button
+      ref={ref}
       type="button"
       aria-current={isCurrent || undefined}
       onClick={onPick}
-      className="hover:bg-accent active:bg-accent aria-current:bg-accent focus-visible:ring-ring rounded-control flex min-h-15 w-full flex-col justify-center px-3 py-2 text-left transition-colors duration-100 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+      className="hover:bg-accent active:bg-accent aria-current:bg-accent focus-visible:ring-ring flex min-h-17 w-full scroll-my-2 items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors duration-100 outline-none focus-visible:ring-2 focus-visible:ring-inset"
     >
-      <span className="text-muted-foreground text-detail flex w-full justify-between gap-3">
-        <span>{hit.role === "user" ? "You" : "Assistant"}</span>
-        <span>{formatHitDate(hit.at)}</span>
+      <span
+        aria-hidden
+        className={`flex size-9 shrink-0 items-center justify-center rounded-full ${isMine ? "border-border bg-background text-foreground border" : "bg-primary text-primary-foreground"}`}
+      >
+        {isMine ? <UserRound className="size-4.5" /> : <AgentMark size={18} />}
       </span>
-      <span className="text-row w-full truncate">
-        {markMatches(hit.snippet, query).map(({ text, start, isMatch }) =>
-          isMatch ? (
-            <mark
-              key={start}
-              className="text-foreground bg-transparent font-semibold"
-            >
-              {text}
-            </mark>
-          ) : (
-            <span key={start} className="text-muted-foreground">
-              {text}
-            </span>
-          ),
-        )}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="text-row font-medium">
+            {isMine ? "You" : "Assistant"}
+          </span>
+          <span className="text-muted-foreground text-detail shrink-0">
+            {formatHitDate(hit.at)}
+          </span>
+        </span>
+        <span className="text-muted-foreground text-row line-clamp-2 break-words">
+          {markMatches(hit.snippet, query).map(({ text, start, isMatch }) =>
+            isMatch ? (
+              <mark
+                key={start}
+                className="bg-signal/15 text-foreground rounded-[4px] font-medium"
+              >
+                {text}
+              </mark>
+            ) : (
+              <span key={start}>{text}</span>
+            ),
+          )}
+        </span>
       </span>
     </button>
   );

@@ -25,12 +25,15 @@ git archive --format=tar.gz HEAD | ssh "$host" '
   mkdir ~/ethioclaw-worker.next
   tar xzf - -C ~/ethioclaw-worker.next
   cp -p worker/worker.env ~/ethioclaw-worker.next/worker/worker.env
+  # First, so that a build that fails leaves everything as it was. The older
+  # builder, since the newer one refuses host networking without extra rights.
+  (cd ~/ethioclaw-worker.next/worker &&
+    DOCKER_BUILDKIT=0 docker compose --env-file worker.env build)
   cd ~
   rm -rf ethioclaw-worker.old
   mv ethioclaw-worker ethioclaw-worker.old
   mv ethioclaw-worker.next ethioclaw-worker
   cd ethioclaw-worker/worker
-  docker compose --env-file worker.env build
   docker compose --env-file worker.env up -d --remove-orphans
   # Compose only sees the name of this file, not that it changed.
   cmp -s browser/seccomp.json ~/ethioclaw-worker.old/worker/browser/seccomp.json ||

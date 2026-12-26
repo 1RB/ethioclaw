@@ -22,13 +22,19 @@ export function Header({ assistantName }: { assistantName: string }) {
   const waiting = useConversation(({ pending }) => pending.length);
   const status = isOnline ? (label ?? "AI assistant") : "Offline";
 
+  const isSearching = useComposerUi((state) => state.isSearchOpen);
+
   const capsuleRef = useWidthGlide<HTMLButtonElement>(
     `${assistantName} ${status}`,
   );
 
   return (
     <ChatHeader
-      className="absolute inset-x-0 top-0 z-20"
+      className={cn(
+        "absolute inset-x-0 top-0 z-20",
+        // The search field floats in its place there, and is see-through
+        isSearching && "max-lg:invisible",
+      )}
       actions={
         <>
           <Button
@@ -37,7 +43,7 @@ export function Header({ assistantName }: { assistantName: string }) {
             aria-label="Search messages"
             title="Search messages"
             onClick={() => useComposerUi.setState({ isSearchOpen: true })}
-            className={HEADER_BUTTON}
+            className={cn(HEADER_BUTTON, "lg:hidden")}
           >
             <Search />
           </Button>

@@ -46,7 +46,11 @@ export const fillInput = z.object({
   submitRef: ref
     .optional()
     .describe("The button that sends the form, to press it right after"),
-  thought,
+  thought: z
+    .string()
+    .describe(
+      'Why this is needed, in one short plain sentence the user reads first, such as "Sign in to see your latest bill"',
+    ),
 });
 
 /** What the user types on the card, or saved before. The model never gets it. */

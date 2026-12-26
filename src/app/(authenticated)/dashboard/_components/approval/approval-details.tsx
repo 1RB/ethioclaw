@@ -10,10 +10,19 @@ import type { CardField } from "./get-card-calls";
 interface ApprovalDetailsProps {
   label: string;
   fields: CardField[];
+  /** The closed row says no more than its label. */
+  isQuiet?: boolean;
+  /** Below them, such as a button to change them. */
+  children?: React.ReactNode;
 }
 
 /** The rest of the payload. The closed row names what is in it. */
-export function ApprovalDetails({ label, fields }: ApprovalDetailsProps) {
+export function ApprovalDetails({
+  label,
+  fields,
+  isQuiet,
+  children,
+}: ApprovalDetailsProps) {
   if (fields.length === 0) return null;
 
   return (
@@ -24,9 +33,11 @@ export function ApprovalDetails({ label, fields }: ApprovalDetailsProps) {
           className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90"
         />
         <span className="shrink-0 font-medium">{label}</span>
-        <span className="min-w-0 truncate group-data-[state=open]:hidden">
-          {fields.map((field) => field.label).join(", ")}
-        </span>
+        {!isQuiet && (
+          <span className="min-w-0 truncate group-data-[state=open]:hidden">
+            {fields.map((field) => field.label).join(", ")}
+          </span>
+        )}
       </CollapsibleTrigger>
       <CollapsibleContent>
         <dl className="space-y-2.5 pt-1 pb-2">
@@ -34,6 +45,7 @@ export function ApprovalDetails({ label, fields }: ApprovalDetailsProps) {
             <ApprovalField key={`${i}-${field.label}`} {...field} />
           ))}
         </dl>
+        {children}
       </CollapsibleContent>
     </Collapsible>
   );

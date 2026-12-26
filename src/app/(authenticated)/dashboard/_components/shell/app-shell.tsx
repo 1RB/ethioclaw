@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { useMediaQuery } from "~/components/core/use-media-query";
 import { cn } from "~/lib/utils";
 import { Info } from "../info/info";
-import { saveInfoClosed } from "./info-preference";
 import { KeyboardShell } from "./keyboard-shell";
 import { LeavingScreen } from "./leaving-screen";
 import { INFO_PATH, THREAD_PATH } from "./screens";
 import { ShellContext, type Shell } from "./shell-context";
+import { INFO_CLOSED_COOKIE, saveShellPreference } from "./shell-preferences";
+import { Sidebar } from "./sidebar";
 import { useScreenFocus } from "./use-screen-focus";
 import { useScreenStack } from "./use-screen-stack";
 
@@ -21,6 +22,8 @@ interface AppShellProps {
   conversation: React.ReactNode;
   /** The person closed the side pane before. */
   initialInfoClosed: boolean;
+  /** They made the sidebar small before. */
+  initialSidebarSmall: boolean;
   /** See `getDailyCheck`. */
   dailyCheck: string | null;
   children: React.ReactNode;
@@ -28,12 +31,13 @@ interface AppShellProps {
 
 /**
  * The thread stays mounted under everything else. On phones Info and the pages
- * slide over it, from 1024px they open beside it. Info itself stays mounted
+ * slide over it. From 1024px they open beside it, and the sidebar leads to them. Info itself stays mounted
  * under the pages, so going back finds it as it was.
  */
 export function AppShell({
   conversation,
   initialInfoClosed,
+  initialSidebarSmall,
   dailyCheck,
   children,
 }: AppShellProps) {
@@ -89,7 +93,7 @@ export function AppShell({
   const shell = useMemo<Shell>(() => {
     const rememberClosed = (isClosed: boolean) => {
       setIsInfoClosed(isClosed);
-      saveInfoClosed(isClosed);
+      saveShellPreference(INFO_CLOSED_COOKIE, isClosed);
     };
     return {
       isPaneOpen,
@@ -120,6 +124,7 @@ export function AppShell({
     <ShellContext value={shell}>
       <KeyboardShell>
         <div className="relative flex h-full overflow-clip">
+          <Sidebar initialSmall={initialSidebarSmall} />
           <main
             ref={mainRef}
             inert={isThreadCovered}

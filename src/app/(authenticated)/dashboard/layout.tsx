@@ -12,7 +12,10 @@ import { ConversationSkeleton } from "./_components/conversation/conversation.sk
 import { AppShell } from "./_components/shell/app-shell";
 import { StartAgain } from "./_components/start-again";
 import { getDailyCheck } from "./automations/_components/get-daily-check";
-import { INFO_CLOSED_COOKIE } from "./_components/shell/info-preference";
+import {
+  INFO_CLOSED_COOKIE,
+  SIDEBAR_SMALL_COOKIE,
+} from "./_components/shell/shell-preferences";
 
 const NEW_FOR_MINUTES = 10;
 
@@ -58,6 +61,9 @@ export default async function DashboardLayout({
             cookieStore.get(INFO_CLOSED_COOKIE)?.value,
             existing?.createdAt,
           )}
+          initialSidebarSmall={
+            cookieStore.get(SIDEBAR_SMALL_COOKIE)?.value === "1"
+          }
           dailyCheck={getDailyCheck()}
           conversation={
             <ErrorBoundary>

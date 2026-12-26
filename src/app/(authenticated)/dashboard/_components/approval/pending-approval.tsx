@@ -11,8 +11,10 @@ import { describeEditedCall } from "~/server/api/routers/trustclaw/agent/approva
 import { useCardDrafts } from "../conversation/store/use-card-drafts";
 import { ApprovalButtons } from "./approval-buttons";
 import { ApprovalCalls } from "./approval-calls";
+import { ApprovalDetails } from "./approval-details";
 import { ApprovalEditor } from "./approval-editor";
 import { ApprovalHeader } from "./approval-header";
+import { getOnlySite } from "./describe-sites";
 import { describeVerb } from "./describe-verb";
 import { editInput } from "./edit-input";
 import { getCardCalls } from "./get-card-calls";
@@ -51,7 +53,7 @@ export function PendingApproval({
   const fieldsRef = useRef<HTMLDivElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
   const [isEditing, setIsEditing] = useState(false);
-  const usesSheet = useMediaQuery("(width < 64rem), (pointer: coarse)");
+  const isCramped = useMediaQuery("(width < 64rem), (pointer: coarse)");
   const edits = useCardDrafts(({ drafts }) => drafts[id]) ?? NO_EDITS;
   const { setDraft, clearDraft } = useCardDrafts.getState();
   const { decide, deciding } = useDecideApproval({ id, inputHash, onDecided });
@@ -67,6 +69,20 @@ export function PendingApproval({
   );
   const privateValues = usePrivateValues(privateInputs, savedOrigins);
   const { isMissing, secrets, shouldRemember } = privateValues;
+  const isPrivate = privateInputs.length > 0;
+  // Beside the card, so that what is still to be typed there stays in sight
+  const usesSheet = isCramped || isPrivate;
+  const isInPlace = isEditing && !usesSheet;
+  const verb = isPrivate ? "Continue" : describeVerb(slugs, calls.length);
+  // One tap away: the card itself only asks for what is missing
+  const otherFields = calls.flatMap(({ fields, details }) =>
+    [...fields, ...details].filter(
+      ({ leaves }) =>
+        !privateInputs.some(({ field }) =>
+          leaves.some(({ key }) => key.join() === `fields,${field},value`),
+        ),
+    ),
+  );
   // A changed text may leave the assistant's sentence behind
   const title =
     edits.length > 0 ? describeEditedCall(slugs, editedInput) : approval.title;
@@ -103,7 +119,7 @@ export function PendingApproval({
       disabled={deciding !== null || isMissing}
       onClick={() => handleDecide("approve")}
     >
-      <span className="truncate">{describeVerb(slugs, calls.length)}</span>
+      <span className="truncate">{verb}</span>
     </Button>
   );
   const cancelButton = (
@@ -123,35 +139,57 @@ export function PendingApproval({
         app={app}
         title={title}
         isEdited={wasEdited || edits.length > 0}
+        site={getOnlySite(privateInputs) ?? undefined}
       />
       <div ref={fieldsRef} className="mt-4">
-        {isEditing && !usesSheet ? editor : <ApprovalCalls calls={calls} />}
+        {isInPlace ? (
+          editor
+        ) : isPrivate ? (
+          <PrivateFields
+            inputs={privateInputs}
+            values={privateValues}
+            isDisabled={deciding !== null}
+          />
+        ) : (
+          <ApprovalCalls calls={calls} />
+        )}
       </div>
-      {privateInputs.length > 0 && (
-        <PrivateFields
-          inputs={privateInputs}
-          values={privateValues}
-          isDisabled={deciding !== null}
-        />
-      )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {isEditing && !usesSheet ? (
+        {isInPlace ? (
           <>
             {cancelButton}
             {approveButton}
           </>
         ) : (
           <ApprovalButtons
-            verb={describeVerb(slugs, calls.length)}
+            verb={verb}
             deciding={deciding}
             isIncomplete={isMissing}
             onApprove={() => handleDecide("approve")}
             onSkip={() => handleDecide("deny")}
-            onEdit={isEditable ? handleEdit : undefined}
+            onEdit={isEditable && !isPrivate ? handleEdit : undefined}
             editRef={editRef}
           />
         )}
       </div>
+      {isPrivate && (
+        <div className="mt-1 -mb-2">
+          <ApprovalDetails label="Details" fields={otherFields} isQuiet>
+            {isEditable && (
+              <Button
+                ref={editRef}
+                variant="outline"
+                size="touch"
+                className="mb-2 shadow-none"
+                disabled={deciding !== null}
+                onClick={handleEdit}
+              >
+                Edit
+              </Button>
+            )}
+          </ApprovalDetails>
+        </div>
+      )}
       {usesSheet && (
         // Swiping it away keeps the changes, only Cancel drops them
         <ResponsiveSheet
@@ -162,7 +200,17 @@ export function PendingApproval({
           footer={
             <div className="flex w-full gap-2">
               {cancelButton}
-              {approveButton}
+              {isPrivate ? (
+                <Button
+                  size="touch"
+                  className="min-w-0 flex-1"
+                  onClick={() => setIsEditing(false)}
+                >
+                  Done
+                </Button>
+              ) : (
+                approveButton
+              )}
             </div>
           }
         >

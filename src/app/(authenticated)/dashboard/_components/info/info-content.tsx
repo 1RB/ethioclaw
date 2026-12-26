@@ -67,8 +67,11 @@ export function InfoContent({ dailyCheck }: { dailyCheck: string | null }) {
             onRetry={() => void refetch()}
           />
         )}
-        <InfoLinks />
-        <LogOutButton />
+        {/* Wide screens have these in the sidebar */}
+        <div className="space-y-7 lg:hidden">
+          <InfoLinks />
+          <LogOutButton />
+        </div>
       </div>
     </PageFrame>
   );
