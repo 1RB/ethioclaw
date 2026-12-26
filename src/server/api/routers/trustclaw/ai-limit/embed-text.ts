@@ -1,4 +1,4 @@
-import { embed } from "ai";
+import { createEmbedding } from "~/server/clients/embedding-model";
 import type { AiBudget } from "./ai-budget";
 import { estimateTokens } from "./call-cost";
 import { EMBEDDING_PRICE } from "./model-prices";
@@ -12,13 +12,9 @@ export async function embedText(
   text: string,
   budget: AiBudget,
 ): Promise<string> {
-  const { embedding, usage } = await embed({
-    model: "openai/text-embedding-3-large",
-    value: text,
-    providerOptions: { openai: { dimensions: 1024 } },
-  });
+  const { embedding, tokens: counted } = await createEmbedding(text);
   // Not every provider says how many tokens it was.
-  const tokens = usage.tokens || estimateTokens(text);
+  const tokens = counted || estimateTokens(text);
   await budget.add(Math.ceil(tokens * EMBEDDING_PRICE));
   return `[${embedding.join(",")}]`;
 }

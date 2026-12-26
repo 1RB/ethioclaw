@@ -13,7 +13,8 @@ export const env = createEnv({
     // Composio API (global key)
     COMPOSIO_API_KEY: z.string(),
 
-    // Claude API. Without it the assistant says that it is paused
+    // Claude API. Without it the assistant says that it is paused. Never on the
+    // worker, which asks Claude through this app
     ANTHROPIC_API_KEY: z.string().optional(),
 
     // What model calls may cost in a day (UTC), in estimated US dollars

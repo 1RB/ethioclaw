@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "src/app/api/worker/claude/messages/route.ts": {
+      "supportsCancellation": true
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/trustclaw",

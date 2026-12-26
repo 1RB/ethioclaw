@@ -7,9 +7,28 @@ import { env } from "~/env";
 import { getUsedModel } from "~/server/api/routers/trustclaw/allowed-models.schema";
 import type { AiBudget } from "~/server/api/routers/trustclaw/ai-limit/ai-budget";
 import { meterCalls } from "~/server/api/routers/trustclaw/ai-limit/meter-calls";
+import { leaveOutPhotos } from "./leave-out-photos";
 import { validToolInputs } from "./valid-tool-inputs";
 
-const anthropicProvider = createAnthropic({ apiKey: env.ANTHROPIC_API_KEY });
+/** Vercel refuses requests over 4.5 MB. */
+const MAX_BODY_BYTES = 4_300_000;
+
+/** The worker has no key: its calls go through the app, which adds it. */
+const anthropicProvider =
+  env.IS_WORKER === "true"
+    ? createAnthropic({
+        baseURL: new URL("/api/worker/claude", env.NEXT_PUBLIC_APP_URL).href,
+        authToken: env.CRON_SECRET,
+        fetch: (url, init) =>
+          fetch(url, {
+            ...init,
+            body:
+              typeof init?.body === "string"
+                ? leaveOutPhotos(init.body, MAX_BODY_BYTES)
+                : init?.body,
+          }),
+      })
+    : createAnthropic({ apiKey: env.ANTHROPIC_API_KEY });
 
 /** So that one answer can't use up a day. It includes what the model thinks. */
 const MAX_OUTPUT_TOKENS = 16_000;

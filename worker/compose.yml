@@ -21,6 +21,8 @@ services:
       BROWSER_WS_URL: ws://browser:3000/
       # Only for the server that isn't the worker.
       WORKER_URL: ""
+      # Never on this server: it asks Claude through the app.
+      ANTHROPIC_API_KEY: ""
     # Only nginx on this server reaches it.
     ports: ["127.0.0.1:${WORKER_PORT:-3410}:3000"]
     networks: [default, browser]

@@ -96,7 +96,7 @@ There is one thread, at `/dashboard`. Everything else (Info and the pages behind
 
 ### Worker
 
-Vercel caps a run at 4 minutes. With `WORKER_URL` set, runs go to the same app on a server of our own (`IS_WORKER=true`), which also has the browser. Everything that starts a run goes through `dispatchRun`, `runUntilDone` or `dispatchJobs`, never `startRun` directly. See `worker/README.md`.
+Vercel caps a run at 4 minutes. With `WORKER_URL` set, runs go to the same app on a server of our own (`IS_WORKER=true`), which also has the browser. Everything that starts a run goes through `dispatchRun`, `runUntilDone` or `dispatchJobs`, never `startRun` directly. The worker never holds the Claude key: `ai-model.ts` and `embedding-model.ts` ask through `/api/worker/claude` and `/api/worker/embed` on Vercel. See `worker/README.md`.
 
 ## Principles
 

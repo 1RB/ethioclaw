@@ -16,7 +16,7 @@ If the worker doesn't answer within 5 seconds, Vercel does the run itself, with 
 
 | Service | What it does |
 |---|---|
-| `worker` | The app. nginx passes on three addresses only, and all of them ask for `CRON_SECRET` |
+| `worker` | The app. It has no Claude key: its model calls and embeddings go through `/api/worker/claude` and `/api/worker/embed` on Vercel, which add it. nginx passes on three addresses only, and all of them ask for `CRON_SECRET` |
 | `tick` | Looks for due tasks every minute, so reminders come on time |
 | `browser` | Chromium in its sandbox. Each conversation or scheduled run gets a fresh profile that is thrown away after 20 minutes without use |
 | `egress` | The browser's only way out. It refuses private addresses and this server's own |
@@ -28,7 +28,7 @@ You need Docker with the compose plugin, nginx, about 4 GB of free memory and 8 
 1. **Address:** add an A record such as `worker.claw.et` that points to the server.
 2. **nginx:** copy `nginx.conf.example` to `/etc/nginx/sites-available/ethioclaw-worker.conf`, link it into `sites-enabled`, run `sudo nginx -t && sudo systemctl reload nginx`, then `sudo certbot --nginx -d worker.claw.et`.
 3. **Files:** `worker/deploy.sh <ssh host>` sends the code. The first time, it stops and asks for `worker.env`.
-4. **Keys:** on the server, `cd ~/ethioclaw-worker/worker && cp worker.env.example worker.env && chmod 600 worker.env`, and fill it in. `CRON_SECRET`, `DATABASE_URL` and `BETTER_AUTH_SECRET` (saved logins are encrypted with it) must be the same as on Vercel.
+4. **Keys:** on the server, `cd ~/ethioclaw-worker/worker && cp worker.env.example worker.env && chmod 600 worker.env`, and fill it in. `CRON_SECRET`, `DATABASE_URL` and `BETTER_AUTH_SECRET` (saved logins are encrypted with it) must be the same as on Vercel. The Claude API key stays on Vercel, so don't add it.
 5. **Firewall:** if the server's nftables rules drop forwarded traffic (`grep -A5 'chain forward' /etc/nftables.conf`), containers can't reach anything. `sudo worker/firewall.sh show` prints what is missing and `sudo worker/firewall.sh apply` adds it, for EthioClaw's two networks alone. It also keeps the browser away from the server's own ports, so run it in any case where nftables has an `inet filter` table.
 6. **Start:** run `worker/deploy.sh <ssh host>` again.
 7. **Vercel:** set `WORKER_URL=https://worker.claw.et` and redeploy. To go back, remove it and redeploy.
