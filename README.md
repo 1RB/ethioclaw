@@ -34,7 +34,7 @@ That's it. The CLI handles the entire flow.
 
 - A [Claude API key](https://platform.claude.com), added to the project as `ANTHROPIC_API_KEY`. Until then the assistant says that it is paused. `DEPLOY.md` shows how to pay for it with the credits of a Max or Ultra plan
 
-Embeddings, for memory, go through Vercel AI Gateway and need no key.
+- For memory that is found by its meaning, a free [Cloudflare](https://dash.cloudflare.com) account: add `CLOUDFLARE_ACCOUNT_ID` and a Workers AI token as `CLOUDFLARE_AI_TOKEN`. Without them memories are found by their words
 
 ---
 
@@ -99,8 +99,8 @@ The design choices:
                     │            │                              │
                     │   ┌────────┼─────────┬──────────┐        │
                     │   ▼        ▼         ▼          ▼        │
-                    │ Postgres  Redis  AI Gateway  Composio    │
-                    │ (pgvector)      (LLM + emb.)             │
+                    │ Postgres  Redis  Workers AI  Composio    │
+                    │ (pgvector)      (embeddings)             │
                     └──────────────────────────────────────────┘
 ```
 
@@ -110,7 +110,7 @@ The design choices:
 - [tRPC](https://trpc.io) for all backend logic
 - [Better Auth](https://www.better-auth.com/) (email and password)
 - [Prisma](https://prisma.io) + Postgres + [pgvector](https://github.com/pgvector/pgvector)
-- [Vercel AI SDK](https://sdk.vercel.ai) + AI Gateway (LLM + embeddings)
+- [Vercel AI SDK](https://sdk.vercel.ai), with Claude, and [bge-m3](https://developers.cloudflare.com/workers-ai/models/bge-m3/) on Cloudflare Workers AI for embeddings
 - [Composio SDK](https://composio.dev) for tool integrations
 - [Tailwind CSS](https://tailwindcss.com) + [shadcn/ui](https://ui.shadcn.com)
 - Redis (resumable streams, optional)
@@ -148,8 +148,6 @@ cp .env.example .env       # fill in DATABASE_URL, BETTER_AUTH_SECRET, COMPOSIO_
 pnpm prisma db push        # apply schema (Postgres + pgvector required)
 pnpm dev                   # http://localhost:3000
 ```
-
-For local AI Gateway access, run `vercel link && vercel env pull` to get a short-lived OIDC token, or set `AI_GATEWAY_API_KEY` manually.
 
 For Telegram, point your bot's webhook at `<NEXT_PUBLIC_APP_URL>/api/telegram-webhook` with `TELEGRAM_WEBHOOK_SECRET` as the secret token.
 

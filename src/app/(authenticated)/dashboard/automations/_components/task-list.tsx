@@ -66,7 +66,7 @@ export function TaskList({ dailyCheck }: TaskListProps) {
       ) : tasks.length === 0 ? (
         <p className="border-border text-muted-foreground text-row border-t py-6">
           Nothing is scheduled. Turn on the morning brief, or start from one of
-          the examples above.
+          the examples.
         </p>
       ) : (
         <ul className="divide-border border-border divide-y border-t">

@@ -27,15 +27,21 @@ You need Docker with the compose plugin, nginx, about 4 GB of free memory and 8 
 
 1. **Address:** add an A record such as `worker.claw.et` that points to the server.
 2. **nginx:** copy `nginx.conf.example` to `/etc/nginx/sites-available/ethioclaw-worker.conf`, link it into `sites-enabled`, run `sudo nginx -t && sudo systemctl reload nginx`, then `sudo certbot --nginx -d worker.claw.et`.
-3. **Files:** `worker/deploy.sh <ssh host>` sends the code. The first time, it stops and asks for `worker.env`.
+3. **Files:** on the server, `git clone https://github.com/1RB/ethioclaw.git ~/ethioclaw-worker`. It has to be that folder. For a copy of your own, put its address there and in `ETHIOCLAW_REPOSITORY` for step 6 and in cron.
 4. **Keys:** on the server, `cd ~/ethioclaw-worker/worker && cp worker.env.example worker.env && chmod 600 worker.env`, and fill it in. `CRON_SECRET`, `DATABASE_URL` and `BETTER_AUTH_SECRET` (saved logins are encrypted with it) must be the same as on Vercel. The Claude API key stays on Vercel, so don't add it.
 5. **Firewall:** if the server's nftables rules drop forwarded traffic (`grep -A5 'chain forward' /etc/nftables.conf`), containers can't reach anything. `sudo worker/firewall.sh show` prints what is missing and `sudo worker/firewall.sh apply` adds it, for EthioClaw's two networks alone. It also keeps the browser away from the server's own ports, so run it in any case where nftables has an `inet filter` table.
-6. **Start:** run `worker/deploy.sh <ssh host>` again.
+6. **Start:** `~/ethioclaw-worker/worker/update.sh --install`. It builds and starts everything, and adds itself to cron.
 7. **Vercel:** set `WORKER_URL=https://worker.claw.et` and redeploy. To go back, remove it and redeploy.
 
 ## Keeping it up to date
 
-Run `worker/deploy.sh <ssh host>` after each deploy on Vercel, and after it, since the build on Vercel is what changes the tables. Both must run the same version. During an update, runs end after the step they are at, and the replies say that they stopped. A step that takes over 2 minutes is cut off. A scheduled task that was cut off isn't started again before its next time, since it may have sent something already.
+There is nothing to do. Every minute `update.sh` asks the app which commit it runs (`/api/worker/status`). Once a deploy on Vercel is live, it fetches that commit from `main`, builds it, waits until no run is under way (for 65 minutes at most) and switches over. If the build fails, nothing changes. If the new version doesn't start, the one before runs again. Either is tried again after an hour, or with the next deploy.
+
+What it did is in `~/ethioclaw-worker.log`. To stop it, take its line out of `crontab -e`.
+
+When an update can't wait any longer, runs end after the step they are at, and the replies say that they stopped. A step that takes over 2 minutes is cut off. A scheduled task that was cut off isn't started again before its next time, since it may have sent something already.
+
+A change to `nginx.conf.example`, `firewall.sh` or the settings in `worker.env` is not taken over by itself.
 
 The version in `browser/Dockerfile` has to be the same as `playwright-core` in `package.json`.
 

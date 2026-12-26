@@ -49,7 +49,7 @@ export function MemoryList() {
       <div className="border-border border-t py-8">
         <h2 className="text-section">No memories yet</h2>
         <p className="text-muted-foreground text-row mt-1 max-w-prose">
-          Add something above, or tell your assistant &ldquo;remember
+          Add something, or tell your assistant &ldquo;remember
           that&hellip;&rdquo;. Good first things: your job, the people you
           mention often, how you like to be written to.
         </p>

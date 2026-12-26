@@ -4,11 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { Button } from "~/components/ui/button";
-import { cn } from "~/lib/utils";
 import { getDepth, getParentPath } from "./screens";
 import { useShell } from "./shell-context";
 
-/** Beside the thread Info has nothing above it, so there it only closes. */
+/** Only on phones. Wide screens have the sidebar and a button that closes. */
 export function BackButton() {
   const pathname = usePathname();
   const { goBack } = useShell();
@@ -19,7 +18,7 @@ export function BackButton() {
       asChild
       variant="ghost"
       size="icon-touch"
-      className={cn("[&_svg]:size-6!", !isPage && "lg:hidden")}
+      className="lg:hidden [&_svg]:size-6!"
     >
       <Link
         href={getParentPath(pathname)}

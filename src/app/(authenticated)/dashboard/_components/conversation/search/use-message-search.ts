@@ -17,7 +17,7 @@ export function useMessageSearch() {
   const { jumpTo } = useConversationActions();
   const inputRef = useRef<HTMLInputElement>(null);
   const { typed, picked } = useSearchState();
-  const { isThreadCovered } = useShell();
+  const { isThreadCovered, closeAll } = useShell();
 
   const query = useDebounced(typed.trim(), 200);
   const canSearch = query.length >= MIN_QUERY;
@@ -80,6 +80,7 @@ export function useMessageSearch() {
     if (index >= hits.length - 2 && search.hasNextPage) {
       void search.fetchNextPage();
     }
+    if (isThreadCovered) closeAll();
     jumpTo({ messageId: hit.messageId, bubbleKey: "" }).catch(
       showTrpcErrorToast,
     );

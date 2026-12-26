@@ -9,20 +9,25 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
+  Sun,
 } from "lucide-react";
 import { AgentMark } from "~/components/core/agent-mark";
 import { useHydrated } from "~/components/core/use-hydrated";
 import { useMediaQuery } from "~/components/core/use-media-query";
 import { Button } from "~/components/ui/button";
 import { SearchSide } from "../conversation/search/search-side";
+import { useConversation } from "../conversation/store/use-conversation";
 import { useComposerUi } from "../conversation/store/use-composer-ui";
 import { PAGES, SETTINGS_PAGE } from "./destinations";
-import { getDepth, THREAD_PATH } from "./screens";
-import { saveShellPreference, SIDEBAR_SMALL_COOKIE } from "./shell-preferences";
+import { INFO_PATH, THREAD_PATH } from "./screens";
+import { useShell } from "./shell-context";
+import { saveSidebarSmall } from "./shell-preferences";
 import { SIDEBAR_ITEM, SidebarItem, SidebarLabel } from "./sidebar-item";
 import { useLogOut } from "./use-log-out";
 
 const CHAT = { href: THREAD_PATH, label: "Chat", icon: MessageCircle } as const;
+/** Info by another name, since here it isn't behind a tap on the assistant's. */
+const TODAY = { href: INFO_PATH, label: "Today", icon: Sun } as const;
 
 /**
  * The way to every page on wide screens. It is a row of icons below 1280px, or
@@ -32,6 +37,8 @@ export function Sidebar({ initialSmall }: { initialSmall: boolean }) {
   const pathname = usePathname();
   const isWide = useMediaQuery("(min-width: 64rem)");
   const isSearchOpen = useComposerUi((state) => state.isSearchOpen);
+  const waiting = useConversation(({ pending }) => pending.length);
+  const { isThreadCovered, closeAll, showPage } = useShell();
   const isHydrated = useHydrated();
   const { isPending, logOut } = useLogOut();
   const [isSmall, setIsSmall] = useState(initialSmall);
@@ -48,10 +55,17 @@ export function Sidebar({ initialSmall }: { initialSmall: boolean }) {
   }, [isSearchOpen]);
 
   const isCurrent = (href: string) =>
-    href === THREAD_PATH ? getDepth(pathname) < 2 : pathname.startsWith(href);
+    [THREAD_PATH, INFO_PATH].includes(href)
+      ? pathname === href
+      : pathname.startsWith(href);
   const toggle = () => {
     setIsSmall(!isSmall);
-    saveShellPreference(SIDEBAR_SMALL_COOKIE, !isSmall);
+    saveSidebarSmall(!isSmall);
+  };
+  // It shows its matches in the thread
+  const openSearch = () => {
+    if (isThreadCovered) closeAll();
+    useComposerUi.setState({ isSearchOpen: true });
   };
   const shortcut =
     isHydrated && navigator.userAgent.includes("Mac") ? "⌘K" : "Ctrl K";
@@ -60,15 +74,24 @@ export function Sidebar({ initialSmall }: { initialSmall: boolean }) {
     href,
     label,
     icon,
-  }: (typeof PAGES)[number] | typeof CHAT | typeof SETTINGS_PAGE) => (
+  }:
+    | (typeof PAGES)[number]
+    | typeof CHAT
+    | typeof TODAY
+    | typeof SETTINGS_PAGE) => (
     <li key={href}>
       <SidebarItem label={label} isSmall={isSmall}>
         <Link
           href={href}
+          onClick={href === pathname ? showPage : undefined}
           aria-current={isCurrent(href) ? "page" : undefined}
           className={SIDEBAR_ITEM}
         >
-          <SidebarLabel icon={icon} label={label} />
+          <SidebarLabel
+            icon={icon}
+            label={label}
+            count={href === INFO_PATH ? waiting : 0}
+          />
         </Link>
       </SidebarItem>
     </li>
@@ -116,13 +139,13 @@ export function Sidebar({ initialSmall }: { initialSmall: boolean }) {
             ref={searchRef}
             type="button"
             aria-keyshortcuts="Control+K Meta+K"
-            onClick={() => useComposerUi.setState({ isSearchOpen: true })}
+            onClick={openSearch}
             className={SIDEBAR_ITEM}
           >
             <SidebarLabel icon={Search} label="Search" hint={shortcut} />
           </button>
         </SidebarItem>
-        <ul className="space-y-1">{[CHAT, ...PAGES].map(renderLink)}</ul>
+        <ul className="space-y-1">{[CHAT, TODAY, ...PAGES].map(renderLink)}</ul>
       </nav>
 
       <ul className="mt-3 shrink-0 space-y-1">

@@ -1,5 +1,7 @@
 # The same app as on Vercel, for long runs. Built from the root of the repository.
 FROM node:24-bookworm-slim AS build
+# For cleaning up after updates, see worker/update.sh.
+LABEL et.claw.worker=1
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml .npmrc ./
@@ -16,6 +18,7 @@ RUN NEXT_PUBLIC_APP_URL="$NEXT_PUBLIC_APP_URL" \
     sh -c 'pnpm exec prisma generate && pnpm exec next build'
 
 FROM node:24-bookworm-slim
+LABEL et.claw.worker=1
 WORKDIR /app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 COPY --from=build --chown=node:node /app/.next/standalone ./

@@ -20,7 +20,7 @@ export default async function Page() {
         description="Facts your assistant keeps between conversations, so you don't have to repeat yourself."
       >
         <ErrorBoundary>
-          <div className="space-y-10">
+          <div className="space-y-10 @3xl:grid @3xl:grid-cols-[18rem_minmax(0,1fr)] @3xl:items-start @3xl:space-y-0 @3xl:gap-x-12">
             <AddMemoryForm />
             <HydrationGate fallback={<MemoryListSkeleton />}>
               <MemoryList />

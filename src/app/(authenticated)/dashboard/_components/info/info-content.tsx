@@ -49,24 +49,39 @@ export function InfoContent({ dailyCheck }: { dailyCheck: string | null }) {
             <TimezoneOffer savedTimezone={data.timezone} />
           </div>
         )}
-        <Waiting />
-        <PinnedPanels now={now} />
-        {data ? (
-          <>
-            <ToDoList suggestions={data.suggestions} />
-            <Brief
-              brief={data.brief}
-              briefScheduled={data.briefScheduled}
-              now={now}
-              timezone={timezone}
-            />
-          </>
-        ) : (
-          <SectionError
-            message="Your brief and to-dos couldn't be loaded."
-            onRetry={() => void refetch()}
-          />
-        )}
+        {/* One column with the panels second, or two with them at the side */}
+        <div className="flex flex-col gap-7 *:empty:hidden @3xl:flex-row @3xl:gap-12">
+          <div className="contents *:empty:hidden @3xl:flex @3xl:max-w-2xl @3xl:min-w-0 @3xl:flex-1 @3xl:flex-col @3xl:gap-7">
+            <div>
+              <Waiting />
+            </div>
+            {data ? (
+              <>
+                <div className="order-2">
+                  <ToDoList suggestions={data.suggestions} />
+                </div>
+                <div className="order-3">
+                  <Brief
+                    brief={data.brief}
+                    briefScheduled={data.briefScheduled}
+                    now={now}
+                    timezone={timezone}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="order-2">
+                <SectionError
+                  message="Your brief and to-dos couldn't be loaded."
+                  onRetry={() => void refetch()}
+                />
+              </div>
+            )}
+          </div>
+          <div className="order-1 @3xl:min-w-0 @3xl:flex-1">
+            <PinnedPanels now={now} />
+          </div>
+        </div>
         {/* Wide screens have these in the sidebar */}
         <div className="space-y-7 lg:hidden">
           <InfoLinks />

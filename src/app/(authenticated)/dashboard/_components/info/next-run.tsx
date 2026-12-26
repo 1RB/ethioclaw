@@ -32,7 +32,7 @@ export function NextRun({
   return (
     <Link
       href="/dashboard/automations"
-      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring text-detail mt-1 flex min-h-11 max-w-full items-center rounded-md px-2 transition-colors outline-none focus-visible:ring-2"
+      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring text-detail mt-1 flex min-h-11 max-w-full items-center rounded-md px-2 transition-colors outline-none focus-visible:ring-2 @3xl:-mx-2"
     >
       <span className="line-clamp-2 text-balance break-words">
         Next: {kind === "brief" ? "your brief" : prompt}, {when}

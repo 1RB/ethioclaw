@@ -3,6 +3,7 @@ import { ErrorBoundary } from "~/components/core/error-boundary";
 import { HydrationGate } from "~/components/core/hydration-gate";
 import { requireInstance } from "../_components/require-instance";
 import { PageFrame } from "../_components/shell/page-frame";
+import { AUTOMATIONS_GRID } from "./_components/automations-grid";
 import { AutomationsSkeleton } from "./_components/automations.skeleton";
 import { BriefCard } from "./_components/brief-card";
 import { getDailyCheck } from "./_components/get-daily-check";
@@ -24,13 +25,15 @@ export default async function Page() {
         description="Work your assistant does on a schedule, without being asked."
       >
         <HydrationGate fallback={<AutomationsSkeleton />}>
-          <div className="space-y-9">
+          <div className={AUTOMATIONS_GRID}>
             <ErrorBoundary>
               <BriefCard />
             </ErrorBoundary>
-            <ErrorBoundary>
-              <NewAutomation />
-            </ErrorBoundary>
+            <div className="@3xl:col-start-2 @3xl:row-span-2 @3xl:row-start-1">
+              <ErrorBoundary>
+                <NewAutomation />
+              </ErrorBoundary>
+            </div>
             <ErrorBoundary>
               <TaskList dailyCheck={getDailyCheck()} />
             </ErrorBoundary>

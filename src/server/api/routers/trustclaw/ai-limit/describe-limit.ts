@@ -38,18 +38,6 @@ export function getLimitEnding(limit: AiLimit, timezone: string): string {
     : `I'm stopping here because the service has reached its limit for today, so this may not be finished. It isn't anything you did. It starts again ${when}. Ask me to go on then.`;
 }
 
-/** Instead of saving a memory, which needs a model to be found again. */
-export function getMemoryRefusal(limit: AiLimit, timezone: string): string {
-  if (limit === "paused") {
-    return "The assistant is paused right now, so this can't be saved. Try again later.";
-  }
-  const reason =
-    limit === "user"
-      ? "You've reached today's limit"
-      : "The service has reached its limit for today";
-  return `${reason}, so this can't be saved now. It starts again ${describeReset(timezone)}.`;
-}
-
 /** Said once a day at most, however many scheduled tasks are due. */
 export function getSkippedNote(limit: AiLimit, timezone: string): string {
   if (limit === "paused") {

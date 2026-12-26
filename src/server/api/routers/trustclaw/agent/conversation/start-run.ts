@@ -1,4 +1,5 @@
 import { createRunChannel, type RunChannel } from "./create-run-channel";
+import { countRun } from "~/server/worker/count-runs";
 import { runConversation } from "./run-conversation";
 
 /**
@@ -10,7 +11,7 @@ export function startRun(
   runId: string,
 ): { channel: RunChannel; done: Promise<void> } {
   const channel = createRunChannel(runId);
-  const done = runConversation({
+  const run = runConversation({
     instanceId,
     runId,
     emit: (event) => {
@@ -20,5 +21,6 @@ export function startRun(
   })
     .catch((error) => console.error("[agent] the run broke off:", error))
     .finally(channel.close);
+  const done = countRun(run);
   return { channel, done };
 }

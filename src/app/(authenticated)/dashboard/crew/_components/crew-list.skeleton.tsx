@@ -2,7 +2,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 
 export function CrewListSkeleton() {
   return (
-    <ul className="divide-border border-border divide-y border-y">
+    <ul className="border-border *:border-border grid border-t *:border-b @3xl:grid-cols-2 @3xl:gap-x-12">
       {Array.from({ length: 3 }, (_, i) => (
         <li key={i} className="py-5">
           <div className="flex items-start gap-3">

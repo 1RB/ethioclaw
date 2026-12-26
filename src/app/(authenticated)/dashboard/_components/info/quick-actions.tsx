@@ -39,7 +39,7 @@ export function QuickActions() {
   ];
 
   return (
-    <div className="mt-5 flex w-full max-w-80 gap-2">
+    <div className="mt-5 flex w-full max-w-80 gap-2 @3xl:mt-0 @3xl:w-72">
       {actions.map(({ label, icon: Icon, onClick }) => (
         <button
           key={label}

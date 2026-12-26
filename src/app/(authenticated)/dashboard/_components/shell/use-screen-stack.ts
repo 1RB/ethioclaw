@@ -6,6 +6,7 @@ import {
   getDepth,
   getParentPath,
   INFO_PATH,
+  THREAD_PATH,
   type ScreenDepth,
 } from "./screens";
 import {
@@ -113,6 +114,14 @@ export function useScreenStack() {
     router.push(INFO_PATH);
   }, [path, router]);
 
+  const closeAll = useCallback(() => {
+    if (path === THREAD_PATH) return;
+    setAhead(THREAD_PATH);
+    router.push(THREAD_PATH);
+  }, [path, router]);
+
+  const showPage = useCallback(() => setAhead(null), []);
+
   const goBack = useCallback(() => {
     if (path !== pathname) {
       isQueuedRef.current = true;
@@ -136,5 +145,5 @@ export function useScreenStack() {
   }, [goBack, path, pathname]);
 
   const { depth, from, isMoving } = shown;
-  return { depth, from, isMoving, openInfo, goBack };
+  return { depth, from, isMoving, openInfo, goBack, closeAll, showPage };
 }

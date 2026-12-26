@@ -16,7 +16,7 @@ When you need to look up documentation for any of these libraries, use the **Con
 
 ## Architecture
 
-This dashboard uses a **single tRPC backend** running within Next.js. Auth is handled by Better Auth with email and password. Composio functionality is accessed server-side using a global API key. Language models run on the Claude API through `resolveModel` in `~/server/clients/ai-model`, which counts every call against the daily limit. Never call a model another way. Embeddings go through **Vercel AI Gateway** with `embedText`. Its auth uses `VERCEL_OIDC_TOKEN` on Vercel deployments, or `AI_GATEWAY_API_KEY` for local dev.
+This dashboard uses a **single tRPC backend** running within Next.js. Auth is handled by Better Auth with email and password. Composio functionality is accessed server-side using a global API key. Language models run on the Claude API through `resolveModel` in `~/server/clients/ai-model`, which counts every call against the daily limit. Never call a model another way. Embeddings come from **Cloudflare Workers AI** with `embedText`, which returns null when there is none. A memory is saved first and gets its embedding when it can, and without one memories are found by their words (`agent/tools/find-memories.ts`).
 
 ### tRPC (Backend)
 
@@ -56,15 +56,15 @@ This dashboard uses a **single tRPC backend** running within Next.js. Auth is ha
 The landing page and the first run are one flow: someone types a message, an account panel asks for email and password, and the message is already being answered in the real thread. There is no setup.
 
 - **The assistant** is created by `ensureInstance()` in the dashboard's layout, with a stored greeting (`src/lib/greeting.ts`, row id `welcome-<instanceId>`). Someone who deleted theirs (`User.assistantDeletedAt`) gets `StartAgain` instead, and only their tap makes a new one.
-- **Name and writing style** are changed in Settings with `trustclaw.updateIdentity`. It only touches the name and one paragraph of its own, so older assistants keep their personality.
+- **Name and writing style** are changed in Settings with `trustclaw.updateIdentity`. It only touches the name and one paragraph of its own, so older assistants keep their personality. A style in their own words has to stay one paragraph, or the next change would leave part of it behind.
 - **Connecting an app in the thread:** the send action `needs_app` stores a fixed reply with a `connect_card` and no model runs. After the sign-in the card asks `toolkits.finishConnect`, which goes on with the request once and holds every change for approval, whatever the settings are. A paragraph that is only a quote gets a Copy button (`get-draft.ts`), and the prompt asks for drafts in that form. The texts are in `src/lib/connect-app.ts`.
 - **Never promise a time the host can't keep.** With one cron check a day (`getDailyCheck()`), the schedule tool refuses until the user agreed to the real time.
 
 ### The conversation is the app
 
-There is one thread, at `/dashboard`. Everything else (Info and the pages behind it) covers it on phones and stands beside it from 1024px. The thread stays mounted, so a reply goes on while another page is open.
+There is one thread, at `/dashboard`. Everything else (Info and the pages behind it) covers it: the whole screen on phones, a window over the faint thread from 1024px. Nothing is docked beside the thread, so it keeps the room. The thread stays mounted, so a reply goes on while another page is open.
 
-- **`_components/shell/`** holds the thread and the pane, and moves between them. `screens.ts` knows how deep a route is, `use-screen-stack.ts` what Back does. A new page inside Info uses `PageFrame`, and is listed in `destinations.ts`, which Info shows on phones and `sidebar.tsx` on wide screens. The sidebar is a row of icons below 1280px.
+- **`_components/shell/`** holds the thread and what covers it, and moves between them. `screens.ts` knows how deep a route is, `use-screen-stack.ts` what Back does. A new page inside Info uses `PageFrame`, and is listed in `destinations.ts`, which Info shows on phones and `sidebar.tsx` on wide screens, where Info is called Today. A page is up to 992px wide in the window, so give it a second column with `@3xl:`. The sidebar is a row of icons below 1280px.
 - **`_components/conversation/store/`** is a plain class outside React (`conversation-engine.ts`) with an outbox, streaming and polling. Components read `useConversation` and call `useConversationActions`; they never fetch messages themselves. `contract.ts` is what the other folders may rely on.
 - **`_components/conversation/{thread,message,actions,composer,search,voice}/`** draw it. A target is a `BubbleTarget`, never a DOM node.
 - **Search** (`search/`) floats over the thread on phones. On wide screens it takes the sidebar's place, so the thread beside it can show a match. `use-message-search.ts` is shared by both.
@@ -72,7 +72,7 @@ There is one thread, at `/dashboard`. Everything else (Info and the pages behind
 - **A reply** shows what it answers as a small outlined bubble of its own above it (`message-quote.tsx`), never inside of the bubble. While someone writes one, a bar at the top of the message field says what it answers (`reply-bar.tsx`), and the thread stays as it is. Nothing is ever blurred.
 - **Holding a message** lifts a copy of it and fades the rest (`data-focus` in `conversation.tsx`, `out-of-focus`). Holding that copy again selects its words, as the phone does it itself, and the menu makes room. It turns selectable with the first new touch only, or the finger that opened the menu would select too.
 - **The header** is `ChatHeader`: who it is and what it is doing at the start, which opens Info, and Talk and Search at the end. The page before the sign-in shares it, so their sizes stay equal. A status says only what is true.
-- **Wide screens** have no lines between things. The sidebar and the pane are panels (`air`) that float in a soft light (`sky`) with the time of day in it (`use-sky.ts`), and the thread lies on that light without a card. So nothing there may paint `bg-background` as a band: messages fade with a mask (`thread-fade`). `--background` and `--bubble-them` have other values in there, and whatever goes into a portal is outside of it.
+- **Wide screens** have no lines between things. The sidebar and the window are panels (`air`) that float in a soft light (`sky`) with the time of day in it (`use-sky.ts`), and the thread lies on that light without a card. So nothing there may paint `bg-background` as a band: messages fade with a mask (`thread-fade`). `--background` and `--bubble-them` have other values in there, and whatever goes into a portal is outside of it.
 - **Sending** goes through `POST /api/chat`, the only route that streams. Everything else about messages is tRPC, in `src/server/api/routers/conversation/`. To send something from another page use `useAskAssistant()`. Never put prompts in the URL.
 - **The server** answers everything that waits as one turn. The rules for that are in `src/server/api/routers/trustclaw/agent/CLAUDE.md`. Read them before touching messages, runs or approvals.
 - **Say only what is true.** No "Seen", no typing delays, no claimed feelings. A call without an answer "may have gone through"; it did not fail.
@@ -99,7 +99,7 @@ There is one thread, at `/dashboard`. Everything else (Info and the pages behind
 
 ### Worker
 
-Vercel caps a run at 4 minutes. With `WORKER_URL` set, runs go to the same app on a server of our own (`IS_WORKER=true`), which also has the browser. Everything that starts a run goes through `dispatchRun`, `runUntilDone` or `dispatchJobs`, never `startRun` directly. The worker never holds the Claude key: `ai-model.ts` and `embedding-model.ts` ask through `/api/worker/claude` and `/api/worker/embed` on Vercel. See `worker/README.md`.
+Vercel caps a run at 4 minutes. With `WORKER_URL` set, runs go to the same app on a server of our own (`IS_WORKER=true`), which also has the browser. Everything that starts a run goes through `dispatchRun`, `runUntilDone` or `dispatchJobs`, never `startRun` directly. The worker never holds the Claude key: `ai-model.ts` and `embedding-model.ts` ask through `/api/worker/claude` and `/api/worker/embed` on Vercel. The worker updates itself: `worker/update.sh` follows the commit the app runs, and waits for runs, which `countRun` counts. See `worker/README.md`.
 
 ## Principles
 
@@ -653,7 +653,7 @@ We rarely need to make custom components since we are maximally using shadcn pri
 
 - ALWAYS use the `env` helper from `~/env` instead of raw `process.env` - it provides type safety and validation via Zod
 - Only use `process.env` directly in root config files that run before the app bootstraps (e.g., `next.config.js`) where the `env` helper is unavailable
-- Key server-only env vars: `BETTER_AUTH_SECRET`, `COMPOSIO_API_KEY`, `ANTHROPIC_API_KEY`, `DATABASE_URL`, and optionally `AI_GATEWAY_API_KEY` (for local dev - on Vercel, `VERCEL_OIDC_TOKEN` is used automatically)
+- Key server-only env vars: `BETTER_AUTH_SECRET`, `COMPOSIO_API_KEY`, `ANTHROPIC_API_KEY`, `DATABASE_URL`, and optionally `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` (embeddings)
 - There are no `NEXT_PUBLIC_BACKEND_URL` or similar public backend env vars - all API calls go through tRPC
 
   ```typescript

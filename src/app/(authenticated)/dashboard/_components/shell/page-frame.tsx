@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "~/lib/utils";
 import { BackButton } from "./back-button";
-import { ClosePaneButton } from "./close-pane-button";
+import { CloseWindowButton } from "./close-window-button";
 
 interface PageFrameProps {
   title: string;
@@ -18,8 +18,8 @@ interface PageFrameProps {
 
 /**
  * Bar, title and scroll area of every screen except the thread. It is a size
- * container: the same page is 400px wide beside the thread and up to 1023px
- * without it, so its content asks for its own width, not the window's.
+ * container: the same page is as wide as a phone or up to 992px, so its content
+ * asks for its own width, not the window's.
  */
 export function PageFrame({
   title,
@@ -55,14 +55,14 @@ export function PageFrame({
         <p
           aria-hidden
           className={cn(
-            "text-name min-w-0 flex-1 truncate transition-opacity duration-150 lg:first-of-type:pl-3",
+            "text-name min-w-0 flex-1 truncate transition-opacity duration-150 lg:pl-9",
             isTitleGone ? "opacity-100" : "opacity-0",
           )}
         >
           {title}
         </p>
         {action}
-        <ClosePaneButton />
+        <CloseWindowButton />
       </div>
       <div
         data-page-scroller
@@ -70,7 +70,7 @@ export function PageFrame({
       >
         <div
           className={cn(
-            "mx-auto w-full max-w-2xl px-4 pt-1 pb-[calc(2.5rem+env(safe-area-inset-bottom))] @xl:px-6",
+            "mx-auto w-full max-w-2xl px-4 pt-1 pb-[calc(2.5rem+env(safe-area-inset-bottom))] @xl:px-6 @3xl:max-w-none @3xl:px-10",
             className,
           )}
         >

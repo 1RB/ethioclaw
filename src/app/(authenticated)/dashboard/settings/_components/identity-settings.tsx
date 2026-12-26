@@ -5,6 +5,7 @@ import { WritingStyleField } from "./writing-style-field";
 interface IdentitySettingsProps {
   name: string;
   writingStyle: string | null;
+  customStyle: string | null;
   /** From the setup screens of an earlier version, which had a style in it. */
   hasOwnPersonality: boolean;
 }
@@ -12,6 +13,7 @@ interface IdentitySettingsProps {
 export function IdentitySettings({
   name,
   writingStyle,
+  customStyle,
   hasOwnPersonality,
 }: IdentitySettingsProps) {
   return (
@@ -23,6 +25,7 @@ export function IdentitySettings({
         <AssistantNameForm name={name} />
         <WritingStyleField
           current={writingStyle}
+          customStyle={customStyle}
           hasOwnPersonality={hasOwnPersonality}
         />
       </div>

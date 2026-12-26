@@ -4,7 +4,7 @@ import { env } from "~/env";
 import { createEmbedding } from "~/server/clients/embedding-model";
 import { workerEmbedInput } from "./route.schema";
 
-/** An embedding for the worker, which has no way to the AI Gateway. */
+/** An embedding for the worker, which holds no key for it. */
 export async function POST(request: Request) {
   const refusal = authorizeCron(request);
   if (refusal) return refusal;

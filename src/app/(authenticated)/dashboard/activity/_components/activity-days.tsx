@@ -25,9 +25,12 @@ export function ActivityDays({ items }: { items: ActivityItem[] }) {
   return (
     <div className="space-y-8">
       {[...days].map(([day, dayItems]) => (
-        <section key={day}>
-          <h2 className="text-section">{formatDay(day)}</h2>
-          <ul className="divide-border border-border mt-2 divide-y border-t">
+        <section
+          key={day}
+          className="@3xl:grid @3xl:grid-cols-[11rem_minmax(0,1fr)] @3xl:gap-x-6"
+        >
+          <h2 className="text-section @3xl:pt-3">{formatDay(day)}</h2>
+          <ul className="divide-border border-border mt-2 divide-y border-t @3xl:mt-0">
             {dayItems.map((item, index) => (
               // Some models reuse tool call ids, so the id alone isn't unique.
               <ActivityRow key={`${item.id}-${index}`} item={item} />

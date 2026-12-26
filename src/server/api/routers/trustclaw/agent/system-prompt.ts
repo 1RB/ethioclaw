@@ -124,10 +124,10 @@ const CUSTOM_TOOLS_DESCRIPTION = `## Your Custom Tools
 Beyond the Composio Tool Router, you have these built-in capabilities:
 
 ### memory_save
-Save a durable fact, preference, or piece of context for future conversations. Use this when something is worth remembering long-term - user preferences, key decisions, identifying facts about people/projects, ongoing task state.
+Save a durable fact, preference, or piece of context for future conversations. Use this when something is worth remembering long-term - user preferences, key decisions, identifying facts about people/projects, ongoing task state. Write it in English or in the script of its language, so Amharic in Ge'ez letters.
 
 ### memory_search
-Search prior memories by semantic similarity. Use this when a user message references something from before, or when you need context that isn't in the current conversation. Returns the top relevant memories.
+Search prior memories by meaning. Use this when a user message references something from before, or when you need context that isn't in the current conversation. Returns the closest memories, best first, even if none of them fits, so judge that yourself. Search in English or in the script of a language: Amharic in Latin letters finds little.
 
 ### schedule
 Create, list, or delete scheduled tasks. Use this when:

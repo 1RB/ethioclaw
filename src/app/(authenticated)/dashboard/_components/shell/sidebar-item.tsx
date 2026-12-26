@@ -39,15 +39,28 @@ interface SidebarLabelProps {
   label: string;
   /** At the end of the row. */
   hint?: string;
+  /** How many things wait there. */
+  count?: number;
 }
 
-export function SidebarLabel({ icon: Icon, label, hint }: SidebarLabelProps) {
+export function SidebarLabel({
+  icon: Icon,
+  label,
+  hint,
+  count = 0,
+}: SidebarLabelProps) {
   return (
     <>
       <Icon aria-hidden className="size-5 shrink-0" />
       <span className="sr-only xl:group-not-data-small/side:not-sr-only">
         {label}
       </span>
+      {count > 0 && (
+        <span className="bg-signal text-signal-foreground text-label absolute top-1 right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 font-medium tabular-nums xl:group-not-data-small/side:static xl:group-not-data-small/side:ml-auto">
+          {count}
+          <span className="sr-only"> waiting for you</span>
+        </span>
+      )}
       {hint && (
         <kbd
           aria-hidden

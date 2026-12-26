@@ -472,7 +472,8 @@ model Memory {
   id         String                      @id @default(cuid())
   instanceId String
   content    String
-  embedding  Unsupported("VECTOR(1024)")
+  // Missing until it could be made, see embed-missing.ts
+  embedding  Unsupported("VECTOR(1024)")?
   createdAt  DateTime                    @default(now())
 
   instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
@@ -508,6 +509,8 @@ model OnboardingState {
   currentStep    String
   name           String   @default("")
   writingStyle   String?
+  // Their own words for "custom". Kept while another one is chosen.
+  customStyle    String?  @db.Text
   personality    String?
   emoji          String?
   lore           String   @default("") @db.Text

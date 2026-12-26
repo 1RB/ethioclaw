@@ -53,6 +53,7 @@ export function SettingsPageClient() {
           <IdentitySettings
             name={getAssistantName(data.onboardingState?.name)}
             writingStyle={data.onboardingState?.writingStyle ?? null}
+            customStyle={data.onboardingState?.customStyle ?? null}
             hasOwnPersonality={instance.soulPrompt !== null}
           />
         </ErrorBoundary>

@@ -13,6 +13,7 @@ import {
 } from "~/server/api/routers/trustclaw/agent/conversation/run-scheduled";
 import { deliverReply } from "~/server/api/routers/trustclaw/agent/telegram/deliver-reply";
 import { notifyInstance } from "~/server/push/notify-instance";
+import { countRun } from "~/server/worker/count-runs";
 import { authorizeCron } from "../authorize";
 import { createRunningLock } from "../running-lock";
 import { executeJobInput, cronJobRow, type CronJobRow } from "./route.schema";
@@ -197,7 +198,7 @@ export async function POST(request: Request) {
     );
   }
 
-  after(executeJobs(validJobs, ownId, nowOverride));
+  after(countRun(executeJobs(validJobs, ownId, nowOverride)));
 
   return NextResponse.json(
     { status: "accepted", jobCount: validJobs.length },

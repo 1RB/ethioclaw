@@ -1,7 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { AudioLines, PanelRight, Search } from "lucide-react";
+import { AudioLines, Search } from "lucide-react";
 import {
   ChatHeader,
   ChatIdentity,
@@ -9,7 +8,6 @@ import {
 } from "~/components/core/chat-header";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
-import { getDepth } from "../shell/screens";
 import { useShell } from "../shell/shell-context";
 import { useComposerUi } from "./store/use-composer-ui";
 import { useConversation } from "./store/use-conversation";
@@ -24,8 +22,7 @@ const BUTTON = "rounded-full";
  * opens Info, and talking and searching are at the other end.
  */
 export function Header({ assistantName }: { assistantName: string }) {
-  const { isPaneOpen, openInfo, closePane } = useShell();
-  const isPageOpen = getDepth(usePathname()) === 2;
+  const { openInfo } = useShell();
   const canTalk = useSpeechSupport();
   const isOnline = useConversation((state) => state.isOnline);
   const label = useConversation(({ run }) => run?.label ?? null);
@@ -74,24 +71,13 @@ export function Header({ assistantName }: { assistantName: string }) {
           >
             <Search />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon-touch"
-            aria-label="Info"
-            title="Info"
-            aria-pressed={isPaneOpen}
-            onClick={isPaneOpen ? closePane : openInfo}
-            className={cn(BUTTON, "max-lg:hidden")}
-          >
-            <PanelRight />
-          </Button>
         </>
       }
     >
       <button
         ref={capsuleRef}
         type="button"
-        onClick={isPaneOpen && !isPageOpen ? closePane : openInfo}
+        onClick={openInfo}
         className={cn(
           HEADER_CAPSULE,
           "press focus-visible:ring-ring overflow-hidden outline-none focus-visible:ring-2",

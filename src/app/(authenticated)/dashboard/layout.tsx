@@ -1,4 +1,3 @@
-import moment from "moment";
 import { cookies } from "next/headers";
 import { HydrateClient, trpcServer } from "~/clients/trpc/server";
 import { ErrorBoundary } from "~/components/core/error-boundary";
@@ -12,21 +11,7 @@ import { ConversationSkeleton } from "./_components/conversation/conversation.sk
 import { AppShell } from "./_components/shell/app-shell";
 import { StartAgain } from "./_components/start-again";
 import { getDailyCheck } from "./automations/_components/get-daily-check";
-import {
-  INFO_CLOSED_COOKIE,
-  SIDEBAR_SMALL_COOKIE,
-} from "./_components/shell/shell-preferences";
-
-const NEW_FOR_MINUTES = 10;
-
-/** A new assistant has nothing to show there, and the thread is what matters. */
-function getInitialInfoClosed(
-  saved: string | undefined,
-  createdAt: Date | undefined,
-): boolean {
-  if (saved !== undefined) return saved === "1";
-  return moment(createdAt).add(NEW_FOR_MINUTES, "minutes").isAfter();
-}
+import { SIDEBAR_SMALL_COOKIE } from "./_components/shell/shell-preferences";
 
 export default async function DashboardLayout({
   children,
@@ -57,10 +42,6 @@ export default async function DashboardLayout({
     <TooltipProvider>
       <HydrateClient>
         <AppShell
-          initialInfoClosed={getInitialInfoClosed(
-            cookieStore.get(INFO_CLOSED_COOKIE)?.value,
-            existing?.createdAt,
-          )}
           initialSidebarSmall={
             cookieStore.get(SIDEBAR_SMALL_COOKIE)?.value === "1"
           }

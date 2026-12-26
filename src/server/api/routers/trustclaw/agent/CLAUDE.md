@@ -62,7 +62,7 @@ A message is a database row before anyone hears that it arrived. A run belongs t
 - A scheduled run is skipped, with one note a day, and keeps its next time. Memory flush and compaction are skipped.
 - "paused" is the third kind of limit: there is no key, or the provider refuses every call, such as once the credits are used up (`is-service-paused.ts`). Without a key it is known before the turn, otherwise from the first call. Nothing is stored, so it ends by itself.
 - A reply that the provider's safety check ended has a text part with `isDeclined`. The message it answered is left out of the context from then on, since the check would end later replies too.
-- Embeddings come from `embedText(text, budget)` and count too. Adding a memory by hand is refused at the limit.
+- Embeddings come from `embedText(text, budget)` and count too, though they cost next to nothing. It returns null when there is none, so a memory can always be saved.
 - A run is cut off `OVERTIME_SECONDS` after its time limit. A host that killed it first would leave a long answer uncounted.
 
 ## Directory Structure
@@ -111,7 +111,7 @@ Protected zone: last 3 assistant turns are never pruned.
 
 Runs **before** compaction when context is approaching the compaction threshold (`contextWindow - reserveTokens - FLUSH_SOFT_TOKENS`) and the flush hasn't yet run for the current compaction cycle. Performs a single non-streaming LLM call with only `memory_save` / `memory_search` tools and the recent conversation, prompting the model to persist any durable facts (user preferences, key decisions, ongoing task state) to the pgvector memory store before the conversation is summarized away.
 
-Memories are stored in the `composio_claw_memory` table with 1024-dim vectors from OpenAI's `text-embedding-3-large` model. Flush failure is non-fatal - the next compaction cycle will retry.
+Memories are stored in the `composio_claw_memory` table with 1024-dim vectors from `bge-m3` on Cloudflare Workers AI. How close a memory is says little with this model, so there is no cut-off: the closest few are shown and the model judges. Flush failure is non-fatal - the next compaction cycle will retry.
 
 ### Layer 3: Compaction (`compaction/run-compaction.ts`)
 
