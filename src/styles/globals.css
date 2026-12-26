@@ -532,6 +532,21 @@
   }
 }
 
+/* Higher, for the message being answered, which floats above the field. */
+@utility thread-fade-high {
+  --top: 0rem;
+  @media (min-width: 64rem) {
+    --top: 5rem;
+  }
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black var(--top),
+    black calc(100% - var(--composer, 4rem) - 4rem),
+    transparent calc(100% - var(--composer, 4rem) - 1.5rem)
+  );
+}
+
 /* Dense beside the field, where scraps of text would only distract. */
 @utility composer-fade {
   background: linear-gradient(
