@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import { Dialog } from "radix-ui";
 import { cn } from "~/lib/utils";
@@ -18,6 +24,7 @@ import { useCloseWatcher } from "./use-close-watcher";
 import { useMenuAction } from "./use-menu-action";
 
 const MARGIN = 8;
+const MAX_TAP_MS = 350;
 const GAP = 8;
 /** A jump from further away than this is not worth following. */
 const MAX_TRAVEL = 240;
@@ -119,7 +126,15 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
       const copy = live.cloneNode(true) as HTMLElement;
       copy.removeAttribute("data-bubble");
       copy.removeAttribute("data-pressed");
+      copy.classList.remove("bubble-touch");
       copy.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+      // Its text can be selected, but nothing in it does anything
+      copy
+        .querySelectorAll("a, button, [tabindex]")
+        .forEach((el) => el.setAttribute("tabindex", "-1"));
+      copy
+        .querySelectorAll("input, textarea, select, button")
+        .forEach((el) => el.setAttribute("inert", ""));
       Object.assign(copy.style, {
         transform: "",
         visibility: "",
@@ -127,6 +142,11 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
         width: "100%",
         maxWidth: "none",
       });
+      // It is out of the thread, which has colors of its own on wide screens
+      const colors = getComputedStyle(live);
+      for (const name of ["--bubble-them", "--background"]) {
+        lifted.style.setProperty(name, colors.getPropertyValue(name));
+      }
       lifted.append(copy);
     }
     const isCut = spot.bubble.height < anchor.height - 1;
@@ -199,6 +219,42 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
 
   useCloseWatcher(true, () => dismiss({ keepsFocus: true }));
 
+  // Holding the lifted message selects its words, and the rest makes room for it
+  const [isSelecting, setIsSelecting] = useState(false);
+  /** What the finger that is down now began with. */
+  const touchRef = useRef({ startedAt: 0, wasSelecting: false });
+  useEffect(() => {
+    if (!isTouch) return;
+    const handleChange = () => {
+      const selection = document.getSelection();
+      setIsSelecting(
+        !!selection &&
+          !selection.isCollapsed &&
+          !!bubbleRef.current?.contains(selection.anchorNode),
+      );
+    };
+    // The dialog cancels every move that scrolls nothing, and with it the drag
+    // that makes a selection longer
+    const lifted = bubbleRef.current;
+    const keepDrag = (event: TouchEvent) => {
+      const selection = document.getSelection();
+      if (
+        selection &&
+        !selection.isCollapsed &&
+        lifted?.contains(selection.anchorNode)
+      ) {
+        event.stopPropagation();
+      }
+    };
+    lifted?.addEventListener("touchmove", keepDrag);
+    document.addEventListener("selectionchange", handleChange);
+    return () => {
+      lifted?.removeEventListener("touchmove", keepDrag);
+      document.removeEventListener("selectionchange", handleChange);
+      document.getSelection()?.removeAllRanges();
+    };
+  }, [isTouch]);
+
   const select = (action: MenuAction) => {
     dismiss({ keepsFocus: action !== "reply" && action !== "edit" });
     run(action, message, target);
@@ -234,7 +290,7 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
 
   const isMine = message.role === "user";
   const surface =
-    "bg-popover text-popover-foreground border-border shadow-overlay pointer-events-auto fixed border transition-[opacity,scale] duration-[410ms] ease-spring-ui opacity-0 scale-92 group-data-open/menu:opacity-100 group-data-open/menu:scale-100";
+    "bg-popover text-popover-foreground border-border shadow-overlay pointer-events-auto fixed border transition-[opacity,scale] duration-[410ms] ease-spring-ui opacity-0 scale-92 group-data-open/menu:opacity-100 group-data-open/menu:scale-100 group-data-selecting/menu:pointer-events-none group-data-selecting/menu:opacity-0";
 
   return (
     <Dialog.Root
@@ -248,14 +304,12 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
             event.preventDefault();
             dismiss({ keepsFocus: true });
           }}
-          className={cn(
-            "pt-safe pb-safe fixed inset-0 z-50 opacity-0 transition-opacity duration-150 ease-out data-open:opacity-100",
-            isTouch && "bg-focus",
-          )}
+          className="pt-safe pb-safe fixed inset-0 z-50 opacity-0 transition-opacity duration-150 ease-out data-open:opacity-100"
         />
         <Dialog.Content
           ref={contentRef}
           data-side={isMine ? "right" : "left"}
+          data-selecting={isSelecting || undefined}
           aria-describedby={undefined}
           onKeyDown={handleKeyDown}
           onOpenAutoFocus={(event) => {
@@ -269,7 +323,15 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
               ?.focus();
           }}
           onCloseAutoFocus={(event) => event.preventDefault()}
-          onPointerDownCapture={() => (isFingerDownRef.current = false)}
+          onPointerDownCapture={(event) => {
+            isFingerDownRef.current = false;
+            touchRef.current = {
+              startedAt: event.timeStamp,
+              wasSelecting: isSelecting,
+            };
+            // Not before: the finger that opened the menu would select as well
+            bubbleRef.current?.setAttribute("data-selectable", "");
+          }}
           onMouseDownCapture={(event) => {
             if (isFingerDownRef.current) event.preventDefault();
           }}
@@ -289,8 +351,14 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
               ref={bubbleRef}
               data-part="lifted"
               aria-hidden
-              inert
-              className="ease-spring-ui pointer-events-none fixed translate-y-(--travel) scale-98 transition-[translate,scale] duration-[410ms] **:animate-none! group-data-open/menu:translate-y-0 group-data-open/menu:scale-100 data-cut:overflow-hidden data-cut:mask-b-from-[calc(100%-32px)]"
+              onClick={(event) => {
+                event.preventDefault();
+                // A hold is for selecting, and a tap after that only ends it
+                const { startedAt, wasSelecting } = touchRef.current;
+                const isHold = event.timeStamp - startedAt > MAX_TAP_MS;
+                if (!isHold && !wasSelecting) dismiss({ keepsFocus: true });
+              }}
+              className="ease-spring-ui data-selectable:selectable fixed translate-y-(--travel) scale-98 transition-[translate,scale] duration-[410ms] **:animate-none! group-data-open/menu:translate-y-0 group-data-open/menu:scale-100 data-cut:overflow-y-auto data-cut:overscroll-contain data-cut:mask-b-from-[calc(100%-32px)] data-cut:pb-8"
             />
           )}
           {canReact && (

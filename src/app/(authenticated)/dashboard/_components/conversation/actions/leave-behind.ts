@@ -32,6 +32,13 @@ export function leaveBehind(elements: HTMLElement[]): void {
   }
 
   document.body.append(box);
+  // Only what is in the page can be scrolled
+  const parts = elements.flatMap((element) => [
+    ...element.querySelectorAll("[data-part]"),
+  ]);
+  box.querySelectorAll("[data-part]").forEach((part, i) => {
+    part.scrollTop = parts[i]?.scrollTop ?? 0;
+  });
   box.getBoundingClientRect();
   box.style.opacity = "0";
   box.querySelectorAll<HTMLElement>('[data-part="lifted"]').forEach((part) => {

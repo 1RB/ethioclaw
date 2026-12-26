@@ -11,7 +11,7 @@ export function getBubbleClass({ side, joinsAbove, joinsBelow }: BubbleShape) {
   return cn(
     "rounded-bubble min-h-10 px-3.5 py-[9px]",
     side === "me"
-      ? "bg-bubble-me text-bubble-me-foreground"
+      ? "bg-bubble-me text-bubble-me-foreground selection:bg-bubble-me-foreground selection:text-bubble-me"
       : "bg-bubble-them text-bubble-them-foreground",
     joinsAbove &&
       (side === "me" ? "rounded-tr-bubble-joined" : "rounded-tl-bubble-joined"),

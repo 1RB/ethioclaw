@@ -21,7 +21,7 @@ import { useComposerUi } from "../store/use-composer-ui";
 import { getIsWaiting } from "../store/get-is-waiting";
 import { useConversation } from "../store/use-conversation";
 import { useConversationActions } from "../store/use-conversation-actions";
-import { unlockSpeech } from "../voice/unlock-speech";
+import { openVoice } from "../voice/open-voice";
 import { useSpeechSupport } from "../voice/use-speech-support";
 import { EditBar } from "./edit-bar";
 import { focusComposer, setComposerField, startEdit } from "./composer-focus";
@@ -44,8 +44,7 @@ import { useDictation } from "./use-dictation";
 import { useDraft } from "./use-draft";
 import { useEditLast } from "./use-edit-last";
 import { useFieldLift } from "./use-field-lift";
-import { ReplyBackdrop } from "./reply-backdrop";
-import { ReplyPreview } from "./reply-preview";
+import { ReplyBar } from "./reply-bar";
 import { useFieldShape } from "./use-field-shape";
 import { useFileDrop } from "./use-file-drop";
 import { IMAGE_TYPES, useImageAttachments } from "./use-image-attachments";
@@ -61,10 +60,15 @@ interface OpenEdit {
   isChanged: boolean;
 }
 
+interface ComposerProps {
+  userId: string;
+  assistantName: string;
+}
+
 const endMode = () => useComposerUi.setState({ mode: { type: "new" } });
 
 /** Floats over the messages. What is answered, edited or attached opens inside of its field. */
-export function Composer({ userId }: { userId: string }) {
+export function Composer({ userId, assistantName }: ComposerProps) {
   const { send, edit, stop, composing } = useConversationActions();
   const instanceId = useConversation((state) => state.instanceId);
   const mode = useComposerUi((state) => state.mode);
@@ -200,7 +204,7 @@ export function Composer({ userId }: { userId: string }) {
     if (!isEditing) void attachments.addFiles(files);
   });
 
-  const above = `${isEditing} ${hasStrip}`;
+  const above = `${isEditing} ${replyTarget !== null} ${hasStrip}`;
   useFieldShape({
     boxRef,
     rowRef,
@@ -241,6 +245,12 @@ export function Composer({ userId }: { userId: string }) {
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
   }, [isReplying]);
+
+  // Both would listen to the same microphone
+  const isVoiceOpen = useComposerUi((state) => state.isVoiceOpen);
+  useEffect(() => {
+    if (isVoiceOpen) finishDictation();
+  }, [isVoiceOpen, finishDictation]);
 
   useEffect(() => {
     if (!editedId) return;
@@ -466,9 +476,7 @@ export function Composer({ userId }: { userId: string }) {
         cameraRef.current?.click();
         return;
       case "talk":
-        finishDictation();
-        unlockSpeech();
-        useComposerUi.setState({ isVoiceOpen: true });
+        openVoice();
         return;
       case "mention": {
         const next = joinText(shown, "@");
@@ -507,180 +515,180 @@ export function Composer({ userId }: { userId: string }) {
   };
 
   return (
-    <>
-      <ReplyBackdrop
-        isOpen={replyTarget !== null}
-        onClose={() => {
-          endMode();
-          focusComposer();
-        }}
-      />
-      <div
-        ref={rootRef}
-        role="group"
-        aria-label="New message"
-        className="composer-fade focus-shift group-data-[focus=menu]/focus:out-of-focus pointer-events-none absolute inset-x-0 bottom-0 z-20 group-data-[focus=reply]/focus:bg-none"
-      >
-        <div className="mx-auto w-full max-w-[46rem] px-3 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] group-data-[keyboard=open]/shell:pb-2 md:px-4 md:pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div
+      ref={rootRef}
+      role="group"
+      aria-label="New message"
+      className="composer-fade focus-shift group-data-focus/focus:out-of-focus pointer-events-none absolute inset-x-0 bottom-0 z-20"
+    >
+      <div className="mx-auto w-full max-w-[46rem] px-3 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] group-data-[keyboard=open]/shell:pb-2 md:px-4 md:pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="relative">
+          {problem && (
+            <p className="glass text-destructive text-detail rounded-field pointer-events-auto mb-2 w-fit px-4 py-2">
+              <span role="alert">{problem}</span>
+              {/* Outside, or a screen reader would start over with every key */}
+              {isTooLong && ` It has ${outgoing.length} now.`}
+            </p>
+          )}
+          {!isEditing && !replyTarget && <FeedbackChips />}
           <div className="relative">
-            <ReplyPreview target={replyTarget} id={barId} />
-            {problem && (
-              <p className="glass text-destructive text-detail rounded-field pointer-events-auto mb-2 w-fit px-4 py-2">
-                <span role="alert">{problem}</span>
-                {/* Outside, or a screen reader would start over with every key */}
-                {isTooLong && ` It has ${outgoing.length} now.`}
-              </p>
-            )}
-            {!isEditing && !replyTarget && <FeedbackChips />}
-            <div className="relative">
-              {mentions.isOpen && (
-                <MentionList id={listId} mentions={mentions} />
+            {mentions.isOpen && <MentionList id={listId} mentions={mentions} />}
+            <div
+              ref={boxRef}
+              data-listening={isListening || undefined}
+              className={cn(
+                "group/field glass rounded-field glass-focus @container pointer-events-auto relative overflow-hidden",
+                isDragging && !isEditing && "ring-signal ring-2",
               )}
+            >
+              {/* The upper edge, for as long as it is on its way */}
+              <span
+                ref={lidRef}
+                aria-hidden
+                className="rounded-t-field pointer-events-none absolute inset-x-0 top-0 z-10 h-5.5 border border-b-0 opacity-0"
+              />
+              {/* Sideways above a keyboard there is only so much room */}
               <div
-                ref={boxRef}
-                data-listening={isListening || undefined}
-                className={cn(
-                  "group/field glass rounded-field glass-focus @container pointer-events-auto relative overflow-hidden",
-                  isDragging && !isEditing && "ring-signal ring-2",
-                )}
+                ref={aboveRef}
+                className="max-h-[calc(var(--shell-height,100dvh)-4rem)] overflow-x-hidden overflow-y-auto overscroll-contain"
               >
-                {/* The upper edge, for as long as it is on its way */}
-                <span
-                  ref={lidRef}
-                  aria-hidden
-                  className="rounded-t-field pointer-events-none absolute inset-x-0 top-0 z-10 h-5.5 border border-b-0 opacity-0"
-                />
-                {/* Sideways above a keyboard there is only so much room */}
-                <div
-                  ref={aboveRef}
-                  className="max-h-[calc(var(--shell-height,100dvh)-4rem)] overflow-x-hidden overflow-y-auto overscroll-contain"
-                >
-                  {editedId && (
-                    <EditBar
-                      key={editedId}
-                      messageId={editedId}
-                      id={barId}
-                      onClose={() => {
-                        if (!hasStrip) sinkAbove();
-                        endMode();
-                        focusComposer();
-                      }}
-                    />
-                  )}
-                  {hasStrip && (
-                    <ComposerStrip
-                      images={images}
-                      pendingCount={pendingCount}
-                      pasted={pasted.texts}
-                      onRemoveImage={(id) => {
-                        if (stripCount === 1) sinkAbove();
-                        removeImage(id);
-                      }}
-                      onRemovePasted={(id) => {
-                        if (stripCount === 1) sinkAbove();
-                        removePasted(id);
-                      }}
-                      onEditPasted={editPasted}
-                    />
-                  )}
-                </div>
-                <div
-                  ref={rowRef}
-                  // The empty part belongs to the words, too
-                  onMouseDown={(event) => {
-                    if (event.target === event.currentTarget) {
-                      event.preventDefault();
-                    }
-                  }}
-                  onClick={(event) => {
-                    if (event.target === event.currentTarget) focusComposer();
-                  }}
-                  className="grid cursor-text grid-cols-[auto_minmax(0,1fr)_auto] items-end"
-                >
-                  <MoreControl
-                    isDisabled={!state.canAdd}
-                    canTalk={canUseSpeech}
-                    onPick={handleMore}
-                  />
-                  <textarea
-                    ref={fieldRef}
-                    value={shown}
-                    onChange={({ target }) =>
-                      change(target.value, target.selectionStart)
-                    }
-                    onSelect={({ currentTarget }) =>
-                      setCaret(currentTarget.selectionStart)
-                    }
-                    onKeyDown={handleKeyDown}
-                    onPaste={handlePaste}
-                    placeholder={
-                      isDragging && !isEditing
-                        ? "Drop photos to add them"
-                        : isListening
-                          ? "Listening…"
-                          : hasStrip
-                            ? "Add a message"
-                            : isPastingEmail && !isEditing
-                              ? "Paste an email here"
-                              : replyTarget
-                                ? "Reply to message"
-                                : "Message"
-                    }
-                    aria-label={isEditing ? "Edit message" : "Message"}
-                    aria-describedby={state.bar ? barId : undefined}
-                    aria-autocomplete="list"
-                    aria-controls={mentions.isOpen ? listId : undefined}
-                    aria-activedescendant={
-                      mentions.isOpen && mentions.matches.length > 0
-                        ? `${listId}-${mentions.activeIndex}`
-                        : undefined
-                    }
-                    autoCapitalize="sentences"
-                    rows={1}
-                    className="text-bubble placeholder:text-muted-foreground col-start-2 row-start-1 block max-h-[clamp(2.75rem,calc(var(--shell-height,100dvh)*0.34-var(--above,0px)/2),12.25rem)] min-w-0 resize-none overscroll-contain bg-transparent mask-[linear-gradient(transparent,black_0.625rem)] py-3 pr-2 pl-1.5 outline-none group-data-long/field:col-span-3 group-data-long/field:col-start-1 group-data-long/field:px-4 group-data-long/field:pt-3.5 group-data-long/field:pb-1 placeholder:whitespace-nowrap placeholder:transition-colors placeholder:duration-120 group-data-leaving/field:placeholder:text-transparent group-data-leaving/field:placeholder:transition-none"
-                  />
-                  <FieldControls
-                    state={state}
-                    canSubmit={canSubmit}
-                    ringRef={ringRef}
-                    onMic={() => {
-                      if (isListening) return dictation.stop();
-                      setStartedEmpty(state.end === "mic");
-                      dictation.start();
+                {editedId && (
+                  <EditBar
+                    key={editedId}
+                    messageId={editedId}
+                    id={barId}
+                    onClose={() => {
+                      if (!hasStrip) sinkAbove();
+                      endMode();
+                      focusComposer();
                     }}
-                    onStop={() => void stop()}
-                    onSubmit={submit}
                   />
-                </div>
+                )}
+                {replyTarget && (
+                  <ReplyBar
+                    target={replyTarget}
+                    assistantName={assistantName}
+                    id={barId}
+                    onClose={() => {
+                      if (!hasStrip) sinkAbove();
+                      endMode();
+                      focusComposer();
+                    }}
+                  />
+                )}
+                {hasStrip && (
+                  <ComposerStrip
+                    images={images}
+                    pendingCount={pendingCount}
+                    pasted={pasted.texts}
+                    onRemoveImage={(id) => {
+                      if (stripCount === 1) sinkAbove();
+                      removeImage(id);
+                    }}
+                    onRemovePasted={(id) => {
+                      if (stripCount === 1) sinkAbove();
+                      removePasted(id);
+                    }}
+                    onEditPasted={editPasted}
+                  />
+                )}
+              </div>
+              <div
+                ref={rowRef}
+                // The empty part belongs to the words, too
+                onMouseDown={(event) => {
+                  if (event.target === event.currentTarget) {
+                    event.preventDefault();
+                  }
+                }}
+                onClick={(event) => {
+                  if (event.target === event.currentTarget) focusComposer();
+                }}
+                className="grid cursor-text grid-cols-[auto_minmax(0,1fr)_auto] items-end"
+              >
+                <MoreControl
+                  isDisabled={!state.canAdd}
+                  canTalk={canUseSpeech}
+                  onPick={handleMore}
+                />
+                <textarea
+                  ref={fieldRef}
+                  value={shown}
+                  onChange={({ target }) =>
+                    change(target.value, target.selectionStart)
+                  }
+                  onSelect={({ currentTarget }) =>
+                    setCaret(currentTarget.selectionStart)
+                  }
+                  onKeyDown={handleKeyDown}
+                  onPaste={handlePaste}
+                  placeholder={
+                    isDragging && !isEditing
+                      ? "Drop photos to add them"
+                      : isListening
+                        ? "Listening…"
+                        : hasStrip
+                          ? "Add a message"
+                          : isPastingEmail && !isEditing
+                            ? "Paste an email here"
+                            : replyTarget
+                              ? "Reply to message"
+                              : "Message"
+                  }
+                  aria-label={isEditing ? "Edit message" : "Message"}
+                  aria-describedby={state.bar ? barId : undefined}
+                  aria-autocomplete="list"
+                  aria-controls={mentions.isOpen ? listId : undefined}
+                  aria-activedescendant={
+                    mentions.isOpen && mentions.matches.length > 0
+                      ? `${listId}-${mentions.activeIndex}`
+                      : undefined
+                  }
+                  autoCapitalize="sentences"
+                  rows={1}
+                  className="text-bubble placeholder:text-muted-foreground col-start-2 row-start-1 block max-h-[clamp(2.75rem,calc(var(--shell-height,100dvh)*0.34-var(--above,0px)/2),12.25rem)] min-w-0 resize-none overscroll-contain bg-transparent mask-[linear-gradient(transparent,black_0.625rem)] py-3 pr-2 pl-1.5 outline-none group-data-long/field:col-span-3 group-data-long/field:col-start-1 group-data-long/field:px-4 group-data-long/field:pt-3.5 group-data-long/field:pb-1 placeholder:whitespace-nowrap placeholder:transition-colors placeholder:duration-120 group-data-leaving/field:placeholder:text-transparent group-data-leaving/field:placeholder:transition-none"
+                />
+                <FieldControls
+                  state={state}
+                  canSubmit={canSubmit}
+                  ringRef={ringRef}
+                  onMic={() => {
+                    if (isListening) return dictation.stop();
+                    setStartedEmpty(state.end === "mic");
+                    dictation.start();
+                  }}
+                  onStop={() => void stop()}
+                  onSubmit={submit}
+                />
               </div>
             </div>
           </div>
         </div>
-        <ComposerStatus
-          isListening={isListening}
-          imageCount={images.length}
-          pendingCount={pendingCount}
-          pastedCount={pasted.texts.length}
-          addedCount={pasted.addedCount}
-        />
-
-        <input
-          ref={photosRef}
-          type="file"
-          accept={IMAGE_TYPES.join(",")}
-          multiple
-          hidden
-          onChange={handleFiles}
-        />
-        <input
-          ref={cameraRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          hidden
-          onChange={handleFiles}
-        />
       </div>
-    </>
+      <ComposerStatus
+        isListening={isListening}
+        imageCount={images.length}
+        pendingCount={pendingCount}
+        pastedCount={pasted.texts.length}
+        addedCount={pasted.addedCount}
+      />
+
+      <input
+        ref={photosRef}
+        type="file"
+        accept={IMAGE_TYPES.join(",")}
+        multiple
+        hidden
+        onChange={handleFiles}
+      />
+      <input
+        ref={cameraRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        onChange={handleFiles}
+      />
+    </div>
   );
 }

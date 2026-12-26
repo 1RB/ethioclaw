@@ -76,7 +76,7 @@ export function Sidebar({ initialSmall }: { initialSmall: boolean }) {
 
   if (isSearchOpen && isWide) {
     return (
-      <aside className="border-sidebar-border bg-sidebar w-[280px] shrink-0 border-r">
+      <aside className="air w-[280px] shrink-0 overflow-clip">
         <SearchSide />
       </aside>
     );
@@ -85,7 +85,7 @@ export function Sidebar({ initialSmall }: { initialSmall: boolean }) {
   return (
     <aside
       data-small={isSmall || undefined}
-      className="group/side border-sidebar-border bg-sidebar flex w-17 shrink-0 flex-col border-r px-3 pb-3 max-lg:hidden not-data-small:xl:w-[280px]"
+      className="group/side air flex w-17 shrink-0 flex-col px-3 pb-3 max-lg:hidden not-data-small:xl:w-56"
     >
       <div className="flex h-15 shrink-0 items-center justify-between">
         <Link

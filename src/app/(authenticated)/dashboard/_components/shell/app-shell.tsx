@@ -13,10 +13,13 @@ import { INFO_CLOSED_COOKIE, saveShellPreference } from "./shell-preferences";
 import { Sidebar } from "./sidebar";
 import { useScreenFocus } from "./use-screen-focus";
 import { useScreenStack } from "./use-screen-stack";
+import { useSky } from "./use-sky";
 
 const SLIDE =
   "max-lg:transition-[translate] max-lg:duration-[350ms] max-lg:ease-spring-ui max-lg:will-change-[translate] motion-reduce:transition-none";
 const LAYER = "bg-background absolute inset-0 outline-none";
+const PANE =
+  "lg:air lg:relative lg:w-[380px] lg:shrink-0 lg:overflow-clip lg:[--air:var(--air-page)] lg:[--background:var(--air-page)]";
 
 interface AppShellProps {
   conversation: React.ReactNode;
@@ -31,8 +34,9 @@ interface AppShellProps {
 
 /**
  * The thread stays mounted under everything else. On phones Info and the pages
- * slide over it. From 1024px they open beside it, and the sidebar leads to them. Info itself stays mounted
- * under the pages, so going back finds it as it was.
+ * slide over it. From 1024px they float beside it, as the sidebar that leads to
+ * them does. Info itself stays mounted under the pages, so going back finds it
+ * as it was.
  */
 export function AppShell({
   conversation,
@@ -42,6 +46,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const router = useRouter();
+  const sky = useSky();
   const { depth, from, isMoving, openInfo, goBack } = useScreenStack();
   const isBeside = useMediaQuery("(min-width: 64rem)");
   const isRoomy = useMediaQuery("(min-width: 75rem)");
@@ -77,6 +82,7 @@ export function AppShell({
   useEffect(() => {
     if (!isThreadCovered) return;
     returnFocusRef.current = document.activeElement;
+    const main = mainRef.current;
     paneRef.current?.focus({ preventScroll: true });
     return () => {
       const element = returnFocusRef.current;
@@ -85,7 +91,13 @@ export function AppShell({
         element instanceof HTMLElement &&
         !element.matches("textarea, input")
       ) {
-        requestAnimationFrame(() => element.focus({ preventScroll: true }));
+        requestAnimationFrame(() => {
+          const { activeElement } = document;
+          // Search or voice may have opened with it, and have the focus now
+          if (activeElement === document.body || activeElement === main) {
+            element.focus({ preventScroll: true });
+          }
+        });
       }
     };
   }, [isThreadCovered]);
@@ -123,13 +135,16 @@ export function AppShell({
   return (
     <ShellContext value={shell}>
       <KeyboardShell>
-        <div className="relative flex h-full overflow-clip">
+        <div
+          data-sky={sky}
+          className="sky relative flex h-full overflow-clip lg:gap-3 lg:p-3"
+        >
           <Sidebar initialSmall={initialSidebarSmall} />
           <main
             ref={mainRef}
             inert={isThreadCovered}
             className={cn(
-              "min-w-0 flex-1 outline-none max-lg:absolute max-lg:inset-0",
+              "min-w-0 flex-1 outline-none max-lg:absolute max-lg:inset-0 lg:-my-3 lg:[--bubble-them:var(--air-bubble)]",
               isMoving && SLIDE,
               depth > 0 && "max-lg:-translate-x-1/5",
               depth > 0 && !isMoving && "max-lg:invisible",
@@ -140,7 +155,8 @@ export function AppShell({
           <div
             ref={sideRef}
             className={cn(
-              "border-border max-lg:contents lg:relative lg:w-[400px] lg:shrink-0 lg:border-l",
+              "max-lg:contents",
+              PANE,
               depth === 0 &&
                 (isInfoClosed ? "lg:hidden" : "lg:max-[75rem]:hidden"),
             )}

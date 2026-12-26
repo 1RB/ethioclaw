@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
-import { HEADER_BUTTON } from "~/components/core/chat-header";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import { SearchField } from "./search-field";
@@ -101,7 +100,7 @@ export function SearchPanel() {
             variant="ghost"
             size="icon-touch"
             aria-label="Close search"
-            className={HEADER_BUTTON}
+            className="glass pointer-events-auto rounded-full"
             onClick={close}
           >
             <X />

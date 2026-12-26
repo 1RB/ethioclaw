@@ -39,12 +39,17 @@ export function useMessageSearch() {
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    // Turned to the other view with a match in sight, the field stays out of it
-    if (useSearchState.getState().picked === null) inputRef.current?.focus();
     return () => {
       if (before?.isConnected) before.focus({ preventScroll: true });
     };
   }, []);
+
+  // Opened from Info, the thread may still be on its way back
+  useEffect(() => {
+    if (isThreadCovered) return;
+    // Turned to the other view with a match in sight, the field stays out of it
+    if (useSearchState.getState().picked === null) inputRef.current?.focus();
+  }, [isThreadCovered]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

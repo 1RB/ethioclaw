@@ -1,14 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import dynamic from "next/dynamic";
 import { useMediaQuery } from "~/components/core/use-media-query";
 import { useComposerUi } from "../store/use-composer-ui";
-
-const SearchPanel = dynamic(
-  () => import("./search-panel").then((module) => module.SearchPanel),
-  { ssr: false },
-);
+import { SearchPanel } from "./search-panel";
 
 /**
  * Shown by `isSearchOpen` in useComposerUi. It covers the thread around it. Wide

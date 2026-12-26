@@ -1,6 +1,7 @@
 import { AgentMark } from "~/components/core/agent-mark";
 import type { RouterOutputs } from "~/clients/trpc";
 import { NextRun } from "./next-run";
+import { QuickActions } from "./quick-actions";
 
 interface InfoHeadingProps {
   name: string;
@@ -19,6 +20,7 @@ export function InfoHeading({ name, ...nextRun }: InfoHeadingProps) {
       <h1 className="text-page-title mt-3 max-w-full break-words">{name}</h1>
       <p className="text-muted-foreground text-row mt-0.5">AI assistant</p>
       <NextRun {...nextRun} />
+      <QuickActions />
     </div>
   );
 }

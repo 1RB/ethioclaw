@@ -35,28 +35,19 @@ export function Conversation({
   useOpenFromNotification();
   useTitleCount();
 
-  // On touch the menu lifts a message out of everything, a reply out of the thread
-  const focus = useComposerUi(({ menu, mode }) =>
-    menu?.input === "touch"
-      ? "menu"
-      : mode.type === "reply"
-        ? "reply"
-        : undefined,
-  );
+  // On touch the menu lifts a message out of everything
+  const isHeld = useComposerUi(({ menu }) => menu?.input === "touch");
 
   return (
     <div
-      data-focus={focus}
+      data-focus={isHeld || undefined}
       className="group/focus relative flex h-full flex-col"
     >
-      <div
-        inert={focus === "reply"}
-        className="focus-shift group-data-focus/focus:out-of-focus relative flex min-h-0 flex-1 flex-col"
-      >
+      <div className="focus-shift group-data-focus/focus:out-of-focus relative flex min-h-0 flex-1 flex-col">
         <Header assistantName={assistantName} />
         <Thread assistantName={assistantName} />
       </div>
-      <Composer userId={userId} />
+      <Composer userId={userId} assistantName={assistantName} />
       <MessageActions />
       <MessageSheets />
       <SearchOverlay />

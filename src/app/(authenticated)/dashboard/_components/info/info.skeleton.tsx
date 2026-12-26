@@ -10,6 +10,7 @@ export function InfoSkeleton() {
           <Skeleton className="size-18 rounded-full" />
           <Skeleton className="mt-3 h-8 w-36" />
           <Skeleton className="mt-1.5 h-5 w-24" />
+          <Skeleton className="rounded-panel mt-5 h-16 w-full max-w-80" />
         </div>
       }
     >

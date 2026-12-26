@@ -8,7 +8,7 @@ import { cn } from "~/lib/utils";
 
 /** For the link or the button around a `SidebarLabel`. */
 export const SIDEBAR_ITEM =
-  "text-row text-muted-foreground hover:bg-sidebar-accent hover:text-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-foreground focus-visible:ring-ring rounded-control relative flex h-10 w-full items-center gap-3 px-3 text-left whitespace-nowrap transition-colors duration-100 outline-none after:absolute after:inset-x-0 after:-inset-y-0.5 focus-visible:ring-2 aria-[current=page]:font-medium disabled:opacity-60";
+  "text-row text-muted-foreground hover:bg-(--air-bubble)/60 hover:text-foreground aria-[current=page]:bg-(--air-bubble) aria-[current=page]:text-foreground aria-[current=page]:shadow-[0_4px_12px_-6px_var(--air-shadow)] focus-visible:ring-ring rounded-full relative flex h-11 w-full items-center gap-3 px-3 text-left whitespace-nowrap transition-colors duration-100 outline-none focus-visible:ring-2 aria-[current=page]:font-medium disabled:opacity-60";
 
 interface SidebarItemProps {
   label: string;

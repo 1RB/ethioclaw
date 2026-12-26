@@ -145,7 +145,7 @@ export function Thread({ assistantName }: { assistantName: string }) {
           aria-live="off"
           aria-label="Messages"
           tabIndex={0}
-          className="scroll-pt-chat-header scroll-pb-composer h-full overflow-x-hidden overflow-y-auto overscroll-contain outline-none [overflow-anchor:none]"
+          className="thread-fade scroll-pt-chat-header scroll-pb-composer h-full overflow-x-hidden overflow-y-auto overscroll-contain outline-none [overflow-anchor:none]"
         >
           <div
             ref={contentRef}
