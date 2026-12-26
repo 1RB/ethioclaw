@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { authorizeCron } from "~/app/api/cron/trustclaw/authorize";
-import { runBrowserCall } from "~/server/browser/run-browser-call";
+import { runApprovedBrowserCall } from "~/server/browser/run-browser-call";
 import { hasBrowser } from "~/server/browser/session-store";
 import { workerBrowserInput } from "./route.schema";
 
@@ -20,6 +20,6 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  const { key, call } = parsed.data;
-  return NextResponse.json(await runBrowserCall(key, call));
+  const { key, call, secrets } = parsed.data;
+  return NextResponse.json(await runApprovedBrowserCall(key, call, secrets));
 }

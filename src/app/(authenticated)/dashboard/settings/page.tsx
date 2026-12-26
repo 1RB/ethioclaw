@@ -12,7 +12,10 @@ export default async function Page() {
   await requireInstance();
   void trpcServer.api.trustclaw.getUsage.prefetch({ days: 30 });
   void trpcServer.api.trustclaw.getTodayUsage.prefetch();
-  await trpcServer.api.trustclaw.getInstance.prefetch();
+  await Promise.all([
+    trpcServer.api.trustclaw.getInstance.prefetch(),
+    trpcServer.api.assistant.listSavedLogins.prefetch(),
+  ]);
 
   return (
     <HydrateClient>

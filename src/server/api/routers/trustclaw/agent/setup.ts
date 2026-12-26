@@ -16,6 +16,7 @@ import { fitToApi } from "./context/fit-to-api";
 import type { RunRecorder } from "./run-recorder";
 import { buildSystemPrompt } from "./system-prompt";
 import { createCustomTools, searchMemoriesForContext } from "./tools";
+import { AddressBook } from "./tools/address-book";
 import { collectAddresses } from "./tools/collect-addresses";
 import { createBrowserTools } from "./tools/create-browser-tools";
 import type { ReconstructedMessage } from "./types";
@@ -148,7 +149,7 @@ export async function setUpAgent({
     providerOptions: EPHEMERAL,
   };
 
-  const found = new Set<string>();
+  const book = new AddressBook();
   // Each crew member works at the same time as the others, on pages of their own.
   const createAppTools = (
     recordEffect: GateContext["recordEffect"],
@@ -162,13 +163,13 @@ export async function setUpAgent({
             composioSessionId: session.sessionId,
             context: { ...context, recordEffect },
           }),
-          found,
+          book,
         )),
       ...(hasBrowser() &&
         createBrowserTools({
           context: { ...context, recordEffect },
           sessionKey: getSessionKey(instance.id, scope),
-          found,
+          book,
         })),
     });
   const tools = recorder.recordTools({

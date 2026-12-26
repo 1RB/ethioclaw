@@ -77,6 +77,7 @@ There is one thread, at `/dashboard`. Everything else (Info and the pages behind
 
 - `src/server/api/routers/assistant/` holds the Info, approvals, panels, crew, memory, brief and activity procedures. Every one resolves the caller's instance with `requireInstance` and scopes writes by `instanceId`.
 - **Approval gate:** `agent/approvals/gate-tools.ts` wraps every Composio tool. `classify-tool-call.ts` fails closed: only slugs recognised as read-only run unattended, everything else becomes an `Approval` row. `decideApproval` runs exactly what was shown: the caller sends the hash of it, and edits are applied on the server. Any new code path that gives an agent app tools (such as `delegate`) must pass the gated set, never `session.tools()` directly.
+- **Private fields:** the assistant never sees a password, card or code. The user types it on the card (`approval/private-fields.tsx`), and `src/server/browser/` hides it from every result. Saved passwords (`src/server/saved-logins/`) are opened with BETTER_AUTH_SECRET, so changing it loses them.
 - **Composio repeats a request whose answer got lost** unless `composio.getClient().maxRetries = 0` is set after `session.tools()`. Without that, an email can go out three times.
 - **Panels** are validated JSON blocks (`agent/tools/panel-save.schema.ts`), never model-written HTML.
 - **Notifications** carry no content. `notifyInstance` can take 20s, so call it in `after()`, never awaited in a request.

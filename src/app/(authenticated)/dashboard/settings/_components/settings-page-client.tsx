@@ -11,6 +11,7 @@ import { AdvancedSettings } from "./advanced-settings";
 import { AppearanceSettings } from "./appearance-settings";
 import { ApprovalSettings } from "./approval-settings";
 import { IdentitySettings } from "./identity-settings";
+import { SavedLoginsSettings } from "./saved-logins-settings";
 import { SettingsPageSkeleton } from "./settings-page.skeleton";
 import { TelegramSettings } from "./telegram-settings";
 import { TimezoneSettings } from "./timezone-settings";
@@ -57,6 +58,9 @@ export function SettingsPageClient() {
         </ErrorBoundary>
         <ErrorBoundary>
           <ApprovalSettings currentMode={instance.approvalMode} />
+        </ErrorBoundary>
+        <ErrorBoundary>
+          <SavedLoginsSettings />
         </ErrorBoundary>
         <ErrorBoundary>
           <NotificationSettings />

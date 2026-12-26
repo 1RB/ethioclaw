@@ -10,6 +10,8 @@ services:
     build:
       context: ..
       dockerfile: worker/Dockerfile
+      # Only while it is built, since the firewall may cut off Docker's own network.
+      network: host
       args:
         NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?set it in worker.env}
     env_file: worker.env
@@ -42,7 +44,9 @@ services:
 
   # No keys in here, and no way out but the proxy.
   browser:
-    build: ./browser
+    build:
+      context: ./browser
+      network: host
     environment:
       PROXY_URL: http://egress:3128
     networks: [browser]
@@ -68,6 +72,12 @@ services:
     restart: unless-stopped
     logging: *logging
 
+# firewall.sh knows them by these names.
 networks:
+  default:
+    driver_opts:
+      com.docker.network.bridge.name: ec-out
   browser:
     internal: true
+    driver_opts:
+      com.docker.network.bridge.name: ec-browser

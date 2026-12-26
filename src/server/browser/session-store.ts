@@ -7,6 +7,7 @@ import {
 import { env } from "~/env";
 import { withTimeout } from "~/server/with-timeout";
 import { BrowserError } from "./browser-error";
+import { hideOnPage } from "./hide-on-page";
 
 const CONNECT_LIMIT_MS = 10_000;
 const ACTION_LIMIT_MS = 15_000;
@@ -24,6 +25,10 @@ export interface BrowserSession {
   view: string;
   /** Addresses of links that were on a page, which are safe to open. */
   links: Set<string>;
+  /** What the user typed privately, and the sites that got it. */
+  secrets: Map<string, Set<string>>;
+  /** Tabs whose fields still hold some of it. */
+  privatePages: WeakSet<Page>;
   usedAt: number;
   /** The end of whatever was asked last. One thing happens at a time. */
   queue: Promise<unknown>;
@@ -67,16 +72,34 @@ export function getSessionKey(instanceId: string, scope: string): string {
   return `browser:${instanceId}:${scope}`;
 }
 
-function drop(key: string, session: BrowserSession): void {
+const CHAT = "chat";
+
+/**
+ * The conversation goes on with what a scheduled run or a crew member asked for,
+ * so it gets their page. False if it has one of its own that would be lost.
+ */
+export function continueInChat(key: string): boolean {
   const { sessions } = getState();
-  if (sessions.get(key) === session) sessions.delete(key);
+  const chatKey = key.slice(0, key.lastIndexOf(":") + 1) + CHAT;
+  const session = sessions.get(key);
+  const current = sessions.get(chatKey);
+  if (session && !current) sessions.set(chatKey, session);
+  return sessions.get(chatKey) === session;
+}
+
+function drop(session: BrowserSession): void {
+  const { sessions } = getState();
+  // It can have two, see `continueInChat`.
+  for (const [name, other] of sessions) {
+    if (other === session) sessions.delete(name);
+  }
   session.context.close().catch(() => undefined);
 }
 
 function reap(): void {
   const cutoff = Date.now() - IDLE_LIMIT_MS;
-  for (const [key, session] of getState().sessions) {
-    if (session.waiting === 0 && session.usedAt < cutoff) drop(key, session);
+  for (const session of getState().sessions.values()) {
+    if (session.waiting === 0 && session.usedAt < cutoff) drop(session);
   }
 }
 
@@ -103,13 +126,13 @@ function getBrowser(): Promise<Browser> {
 function makeRoom(): void {
   const { sessions, opening } = getState();
   if (sessions.size + opening.size < MAX_SESSIONS) return;
-  const [oldest] = [...sessions]
-    .filter(([, { waiting }]) => waiting === 0)
-    .sort(([, a], [, b]) => a.usedAt - b.usedAt);
+  const [oldest] = [...sessions.values()]
+    .filter(({ waiting }) => waiting === 0)
+    .sort((a, b) => a.usedAt - b.usedAt);
   if (!oldest) {
     throw new BrowserError("The browser is busy. Try again in a few minutes.");
   }
-  drop(...oldest);
+  drop(oldest);
 }
 
 /** Makes a tab the one that is used from now on. */
@@ -125,6 +148,7 @@ function watchPage(session: BrowserSession, page: Page): void {
       session.view = crypto.randomUUID();
     }
   });
+  page.on("domcontentloaded", () => session.privatePages.delete(page));
   // A crashed page answers nothing any more. Closed, it is replaced.
   page.on("crash", () => void page.close().catch(() => undefined));
 }
@@ -144,6 +168,8 @@ async function createSession(key: string): Promise<BrowserSession> {
     page,
     view: crypto.randomUUID(),
     links: new Set(),
+    secrets: new Map(),
+    privatePages: new WeakSet(),
     usedAt: Date.now(),
     queue: Promise.resolve(),
     waiting: 0,
@@ -207,8 +233,11 @@ export async function withSession<T>(
       // Its page may hang for good, so the next call starts with a new one.
       const isHanging =
         error instanceof Error && error.message === "The page hangs";
-      if (isHanging) drop(key, session);
-      throw error;
+      if (isHanging) drop(session);
+      // Its message can quote the page.
+      throw error instanceof BrowserError
+        ? new BrowserError(hideOnPage(session, error.message))
+        : error;
     }
   });
   session.queue = result.catch(() => undefined);

@@ -4,6 +4,8 @@ import { Spinner } from "~/components/ui/spinner";
 interface ApprovalButtonsProps {
   verb: string;
   deciding: "approve" | "deny" | null;
+  /** Something has to be typed first. */
+  isIncomplete: boolean;
   onApprove: () => void;
   onSkip: () => void;
   /** Left out if nothing in the request is a text. */
@@ -15,6 +17,7 @@ interface ApprovalButtonsProps {
 export function ApprovalButtons({
   verb,
   deciding,
+  isIncomplete,
   onApprove,
   onSkip,
   onEdit,
@@ -27,7 +30,7 @@ export function ApprovalButtons({
       <Button
         size="touch"
         className="min-w-0 flex-1 @max-[17rem]:basis-full"
-        disabled={isBusy}
+        disabled={isBusy || isIncomplete}
         onClick={onApprove}
       >
         {deciding === "approve" && <Spinner />}

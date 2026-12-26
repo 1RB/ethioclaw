@@ -1,5 +1,6 @@
 import type { MessageGuard } from "~/generated/prisma/client";
 import { wasLinked } from "~/server/browser/session-store";
+import type { AddressBook } from "./address-book";
 import { wasWritten } from "./was-written";
 
 /** Pages that nobody else can read the visits of, however the address looks. */
@@ -33,8 +34,8 @@ interface FreeToOpenParams {
   instanceId: string;
   sessionKey: string;
   guard: MessageGuard;
-  /** What apps returned in this run, as `collectAddresses` found it. */
-  found: Set<string>;
+  /** What apps returned in this run. */
+  book: AddressBook;
   /** What the link says, if it is one. */
   text?: string;
 }
@@ -46,7 +47,7 @@ interface FreeToOpenParams {
  */
 export async function isFreeToOpen(
   address: string,
-  { instanceId, sessionKey, guard, found, text = "" }: FreeToOpenParams,
+  { instanceId, sessionKey, guard, book, text = "" }: FreeToOpenParams,
 ): Promise<boolean> {
   // What asked for this turn may itself have been shaped by an email.
   if (guard !== "none") return false;
@@ -57,7 +58,7 @@ export async function isFreeToOpen(
   if (isAction(name) || leadsToChange(url)) return false;
   return (
     wasLinked(sessionKey, url.href) ||
-    found.has(url.href) ||
+    book.has(url.href) ||
     (await wasWritten(instanceId, url))
   );
 }

@@ -15,11 +15,16 @@ import {
   lookInput,
   openInput,
   type BrowserCall,
+  type TypedSecret,
 } from "~/server/browser/browser-call.schema";
 import { BrowserError } from "~/server/browser/browser-error";
 import { runBrowserCall } from "~/server/browser/run-browser-call";
+import { findSavedLogin } from "~/server/saved-logins/find-saved-login";
+import { noteSignIn } from "~/server/saved-logins/note-sign-in";
+import { resolveSecrets } from "~/server/saved-logins/resolve-secrets";
 import type { GateContext } from "../approvals/gate-context";
-import { gateTools } from "../approvals/gate-tools";
+import { gateTools, type GateToolsParams } from "../approvals/gate-tools";
+import type { AddressBook } from "./address-book";
 import { isFreeToOpen } from "./is-free-to-open";
 
 async function orFailure<T>(
@@ -41,12 +46,25 @@ async function orFailure<T>(
   }
 }
 
+/** Tells the model that they saved a login for the site, but not its password. */
+async function withSavedLogin(
+  instanceId: string,
+  output: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  if (typeof output.url !== "string" || !URL.canParse(output.url)) {
+    return output;
+  }
+  const saved = await findSavedLogin(instanceId, new URL(output.url).origin);
+  return saved
+    ? { ...output, savedLogin: { username: saved.username || "not known" } }
+    : output;
+}
+
 interface BrowserToolsParams {
   context: GateContext;
   /** Stored with an approval, so that it runs where its page is open. */
   sessionKey: string;
-  /** Addresses that apps returned. */
-  found: Set<string>;
+  book: AddressBook;
 }
 
 /**
@@ -56,13 +74,15 @@ interface BrowserToolsParams {
 export function createBrowserTools({
   context,
   sessionKey,
-  found,
+  book,
 }: BrowserToolsParams): ToolSet {
   const { instanceId, guard, recordEffect } = context;
-  const run = async (call: BrowserCall) =>
-    (await runBrowserCall(sessionKey, call)).output;
+  const run = async (call: BrowserCall, secrets?: TypedSecret[]) => {
+    const { output } = await runBrowserCall(sessionKey, call, secrets);
+    return withSavedLogin(instanceId, output);
+  };
 
-  const { browser_open, browser_click, browser_fill } = gateTools({
+  const gated: GateToolsParams = {
     composioSessionId: sessionKey,
     context,
     tools: {
@@ -81,10 +101,28 @@ export function createBrowserTools({
       },
       browser_fill: {
         inputSchema: zodSchema(fillInput),
-        execute: (input: unknown) =>
-          run({ toolName: "browser_fill", input: describedFill.parse(input) }),
+        execute: async (input: unknown) => {
+          const form = describedFill.parse(input);
+          const secrets = await resolveSecrets(instanceId, form);
+          const output = await run(
+            { toolName: "browser_fill", input: form },
+            secrets ?? [],
+          );
+          return noteSignIn(instanceId, {
+            form,
+            typed: [],
+            shouldRemember: false,
+            output,
+          });
+        },
       },
     },
+  };
+  const { browser_open, browser_click, browser_fill } = gateTools(gated);
+  // For what only the user can type. Auto mode can't answer for them.
+  const { browser_fill: browser_ask } = gateTools({
+    ...gated,
+    context: { ...context, guard: guard === "none" ? "ask" : guard },
   });
 
   const open = async (
@@ -96,7 +134,7 @@ export function createBrowserTools({
       instanceId,
       sessionKey,
       guard,
-      found,
+      book,
       text,
     });
     if (!isFree) {
@@ -120,7 +158,9 @@ export function createBrowserTools({
       inputSchema: zodSchema(lookInput),
       execute: ({ from }: { from?: number }, { toolCallId }) => {
         recordEffect(toolCallId, "read");
-        return orFailure(() => lookAtPage(sessionKey, from));
+        return orFailure(async () =>
+          withSavedLogin(instanceId, await lookAtPage(sessionKey, from)),
+        );
       },
     },
     browser_follow: {
@@ -153,7 +193,7 @@ export function createBrowserTools({
     },
     browser_fill: {
       description:
-        "Fill in fields on the open page, and press the button that sends them with `submitRef`. Do a whole form in one call. May need the user's approval. Never for passwords, cards or codes",
+        "Fill in fields on the open page, and press the button that sends them with `submitRef`. Do a whole form in one call. May need the user's approval. For a password, card or code, leave `value` out: the user types it on a private card, or their saved login is used. Give `submitRef` along with a password, or it can't be saved",
       inputSchema: zodSchema(fillInput),
       execute: async (input: typeof fillInput._type, options) => {
         const described = await orFailure(() =>
@@ -163,8 +203,12 @@ export function createBrowserTools({
           recordEffect(options.toolCallId, "read");
           return described;
         }
+        const canRun = (await resolveSecrets(instanceId, described)) !== null;
         // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- passthrough of the gate's untyped result
-        return browser_fill?.execute?.(described, options);
+        return (canRun ? browser_fill : browser_ask)?.execute?.(
+          described,
+          options,
+        );
       },
     },
   };

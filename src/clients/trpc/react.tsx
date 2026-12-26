@@ -48,9 +48,11 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
     api.createClient({
       links: [
         loggerLink({
+          // It prints the input, which can hold a password there.
           enabled: (op) =>
-            process.env.NODE_ENV === "development" ||
-            (op.direction === "down" && op.result instanceof Error),
+            !("path" in op && op.path === "assistant.decideApproval") &&
+            (process.env.NODE_ENV === "development" ||
+              (op.direction === "down" && op.result instanceof Error)),
         }),
         httpBatchStreamLink({
           transformer: SuperJSON,

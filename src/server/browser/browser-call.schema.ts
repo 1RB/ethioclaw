@@ -35,8 +35,9 @@ export const fillInput = z.object({
         ref,
         value: z
           .string()
+          .optional()
           .describe(
-            'The text, or the option\'s label for a menu. "true" to choose a radio button, "true" or "false" for a checkbox',
+            'The text, or the option\'s label for a menu. "true" to choose a radio button, "true" or "false" for a checkbox. Leave it out for a password, a card, a code or anything else only the user should see: they type it privately',
           ),
       }),
     )
@@ -47,6 +48,33 @@ export const fillInput = z.object({
     .describe("The button that sends the form, to press it right after"),
   thought,
 });
+
+/** What the user types on the card, or saved before. The model never gets it. */
+export const privateField = z.object({
+  /** Only "password" is ever filled in from a saved login. */
+  kind: z.enum(["password", "new-password", "other"]),
+  /** The site that gets it, as the browser knows it. */
+  origin: z.string(),
+  /** The site of the page around it, if the field is in a frame of another one. */
+  within: z.string().optional(),
+  /** For the phone's keyboard, such as "one-time-code" or "cc-number". */
+  autofill: z.string().optional(),
+  /** For a picker of the same kind, whose values are what the site expects. */
+  picker: z
+    .enum(["date", "month", "week", "time", "datetime-local"])
+    .optional()
+    .catch(undefined),
+  /** Of a menu. */
+  options: z.array(z.string()).optional(),
+});
+export type PrivateField = z.infer<typeof privateField>;
+
+/** A value for a private field, by its place in the form. It is never stored. */
+export const typedSecret = z.object({
+  field: z.number().int().min(0).max(39),
+  value: z.string().min(1).max(1_000),
+});
+export type TypedSecret = z.infer<typeof typedSecret>;
 
 /**
  * What a click or a form is stored as: with the page and elements as they were
@@ -61,7 +89,15 @@ export const describedClick = clickInput.extend({
 
 export const describedFill = fillInput.extend({
   page: z.string(),
-  fields: z.array(z.object({ field: z.string(), value: z.string(), ref })),
+  fields: z.array(
+    z.object({
+      field: z.string(),
+      /** Empty for a private field. */
+      value: z.string(),
+      ref,
+      private: privateField.optional(),
+    }),
+  ),
   submit: z.string().optional(),
   view: z.string(),
 });

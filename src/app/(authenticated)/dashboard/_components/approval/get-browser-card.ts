@@ -3,6 +3,7 @@ import {
   type BrowserCall,
 } from "~/server/browser/browser-call.schema";
 import { describeAction } from "~/server/api/routers/trustclaw/agent/approvals/describe-action";
+import { getFieldLabel } from "./get-field-label";
 import type { CardCall, CardField } from "./get-card-calls";
 
 function toField(
@@ -12,11 +13,6 @@ function toField(
   isEditable = false,
 ): CardField {
   return { label, value, leaves: [{ key, value, isEditable }], isCode: false };
-}
-
-/** `field "City"` reads as "City", unless its place on the page matters too. */
-function getLabel(field: string): string {
-  return /^\w+ "([^"]+)"$/.exec(field)?.[1] ?? field;
 }
 
 function getFields({ toolName, input }: BrowserCall): CardField[] {
@@ -30,12 +26,12 @@ function getFields({ toolName, input }: BrowserCall): CardField[] {
       ];
     case "browser_fill":
       return [
-        ...input.fields.map(({ field, value }, index) =>
+        ...input.fields.map(({ field, value, private: asked }, index) =>
           toField(
-            getLabel(field),
-            value,
+            getFieldLabel(field),
+            asked ? "Private" : value,
             ["fields", String(index), "value"],
-            true,
+            !asked,
           ),
         ),
         ...(input.submit

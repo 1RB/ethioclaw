@@ -7,7 +7,7 @@ import type { GateContext } from "./gate-context";
 import { isTaggedReadOnly } from "./is-tagged-read-only";
 import { SKIPPED_CALL } from "./skipped-call";
 
-interface GateToolsParams {
+export interface GateToolsParams {
   tools: ToolSet;
   composioSessionId: string;
   context: GateContext;

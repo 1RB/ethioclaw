@@ -4,10 +4,18 @@ import { trpc } from "~/clients/trpc";
 import type { RouterOutputs } from "~/clients/trpc";
 import { trpcToastOnError } from "~/components/core/toast-notifications";
 import type { ApprovalEdit } from "~/server/api/routers/assistant/decideApproval.schema";
+import type { TypedSecret } from "~/server/browser/browser-call.schema";
 import { useCardDrafts } from "../conversation/store/use-card-drafts";
 import { useConversationActions } from "../conversation/store/use-conversation-actions";
 
 export type Decision = RouterOutputs["assistant"]["decideApproval"];
+
+interface ApprovalValues {
+  edits: ApprovalEdit[];
+  /** Sent along with the decision, and kept nowhere. */
+  secrets: TypedSecret[];
+  shouldRemember: boolean;
+}
 
 interface DecideOptions {
   id: string;
@@ -20,6 +28,8 @@ export function useDecideApproval({ id, inputHash, onDecided }: DecideOptions) {
   const utils = trpc.useUtils();
   const { kick } = useConversationActions();
   const mutation = trpc.assistant.decideApproval.useMutation({
+    // Its variables can hold a password, so nothing keeps them afterwards.
+    gcTime: 0,
     onError: trpcToastOnError,
     onSuccess: onDecided,
     onSettled: async () => {
@@ -35,7 +45,7 @@ export function useDecideApproval({ id, inputHash, onDecided }: DecideOptions) {
 
   const decide = async (
     decision: "approve" | "deny",
-    edits: ApprovalEdit[],
+    { edits, secrets, shouldRemember }: ApprovalValues,
   ) => {
     try {
       await mutation.mutateAsync({
@@ -43,6 +53,8 @@ export function useDecideApproval({ id, inputHash, onDecided }: DecideOptions) {
         decision,
         expectedHash: inputHash,
         ...(decision === "approve" && edits.length > 0 && { edits }),
+        ...(decision === "approve" &&
+          secrets.length > 0 && { secrets, shouldRemember }),
       });
       useCardDrafts.getState().clearDraft(id);
     } catch {

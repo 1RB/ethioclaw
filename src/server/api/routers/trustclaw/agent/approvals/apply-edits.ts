@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { describedFill } from "~/server/browser/browser-call.schema";
 import type { ApprovalEdit } from "../../../assistant/decideApproval.schema";
 import { sanitizeString } from "../context/build-context";
 
@@ -32,7 +33,9 @@ function refuse(): never {
 function getChild(parent: unknown, key: string): unknown {
   const parsed = container.safeParse(parent);
   if (!parsed.success || !Object.hasOwn(parsed.data, key)) return refuse();
-  return Array.isArray(parsed.data) ? parsed.data[Number(key)] : parsed.data[key];
+  return Array.isArray(parsed.data)
+    ? parsed.data[Number(key)]
+    : parsed.data[key];
 }
 
 function replaceAt(parent: unknown, path: string[], value: string): unknown {
@@ -48,7 +51,14 @@ function replaceAt(parent: unknown, path: string[], value: string): unknown {
 }
 
 /** Of the browser's calls. The rest says which page and element is meant. */
-function isOpenInBrowser(toolName: string, key: string[]): boolean {
+function isOpenInBrowser(
+  toolName: string,
+  input: Record<string, unknown>,
+  key: string[],
+): boolean {
+  const field = describedFill.safeParse(input).data?.fields[Number(key[1])];
+  // Typed privately. In here, it would be stored.
+  if (field?.private) return false;
   return toolName === "browser_open"
     ? key.join(".") === "url"
     : toolName === "browser_fill" && /^fields\.\d+\.value$/.test(key.join("."));
@@ -61,7 +71,10 @@ function getFullPath(
   { call, key }: ApprovalEdit,
 ): string[] {
   if (key.some((step) => LOCKED_KEYS.has(step.toLowerCase()))) return refuse();
-  if (toolName.startsWith("browser_") && !isOpenInBrowser(toolName, key)) {
+  if (
+    toolName.startsWith("browser_") &&
+    !isOpenInBrowser(toolName, input, key)
+  ) {
     return refuse();
   }
   if (batchInput.safeParse(input).success) {
@@ -88,9 +101,7 @@ export function applyEdits(
       const to = sanitizeString(edit.value);
       if (to === from) return result;
       return {
-        input: z
-          .record(z.unknown())
-          .parse(replaceAt(result.input, path, to)),
+        input: z.record(z.unknown()).parse(replaceAt(result.input, path, to)),
         changes: [
           ...result.changes,
           { field: edit.key.join(" ").replaceAll("_", " "), from, to },

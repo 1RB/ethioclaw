@@ -1,7 +1,9 @@
 import { after } from "next/server";
 import { TRPCError } from "@trpc/server";
 import { protectedProcedure } from "~/server/api/trpc";
+import { describedFill } from "~/server/browser/browser-call.schema";
 import { notifyInstance } from "~/server/push/notify-instance";
+import { noteSignIn } from "~/server/saved-logins/note-sign-in";
 import { ensureAnswered } from "../conversation/ensure-answered";
 import { applyEdits } from "../trustclaw/agent/approvals/apply-edits";
 import { classifyToolCall } from "../trustclaw/agent/approvals/classify-tool-call";
@@ -21,11 +23,22 @@ import { withInstanceLock } from "../trustclaw/agent/conversation/with-instance-
 import { decideApprovalInput } from "./decideApproval.schema";
 import { getApprovalState } from "./get-approval-state";
 import { requireInstance } from "./require-instance";
+import { requireSecrets } from "./require-secrets";
 
 export const decideApproval = protectedProcedure
   .input(decideApprovalInput)
   .mutation(
-    async ({ ctx, input: { id, decision, expectedHash, edits = [] } }) => {
+    async ({
+      ctx,
+      input: {
+        id,
+        decision,
+        expectedHash,
+        edits = [],
+        secrets: typed,
+        shouldRemember = false,
+      },
+    }) => {
       const { id: instanceId } = await requireInstance(ctx.session.user.id);
       if (edits.length > 0 && decision === "deny") {
         throw new TRPCError({
@@ -34,6 +47,11 @@ export const decideApproval = protectedProcedure
         });
       }
 
+      const secrets =
+        decision === "approve"
+          ? await requireSecrets(instanceId, id, typed)
+          : [];
+
       const decided = await withInstanceLock(instanceId, async (tx) => {
         const approval = await tx.approval.findFirst({
           where: { id, instanceId },
@@ -41,11 +59,7 @@ export const decideApproval = protectedProcedure
         if (!approval) throw new TRPCError({ code: "NOT_FOUND" });
 
         const stored = toPlainRecordSafe(approval.input);
-        const { input, changes } = applyEdits(
-          approval.toolName,
-          stored,
-          edits,
-        );
+        const { input, changes } = applyEdits(approval.toolName, stored, edits);
         const isEdited = changes.length > 0;
         const { slugs } = classifyToolCall(approval.toolName, input);
         if (isEdited && slugs.join() !== approval.slugs.join()) {
@@ -108,11 +122,20 @@ export const decideApproval = protectedProcedure
         };
       }
 
-      const run = await runHeldCall(decided);
+      const run = await runHeldCall({ ...decided, secrets });
+      const form = describedFill.safeParse(decided.input);
+      const output = form.success
+        ? await noteSignIn(instanceId, {
+            form: form.data,
+            typed: typed ?? [],
+            shouldRemember,
+            output: run.output,
+          })
+        : run.output;
       const { error, messageId, queued } = await settleApproval({
         instanceId,
         approval: decided,
-        run,
+        run: { ...run, output },
         changes: decided.changes,
       });
 

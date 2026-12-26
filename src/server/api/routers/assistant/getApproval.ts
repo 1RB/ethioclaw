@@ -6,6 +6,7 @@ import { stripLegacyTitle } from "../trustclaw/agent/approvals/strip-legacy-titl
 import { toPlainRecordSafe } from "../trustclaw/agent/context/build-context";
 import { getApprovalState, INTERRUPTED_MESSAGE } from "./get-approval-state";
 import { getApprovalInput } from "./getApproval.schema";
+import { listSavedOrigins } from "~/server/saved-logins/list-saved-origins";
 import { requireInstance } from "./require-instance";
 
 export const getApproval = protectedProcedure
@@ -51,13 +52,15 @@ export const getApproval = protectedProcedure
       error: approval.error,
     });
     const callInput = toPlainRecordSafe(approval.input);
+    const savedOrigins = await listSavedOrigins(instanceId, callInput);
     if (state === "interrupted") {
       return {
         ...rest,
         input: callInput,
+        savedOrigins,
         status: "failed" as const,
         error: approval.error ?? INTERRUPTED_MESSAGE,
       };
     }
-    return { ...rest, input: callInput, status: state };
+    return { ...rest, input: callInput, savedOrigins, status: state };
   });

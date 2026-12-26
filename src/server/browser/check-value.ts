@@ -6,7 +6,8 @@ const CARD_NUMBER = /^\d{13,19}$/;
 export const YES = /^(true|yes|on|checked)$/i;
 const NO = /^(false|no|off|unchecked)$/i;
 
-function isCardNumber(value: string): boolean {
+/** A card number the model has is still one it shouldn't fill in by itself. */
+export function isCardNumber(value: string): boolean {
   const digits = value.replace(/[\s-]/g, "");
   if (!CARD_NUMBER.test(digits)) return false;
   const sum = [...digits].reverse().reduce((total, digit, index) => {
@@ -18,13 +19,11 @@ function isCardNumber(value: string): boolean {
 
 /** Throws if a field can't take this value, before anything is filled in. */
 export function checkValue(
-  { text, tag, type, options, isSecret }: ElementDescription,
+  { text, tag, type, options }: ElementDescription,
   value: string,
 ): void {
-  if (isSecret || type === "file" || isCardNumber(value)) {
-    throw new BrowserError(
-      `${text} is for a password, card, code or file, which you can't fill in. Give the user the link to do that step themselves.`,
-    );
+  if (type === "file") {
+    throw new BrowserError(`${text} takes a file, which you can't give it.`);
   }
   if (tag === "select" && !options.includes(value)) {
     throw new BrowserError(

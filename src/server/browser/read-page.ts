@@ -1,4 +1,6 @@
 import { withTimeout } from "~/server/with-timeout";
+import { hideFieldValues } from "./hide-field-values";
+import { hideOnPage } from "./hide-on-page";
 import type { BrowserSession } from "./session-store";
 
 const MAX_CHARS = 12_000;
@@ -15,15 +17,18 @@ export async function readPage(
   session: BrowserSession,
   from = 0,
 ): Promise<Record<string, unknown>> {
-  const { page, links } = session;
+  const { page, links, privatePages } = session;
   // Many pages never come to rest, so this only waits a little.
   await page
     .waitForLoadState("networkidle", { timeout: SETTLE_LIMIT_MS })
     .catch(() => undefined);
-  const outline = await page.ariaSnapshot({
+  const hide = (text: string) => hideOnPage(session, text);
+  const shown = await page.ariaSnapshot({
     mode: "ai",
     timeout: READ_LIMIT_MS,
   });
+  // Before it is cut, which could leave half of a password.
+  const outline = hide(privatePages.has(page) ? hideFieldValues(shown) : shown);
   // Playwright itself waits for these two for as long as it takes.
   const [found, title] = await withTimeout(
     Promise.all([
@@ -41,8 +46,8 @@ export async function readPage(
   const end = from + MAX_CHARS;
   return {
     successful: true,
-    url: page.url(),
-    title,
+    url: hide(page.url()),
+    title: hide(title),
     content: outline.slice(from, end),
     ...(outline.length > end && { nextFrom: end }),
     note: NOTE,

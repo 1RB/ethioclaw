@@ -227,6 +227,7 @@ model ComposioClawInstance {
   suggestions Suggestion[]
   briefs      Brief[]
   crew        CrewMember[]
+  savedLogins SavedLogin[]
 
   reactions         MessageReaction[]
   pushSubscriptions PushSubscription[]
@@ -311,6 +312,27 @@ model Brief {
 
   @@index([instanceId, createdAt])
   @@map("composio_claw_brief")
+}
+
+// A password they chose to keep for the assistant's browser.
+model SavedLogin {
+  id         String   @id @default(cuid())
+  instanceId String
+  // The only site it is filled in on, such as "https://example.com"
+  origin     String
+  // Empty if the page asked for the password alone
+  username   String
+  // Encrypted, see src/server/saved-logins/seal.ts
+  password   String
+  // The site didn't take it, so it isn't tried again until they type a new one
+  isRejected Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@unique([instanceId, origin])
+  @@map("composio_claw_saved_login")
 }
 
 model CrewMember {

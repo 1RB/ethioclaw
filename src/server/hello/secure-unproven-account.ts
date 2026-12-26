@@ -18,6 +18,7 @@ async function endEverything(userId: string): Promise<boolean> {
     await tx.account.deleteMany({ where: { userId } });
     await tx.session.deleteMany({ where: { userId } });
     await tx.pushSubscription.deleteMany({ where: { instance: { userId } } });
+    await tx.savedLogin.deleteMany({ where: { instance: { userId } } });
     await tx.cronJob.updateMany({
       where: { instance: { userId } },
       data: { enabled: false },
