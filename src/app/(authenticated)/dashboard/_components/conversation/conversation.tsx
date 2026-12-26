@@ -7,6 +7,9 @@ import { MessageActions } from "./actions/message-actions";
 import { MessageSheets } from "./actions/message-sheets";
 import { Composer } from "./composer/composer";
 import { Header } from "./header";
+import { ReplyVeil } from "./composer/reply-veil";
+import { isThreadVeiled } from "./store/is-thread-veiled";
+import { LiveAnnouncer } from "./thread/live-announcer";
 import { SearchOverlay } from "./search/search-overlay";
 import { connectEngine, forgetEngine } from "./store/engine";
 import { useComposerUi } from "./store/use-composer-ui";
@@ -35,18 +38,25 @@ export function Conversation({
   useOpenFromNotification();
   useTitleCount();
 
-  // On touch the menu lifts a message out of everything
-  const isHeld = useComposerUi(({ menu }) => menu?.input === "touch");
+  const isVeiled = useComposerUi(isThreadVeiled);
+  const isReplying = useComposerUi(
+    ({ mode }) => mode.type === "reply" && !mode.isPeeking,
+  );
 
   return (
     <div
-      data-focus={isHeld || undefined}
-      className="group/focus relative flex h-full flex-col"
+      data-veiled={isVeiled || undefined}
+      className="relative flex h-full flex-col"
     >
-      <div className="focus-shift group-data-focus/focus:out-of-focus relative flex min-h-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 flex-1 flex-col">
         <Header assistantName={assistantName} />
-        <Thread assistantName={assistantName} />
+        <div className="contents" inert={isReplying}>
+          <Thread assistantName={assistantName} />
+        </div>
       </div>
+      {/* Out here, since nothing inside of an inert thread is read out */}
+      <LiveAnnouncer assistantName={assistantName} />
+      <ReplyVeil />
       <Composer userId={userId} assistantName={assistantName} />
       <MessageActions />
       <MessageSheets />

@@ -33,6 +33,7 @@ export default async function DashboardLayout({
   if (!instance) return <StartAgain />;
 
   void trpcServer.api.conversation.history.prefetch({});
+  void trpcServer.api.trustclaw.getTodayUsage.prefetch();
   // Info opens from every screen, so its content is on its way from the start.
   void trpcServer.api.assistant.getOverview.prefetch();
   void trpcServer.api.assistant.listApprovals.prefetch();

@@ -11,6 +11,7 @@ import {
 import { cn } from "~/lib/utils";
 import { startReply } from "../composer/composer-focus";
 import type { ThreadItem } from "../contract";
+import { useDailyLimit } from "../store/use-daily-limit";
 import { canReactTo, canReplyTo } from "./can-respond";
 import { openMenu } from "./menu-origin";
 import { ReactionBar } from "./reaction-bar";
@@ -37,6 +38,7 @@ export function HoverActions({
   approvalId,
 }: HoverActionsProps) {
   const [isReacting, setIsReacting] = useState(false);
+  const isClosed = useDailyLimit() !== null;
   if (message.unsent) return null;
 
   const target = { messageId: message.id, bubbleKey, approvalId };
@@ -59,7 +61,7 @@ export function HoverActions({
             </Toolbar.Button>
           </PopoverTrigger>
         )}
-        {canReplyTo(message) && (
+        {!isClosed && canReplyTo(message) && (
           <Toolbar.Button
             aria-label="Reply"
             title="Reply"

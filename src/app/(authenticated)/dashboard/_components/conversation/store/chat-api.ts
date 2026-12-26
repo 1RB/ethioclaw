@@ -1,5 +1,6 @@
 import { INSTANCE_HEADER } from "~/server/api/instance-header";
 import {
+  CHAT_CLOSED_STATUS,
   chatAccepted,
   type ChatRequest,
 } from "~/server/api/routers/conversation/send-message.schema";
@@ -19,6 +20,8 @@ export type ChatAnswer =
   | { type: "queued"; message: ThreadMessage | null }
   | { type: "already_started" }
   | { type: "refused"; reason: string | null }
+  /** The day's limit is reached. */
+  | { type: "closed" }
   | { type: "lost"; reason: LostReason }
   | { type: "unreachable" };
 
@@ -71,6 +74,7 @@ export class ChatApi {
       if (status >= 500 || status === 408 || status === 429) {
         return { type: "unreachable" };
       }
+      if (status === CHAT_CLOSED_STATUS) return { type: "closed" };
       const lost = getLostReason(status);
       if (lost) return { type: "lost", reason: lost };
       if (!response.ok) {

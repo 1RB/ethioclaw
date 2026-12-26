@@ -6,7 +6,13 @@ import { storedEntry, toStored, type OutboxEntry } from "./outbox-entry";
 export const MAX_AGE_MS = 10 * 60_000;
 export const RETRY_DELAYS_MS = [1_000, 3_000];
 
-export type PostResult = "accepted" | "refused" | "unreachable" | "dropped";
+export type PostResult =
+  | "accepted"
+  | "refused"
+  /** Not now. It goes out once the user taps it. */
+  | "held_back"
+  | "unreachable"
+  | "dropped";
 
 interface OutboxOptions {
   instanceId: string;
@@ -196,6 +202,7 @@ export class Outbox {
         return;
       }
       if (result === "dropped") return this.remove(id);
+      if (result === "held_back") return this.update(id, { state: result });
 
       const delay = RETRY_DELAYS_MS[attempt];
       if (result === "refused" || delay === undefined) {

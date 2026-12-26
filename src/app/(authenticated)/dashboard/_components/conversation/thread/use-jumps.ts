@@ -3,6 +3,7 @@
 import { useEffect, type RefObject } from "react";
 import { findBubble } from "../actions/bubble-element";
 import { threadSignals } from "../store/thread-signals";
+import { useComposerUi } from "../store/use-composer-ui";
 import type { ScrollKeeper } from "./scroll-keeper";
 
 const HIGHLIGHT_MS = 1_200;
@@ -34,6 +35,11 @@ export function useJumps(
         return;
       }
       threadSignals.setState({ jump: null });
+      // Behind the veil of a reply there would be nothing to see
+      const { mode } = useComposerUi.getState();
+      if (mode.type === "reply" && !mode.isPeeking) {
+        useComposerUi.setState({ mode: { ...mode, isPeeking: true } });
+      }
       keeperRef.current?.toElement(bubble, "center");
       endHighlight();
       lit = bubble;

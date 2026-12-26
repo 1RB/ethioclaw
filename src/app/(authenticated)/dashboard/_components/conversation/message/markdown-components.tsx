@@ -32,7 +32,7 @@ export const MARKDOWN_COMPONENTS: Components = {
   ),
   hr: () => <hr className="border-input my-4" />,
   blockquote: ({ children }) => (
-    <blockquote className="border-input text-bubble-them-muted my-2 border-l-2 pl-3">
+    <blockquote className="bg-background/60 my-2 rounded-[0.875rem] px-3 py-2">
       {children}
     </blockquote>
   ),

@@ -4,6 +4,8 @@ import { bubbleKey, threadMessage } from "./thread-message";
 
 export const MAX_MESSAGE_CHARS = 50_000;
 export const MAX_MESSAGE_IMAGES = 5;
+/** How `/api/chat` refuses a message once the day's limit is reached. */
+export const CHAT_CLOSED_STATUS = 423;
 export const RELOAD_TO_SEND = "EthioClaw was updated. Reload to send this.";
 
 /**
@@ -12,10 +14,14 @@ export const RELOAD_TO_SEND = "EthioClaw was updated. Reload to send this.";
  */
 export const sendAction = z.discriminatedUnion("type", [
   z.object({ type: z.literal("suggestion"), id: z.string().min(1) }).strict(),
-  z.object({ type: z.literal("panel_refresh"), id: z.string().min(1) }).strict(),
+  z
+    .object({ type: z.literal("panel_refresh"), id: z.string().min(1) })
+    .strict(),
   z.object({ type: z.literal("brief") }).strict(),
   z.object({ type: z.literal("schedule") }).strict(),
-  z.object({ type: z.literal("crew"), name: z.string().min(1).max(40) }).strict(),
+  z
+    .object({ type: z.literal("crew"), name: z.string().min(1).max(40) })
+    .strict(),
   /** Answered with a stored card to connect the app. No model runs. */
   z.object({ type: z.literal("needs_app"), toolkit: connectToolkit }).strict(),
 ]);
@@ -67,7 +73,9 @@ export const chatRequest = z.union([
 export type ChatRequest = z.input<typeof chatRequest>;
 
 /** What clients from before this release send. They get a 409 with RELOAD_TO_SEND. */
-export const outdatedChatRequest = z.object({ messages: z.array(z.object({})) });
+export const outdatedChatRequest = z.object({
+  messages: z.array(z.object({})),
+});
 
 /** The 202 answer, for when this request doesn't carry the run itself. */
 export const chatAccepted = z.discriminatedUnion("status", [

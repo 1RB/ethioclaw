@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { trpc } from "~/clients/trpc";
 import { getRefusal } from "~/clients/trpc/errors";
 import {
   showActionToast,
@@ -10,6 +11,7 @@ import {
 import { useMediaQuery } from "~/components/core/use-media-query";
 import { cn } from "~/lib/utils";
 import { MAX_MESSAGE_CHARS } from "~/server/api/routers/conversation/send-message.schema";
+import { useShell } from "../../shell/shell-context";
 import { getBubbleText } from "../actions/get-bubble-text";
 import { useFirstMessage } from "../thread/use-first-message";
 import {
@@ -24,7 +26,12 @@ import { useConversationActions } from "../store/use-conversation-actions";
 import { openVoice } from "../voice/open-voice";
 import { useSpeechSupport } from "../voice/use-speech-support";
 import { EditBar } from "./edit-bar";
-import { focusComposer, setComposerField, startEdit } from "./composer-focus";
+import {
+  endReply,
+  focusComposer,
+  setComposerField,
+  startEdit,
+} from "./composer-focus";
 import { ComposerStatus } from "./composer-status";
 import { ComposerStrip } from "./composer-strip";
 import { FeedbackChips } from "./feedback-chips";
@@ -44,7 +51,10 @@ import { useDictation } from "./use-dictation";
 import { useDraft } from "./use-draft";
 import { useEditLast } from "./use-edit-last";
 import { useFieldLift } from "./use-field-lift";
-import { ReplyBar } from "./reply-bar";
+import { LimitCard } from "./limit-card";
+import { ReplyBubble } from "./reply-bubble";
+import { useCloseWatcher } from "../actions/use-close-watcher";
+import { useDailyLimit } from "../store/use-daily-limit";
 import { useFieldShape } from "./use-field-shape";
 import { useFileDrop } from "./use-file-drop";
 import { IMAGE_TYPES, useImageAttachments } from "./use-image-attachments";
@@ -204,7 +214,7 @@ export function Composer({ userId, assistantName }: ComposerProps) {
     if (!isEditing) void attachments.addFiles(files);
   });
 
-  const above = `${isEditing} ${replyTarget !== null} ${hasStrip}`;
+  const above = `${isEditing} ${hasStrip}`;
   useFieldShape({
     boxRef,
     rowRef,
@@ -228,10 +238,39 @@ export function Composer({ userId, assistantName }: ComposerProps) {
     return () => setComposerField(null);
   }, []);
 
-  // From wherever the focus is, unless something else is open
-  const isReplying = replyTarget !== null;
+  // A run can use up the rest of the day, which only the server knows
+  const utils = trpc.useUtils();
+  const wasRunningRef = useRef(false);
   useEffect(() => {
-    if (!isReplying) return;
+    if (wasRunningRef.current && !isRunning) {
+      void utils.trustclaw.getTodayUsage.invalidate();
+    }
+    wasRunningRef.current = isRunning;
+  }, [isRunning, utils]);
+
+  // What is under way ends first, and can still be stopped
+  const reachedLimit = useDailyLimit();
+  const limit = isRunning || isWaiting ? null : reachedLimit;
+  const isClosed = limit !== null;
+  useEffect(() => {
+    if (isClosed) finishDictation();
+  }, [isClosed, finishDictation]);
+
+  // The thread may have something new by the time it shows again. An unfinished
+  // reply or edit waits for the field to come back.
+  const { isThreadCovered } = useShell();
+  const isVoiceOpen = useComposerUi((state) => state.isVoiceOpen);
+  const isAway = isThreadCovered || isVoiceOpen || isClosed;
+  useEffect(() => {
+    const { mode: current } = useComposerUi.getState();
+    if (!isAway || current.type !== "reply") return;
+    useComposerUi.setState({ mode: { ...current, isPeeking: true } });
+  }, [isAway]);
+
+  // From wherever the focus is, unless something else is open
+  const canEndReply = replyTarget !== null && !isAway;
+  useEffect(() => {
+    if (!canEndReply) return;
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       const { activeElement, body } = document;
@@ -239,15 +278,16 @@ export function Composer({ userId, assistantName }: ComposerProps) {
         activeElement === body ||
         rootRef.current?.parentElement?.contains(activeElement);
       if (!isHere) return;
-      endMode();
-      focusComposer();
+      endReply();
     };
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
-  }, [isReplying]);
+  }, [canEndReply]);
+
+  // Android's Back. Escape is taken care of above
+  useCloseWatcher(canEndReply && isTouch, endReply);
 
   // Both would listen to the same microphone
-  const isVoiceOpen = useComposerUi((state) => state.isVoiceOpen);
   useEffect(() => {
     if (isVoiceOpen) finishDictation();
   }, [isVoiceOpen, finishDictation]);
@@ -354,7 +394,10 @@ export function Composer({ userId, assistantName }: ComposerProps) {
       if (performance.now() - editEndedAtRef.current < LATE_PRESS_MS) return;
       const { mode: current } = useComposerUi.getState();
       const isOnlyWords =
-        !isListening && !hasStrip && current.type === "new" && fieldRef.current;
+        !isListening &&
+        !hasStrip &&
+        current.type !== "edit" &&
+        fieldRef.current;
       const words = isOnlyWords ? measureWords(isOnlyWords) : null;
       sinkAbove();
       cancelDictation();
@@ -519,19 +562,35 @@ export function Composer({ userId, assistantName }: ComposerProps) {
       ref={rootRef}
       role="group"
       aria-label="New message"
-      className="composer-fade focus-shift group-data-focus/focus:out-of-focus pointer-events-none absolute inset-x-0 bottom-0 z-20"
+      className="composer-fade pointer-events-none absolute inset-x-0 bottom-0 z-20"
     >
       <div className="mx-auto w-full max-w-[46rem] px-3 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] group-data-[keyboard=open]/shell:pb-2 md:px-4 md:pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="relative">
-          {problem && (
+          {mode.type === "reply" && !isClosed && (
+            <ReplyBubble
+              target={mode.target}
+              isPeeking={mode.isPeeking}
+              assistantName={assistantName}
+              id={barId}
+            />
+          )}
+          {problem && !isClosed && (
             <p className="glass text-destructive text-detail rounded-field pointer-events-auto mb-2 w-fit px-4 py-2">
               <span role="alert">{problem}</span>
               {/* Outside, or a screen reader would start over with every key */}
               {isTooLong && ` It has ${outgoing.length} now.`}
             </p>
           )}
-          {!isEditing && !replyTarget && <FeedbackChips />}
-          <div className="relative">
+          {!isEditing && !replyTarget && !isClosed && <FeedbackChips />}
+          {limit && (
+            <LimitCard
+              limit={limit}
+              hasDraft={draft.trim() !== "" || pasted.texts.length > 0}
+              hasPhotos={images.length > 0}
+            />
+          )}
+          {/* It only steps aside, so that no word or photo in it gets lost */}
+          <div className={cn("relative", isClosed && "hidden")}>
             {mentions.isOpen && <MentionList id={listId} mentions={mentions} />}
             <div
               ref={boxRef}
@@ -556,18 +615,6 @@ export function Composer({ userId, assistantName }: ComposerProps) {
                   <EditBar
                     key={editedId}
                     messageId={editedId}
-                    id={barId}
-                    onClose={() => {
-                      if (!hasStrip) sinkAbove();
-                      endMode();
-                      focusComposer();
-                    }}
-                  />
-                )}
-                {replyTarget && (
-                  <ReplyBar
-                    target={replyTarget}
-                    assistantName={assistantName}
                     id={barId}
                     onClose={() => {
                       if (!hasStrip) sinkAbove();

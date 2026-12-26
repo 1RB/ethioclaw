@@ -11,6 +11,8 @@ import { flushSync } from "react-dom";
 import { Dialog } from "radix-ui";
 import { cn } from "~/lib/utils";
 import type { ComposerUi, ThreadItem } from "../contract";
+import { startReply } from "../composer/composer-focus";
+import { useDailyLimit } from "../store/use-daily-limit";
 import { findBubble, getRestingRect } from "./bubble-element";
 import { canReactTo } from "./can-respond";
 import { formatExactTime } from "./format-exact-time";
@@ -53,7 +55,7 @@ interface MessageMenuProps {
 }
 
 /**
- * On touch the bubble is lifted out of a dimmed thread, with the reactions above
+ * On touch the bubble is lifted out of a thread that goes out of focus, with the reactions above
  * and the actions below. With a mouse or keyboard they open at the pointer or
  * control instead, and nothing is dimmed.
  */
@@ -69,7 +71,8 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
   // Letting go after a short hold can still count as a tap, on what is there now.
   const isFingerDownRef = useRef(isTouch);
 
-  const actions = getMenuActions(message, target, input, new Date());
+  const isClosed = useDailyLimit() !== null;
+  const actions = getMenuActions(message, target, input, new Date(), isClosed);
   const canReact = canReactTo(message);
   const { messageId, bubbleKey, approvalId } = target;
 
@@ -145,7 +148,9 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
       // It is out of the thread, which has colors of its own on wide screens
       const colors = getComputedStyle(live);
       for (const name of ["--bubble-them", "--background"]) {
-        lifted.style.setProperty(name, colors.getPropertyValue(name));
+        for (const part of [lifted, overlay]) {
+          part.style.setProperty(name, colors.getPropertyValue(name));
+        }
       }
       lifted.append(copy);
     }
@@ -209,8 +214,8 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
    */
   const dismiss = ({ keepsFocus }: { keepsFocus: boolean }) => {
     const { focused } = getOpenedFrom();
-    const parts = [overlayRef.current, contentRef.current];
-    leaveBehind(parts.filter((part) => part !== null));
+    const content = contentRef.current;
+    if (content) leaveBehind([content], isTouch ? overlayRef.current : null);
     flushSync(onClose);
     if (keepsFocus && focused?.isConnected) {
       focused.focus({ preventScroll: true });
@@ -256,6 +261,15 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
   }, [isTouch]);
 
   const select = (action: MenuAction) => {
+    const lifted = bubbleRef.current;
+    if (action === "reply" && lifted) {
+      // It goes on to the field from here, instead of back to its place
+      const origin = lifted.getBoundingClientRect();
+      lifted.replaceChildren();
+      dismiss({ keepsFocus: false });
+      startReply(target, origin);
+      return;
+    }
     dismiss({ keepsFocus: action !== "reply" && action !== "edit" });
     run(action, message, target);
   };
@@ -304,7 +318,10 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
             event.preventDefault();
             dismiss({ keepsFocus: true });
           }}
-          className="pt-safe pb-safe fixed inset-0 z-50 opacity-0 transition-opacity duration-150 ease-out data-open:opacity-100"
+          className={cn(
+            "pt-safe pb-safe fixed inset-0 z-50 opacity-0 transition-opacity duration-200 ease-out data-open:opacity-100",
+            isTouch && "focus-veil",
+          )}
         />
         <Dialog.Content
           ref={contentRef}

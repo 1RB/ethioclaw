@@ -6,11 +6,12 @@ import { cn } from "~/lib/utils";
 import { Spinner } from "~/components/ui/spinner";
 import { getEngine } from "../store/engine";
 import { isFresh } from "../store/thread-signals";
+import { useComposerUi } from "../store/use-composer-ui";
 import { useConversation } from "../store/use-conversation";
+import { useDailyLimit } from "../store/use-daily-limit";
 import { useConversationActions } from "../store/use-conversation-actions";
 import { EmptyThread } from "./empty-thread";
 import { JumpButton } from "./jump-button";
-import { LiveAnnouncer } from "./live-announcer";
 import { ThreadFooter } from "./thread-footer";
 import { ThreadRow } from "./thread-row";
 import { getRow, useRowIds } from "./thread-rows";
@@ -128,6 +129,12 @@ export function Thread({ assistantName }: { assistantName: string }) {
   useMarkRead(isReady && isAtEnd);
   useJumps(keeperRef, isReady);
 
+  // What is replied to stands there while the thread shows
+  const isPeeking = useComposerUi(
+    ({ mode }) => mode.type === "reply" && mode.isPeeking,
+  );
+  const isClosed = useDailyLimit() !== null;
+  const isLifted = isPeeking && !isClosed;
   const hasBar = isReady && hidden.length > 0;
   const jumpButton = isReady && !isAtEnd && (
     <JumpButton
@@ -186,7 +193,7 @@ export function Thread({ assistantName }: { assistantName: string }) {
               ref={rowsRef}
               className={cn(
                 "relative shrink-0",
-                hasFreeLine ? "pb-[2.125rem]" : "pb-3",
+                isLifted ? "pb-16" : hasFreeLine ? "pb-[2.125rem]" : "pb-3",
               )}
             >
               {ids.map((id) => (
@@ -204,18 +211,21 @@ export function Thread({ assistantName }: { assistantName: string }) {
         {jumpButton && !hasBar && (
           <div
             className={cn(
-              "bottom-composer pointer-events-none absolute inset-x-0 z-20 mx-auto flex max-w-[46rem] justify-end px-2 md:px-4",
-              // Stop has the corner
-              isRunning ? "mb-16" : "mb-3",
+              "bottom-composer pointer-events-none absolute inset-x-0 z-20 mx-auto mb-3 flex max-w-[46rem] justify-end px-2 md:px-4",
+              isLifted && "-translate-y-12",
             )}
           >
             {jumpButton}
           </div>
         )}
-        <LiveAnnouncer assistantName={assistantName} />
       </div>
       {hasBar && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-(--composer) z-20 mx-auto flex w-full max-w-[46rem] items-center gap-2 px-2 md:px-4">
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-x-0 bottom-(--composer) z-20 mx-auto flex w-full max-w-[46rem] items-center gap-2 px-2 md:px-4",
+            isLifted && "-translate-y-12",
+          )}
+        >
           <WaitingBar cards={hidden} />
           {jumpButton}
         </div>

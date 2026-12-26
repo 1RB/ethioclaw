@@ -127,7 +127,12 @@ export interface ComposerUi {
   mode:
     | { type: "new" }
     | { type: "edit"; messageId: string }
-    | { type: "reply"; target: BubbleTarget };
+    | {
+        type: "reply";
+        target: BubbleTarget;
+        /** They look at the thread meanwhile, so nothing is out of focus. */
+        isPeeking: boolean;
+      };
   /** The menu measures the live element of its target. Never keep a rect here. */
   menu: {
     target: BubbleTarget;

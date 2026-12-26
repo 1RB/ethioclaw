@@ -5,7 +5,7 @@ import { describeReset } from "./ai-limit/describe-limit";
 import { getReachedLimit, getUsedPercent } from "./ai-limit/get-limits";
 import { getLimitRise } from "./ai-limit/new-account";
 import { readUsage } from "./ai-limit/read-usage";
-import { getUsageDay } from "./ai-limit/usage-day";
+import { getUsageDay, getUsageReset } from "./ai-limit/usage-day";
 import { getTodayUsageOutput } from "./getTodayUsage.schema";
 
 export const getTodayUsage = protectedProcedure
@@ -22,7 +22,8 @@ export const getTodayUsage = protectedProcedure
     const rise = usage.createdAt && getLimitRise(usage.createdAt);
     return {
       percent: getUsedPercent(usage),
-      isServiceFull: getReachedLimit(usage) === "total",
+      reached: getReachedLimit(usage),
+      startsAgainAt: getUsageReset(),
       startsAgain: describeReset(timezone),
       goesUpOn: rise && moment.tz(rise, timezone).format("MMMM D"),
     };

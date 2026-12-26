@@ -37,7 +37,7 @@ export function UsageToday() {
       />
       <p className="text-muted-foreground text-detail mt-2">
         {isFull && "You've reached today's limit. "}
-        {data.isServiceFull &&
+        {data.reached === "total" &&
           "The service has reached its limit for everyone today. "}
         Starts again {data.startsAgain}.
         {data.goesUpOn &&

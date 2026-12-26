@@ -10,6 +10,8 @@ import { dispatchRun } from "~/server/api/routers/trustclaw/agent/conversation/d
 import { getStreamContext } from "~/server/api/routers/trustclaw/agent/conversation/stream-store";
 import { withInstanceLock } from "~/server/api/routers/trustclaw/agent/conversation/with-instance-lock";
 import { db } from "~/server/clients/db";
+import { isChatClosed } from "~/server/api/routers/trustclaw/ai-limit/is-chat-closed";
+import { CHAT_CLOSED_STATUS } from "~/server/api/routers/conversation/send-message.schema";
 import { readChatRequest } from "./read-chat-request";
 import { requireInstanceId } from "./require-instance-id";
 import { streamResponse } from "./stream-response";
@@ -34,6 +36,10 @@ export async function POST(request: Request) {
   const body = await readChatRequest(request);
   if (body instanceof Response) return body;
   const message = "message" in body ? body.message : null;
+
+  if (message && (await isChatClosed(instanceId, message))) {
+    return new Response(null, { status: CHAT_CLOSED_STATUS });
+  }
 
   const runId = crypto.randomUUID();
   let result;

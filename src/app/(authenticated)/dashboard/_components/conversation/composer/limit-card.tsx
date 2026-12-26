@@ -1,0 +1,59 @@
+"use client";
+
+import moment from "moment";
+import type { ReachedLimit } from "../store/use-daily-limit";
+import { SunArc } from "./sun-arc";
+import { useTimeLeft } from "./use-time-left";
+
+const DAY_MS = moment.duration(1, "day").asMilliseconds();
+
+function format(left: moment.Duration): string {
+  const hours = Math.floor(left.asHours());
+  return hours > 0
+    ? `${hours} h ${left.minutes()} min`
+    : `${left.minutes()} min ${left.seconds()} s`;
+}
+
+interface LimitCardProps {
+  limit: ReachedLimit;
+  /** Words wait in the field that this stands in for. */
+  hasDraft: boolean;
+  /** Photos too, which only this page has. */
+  hasPhotos: boolean;
+}
+
+/** In place of the message field, from when the day's limit is reached until it starts again. */
+export function LimitCard({ limit, hasDraft, hasPhotos }: LimitCardProps) {
+  const left = useTimeLeft(limit.startsAgainAt);
+
+  return (
+    <section
+      aria-label="Today's limit"
+      className="glass rounded-field pointer-events-auto flex flex-col items-center px-5 pt-5 pb-4 text-center transition-opacity duration-300 starting:opacity-0"
+    >
+      <SunArc progress={1 - Math.min(left.asMilliseconds() / DAY_MS, 1)} />
+      {/* The sentence below says when, so nothing has to be read out each second */}
+      <p
+        aria-hidden
+        className="mt-1 text-2xl font-semibold tracking-tight tabular-nums"
+      >
+        {format(left)}
+      </p>
+      <p role="status" className="text-row mt-1 text-balance">
+        {limit.reached === "user"
+          ? "You've reached today's limit."
+          : "The service is full for today. It isn't anything you did."}{" "}
+        It starts again {limit.startsAgain}.
+      </p>
+      <p className="text-muted-foreground text-detail mt-1.5 text-balance">
+        {hasPhotos
+          ? "Leave this page open to keep your draft and its photos. "
+          : hasDraft && "Your draft is kept. "}
+        {limit.reached === "user" &&
+          limit.goesUpOn &&
+          `Your limit goes up on ${limit.goesUpOn}. `}
+        Pro, with higher limits, is coming soon.
+      </p>
+    </section>
+  );
+}

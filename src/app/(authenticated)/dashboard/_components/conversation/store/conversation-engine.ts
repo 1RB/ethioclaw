@@ -28,6 +28,8 @@ import {
   toImageParts,
   type Patch,
 } from "./item-builder";
+import { isThreadVeiled } from "./is-thread-veiled";
+import { useComposerUi } from "./use-composer-ui";
 import { getLostReason, LOGGED_OUT_KEY, type LostReason } from "./lost-session";
 import { mergeRows, removeRows, type Rows } from "./merge-rows";
 import { Outbox, type PostResult } from "./outbox";
@@ -43,6 +45,8 @@ const RUNNING_POLL_MS = 1_300;
 const IDLE_POLL_MS = 7_300;
 /** Streamed text shows at most this often. */
 const FLUSH_MS = 50;
+/** Every change behind the veil has all of it blurred again. */
+const VEILED_FLUSH_MS = 250;
 const COMPOSING_MS = 2_000;
 /** A little after a reaction takes effect on the server. */
 const REACTION_POLL_MS = 1_700;
@@ -583,6 +587,10 @@ export class ConversationEngine {
       showInfoToast("That one is already under way.");
       return "dropped";
     }
+    if (answer.type === "closed") {
+      void this.utils.trustclaw.getTodayUsage.invalidate();
+      return "held_back";
+    }
     if (answer.type === "refused") {
       if (answer.reason) showErrorToast(answer.reason);
       return "refused";
@@ -708,7 +716,10 @@ export class ConversationEngine {
         }
         this.openToDos(this.live.parts, next.parts);
         this.live = next;
-        this.flushTimer ??= setTimeout(() => this.publish(), FLUSH_MS);
+        this.flushTimer ??= setTimeout(
+          () => this.publish(),
+          isThreadVeiled(useComposerUi.getState()) ? VEILED_FLUSH_MS : FLUSH_MS,
+        );
         return;
       }
       case "dropped":

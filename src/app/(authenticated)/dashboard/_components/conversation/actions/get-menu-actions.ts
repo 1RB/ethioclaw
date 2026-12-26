@@ -47,6 +47,8 @@ export function getMenuActions(
   target: BubbleTarget,
   input: NonNullable<ComposerUi["menu"]>["input"],
   now: Date,
+  /** The day's limit is reached, so nothing gets an answer. */
+  isClosed: boolean,
 ): MenuAction[] {
   if (message.unsent) return [];
 
@@ -61,17 +63,20 @@ export function getMenuActions(
   );
 
   const offers: Array<[MenuAction, boolean]> = [
-    ["answer", message.unanswered],
-    ["resend", delivery === "failed" || delivery === "held_back"],
-    ["reply", canReplyTo(message)],
+    ["answer", !isClosed && message.unanswered],
+    [
+      "resend",
+      !isClosed && (delivery === "failed" || delivery === "held_back"),
+    ],
+    ["reply", !isClosed && canReplyTo(message)],
     ["copy", hasText],
-    ["edit", canEdit(message, now)],
+    ["edit", !isClosed && canEdit(message, now)],
     // A mouse selects text in place.
     ["text", hasText && input === "touch"],
     ["request", isMine && !!message.note],
     ["versions", isMine && message.edited],
     ["steps", !isMine && didWork],
-    ["retry", !isMine && message.retry !== null],
+    ["retry", !isClosed && !isMine && message.retry !== null],
     ["unsend", !isUnsaved && message.removal === "unsend"],
     ["delete", !isUnsaved && message.removal === "delete"],
     ["discard", isUnsaved && delivery !== "sending"],

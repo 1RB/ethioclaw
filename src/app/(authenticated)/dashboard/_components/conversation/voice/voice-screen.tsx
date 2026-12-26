@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { AgentMark } from "~/components/core/agent-mark";
@@ -18,6 +18,7 @@ import { focusRegion } from "../../shell/focus-region";
 import { useCloseWatcher } from "../actions/use-close-watcher";
 import { useConversation } from "../store/use-conversation";
 import { useConversationActions } from "../store/use-conversation-actions";
+import { useDailyLimit } from "../store/use-daily-limit";
 import { getVoiceTurn } from "./get-voice-turn";
 import { useVoiceSession } from "./use-voice-session";
 
@@ -48,6 +49,13 @@ export function VoiceScreen({ onClose }: VoiceScreenProps) {
   const tapRef = useRef<HTMLButtonElement>(null);
   const { title, hint } = LABELS[phase];
   useCloseWatcher(true, onClose);
+
+  // The last reply is spoken to its end first
+  const isClosed = useDailyLimit() !== null;
+  const isOver = isClosed && (phase === "listening" || phase === "paused");
+  useEffect(() => {
+    if (isOver) onClose();
+  }, [isOver, onClose]);
 
   const review = () => {
     onClose();

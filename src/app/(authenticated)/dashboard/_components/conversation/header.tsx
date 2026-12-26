@@ -10,6 +10,7 @@ import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import { useShell } from "../shell/shell-context";
 import { useComposerUi } from "./store/use-composer-ui";
+import { useDailyLimit } from "./store/use-daily-limit";
 import { useConversation } from "./store/use-conversation";
 import { useWidthGlide } from "./use-width-glide";
 import { openVoice } from "./voice/open-voice";
@@ -24,6 +25,7 @@ const BUTTON = "rounded-full";
 export function Header({ assistantName }: { assistantName: string }) {
   const { openInfo } = useShell();
   const canTalk = useSpeechSupport();
+  const isClosed = useDailyLimit() !== null;
   const isOnline = useConversation((state) => state.isOnline);
   const label = useConversation(({ run }) => run?.label ?? null);
   const waiting = useConversation(({ pending }) => pending.length);
@@ -43,13 +45,14 @@ export function Header({ assistantName }: { assistantName: string }) {
   return (
     <ChatHeader
       className={cn(
-        "absolute inset-x-0 top-0 z-20 lg:top-1.5",
+        // Above the veil of a reply, since it says what goes on
+        "absolute inset-x-0 top-0 z-21 lg:top-1.5",
         // The search field floats in its place there, and is see-through
         isSearching && "max-lg:invisible",
       )}
       actions={
         <>
-          {canTalk && (
+          {canTalk && !isClosed && (
             <Button
               variant="ghost"
               size="icon-touch"

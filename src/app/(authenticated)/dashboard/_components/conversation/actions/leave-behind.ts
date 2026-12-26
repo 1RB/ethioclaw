@@ -1,11 +1,30 @@
 const FADE_MS = 150;
 
+/** On its own: inside of anything that fades, a backdrop has nothing to blur. */
+function leaveVeilBehind(veil: HTMLElement): void {
+  const { opacity } = getComputedStyle(veil);
+  const copy = veil.cloneNode() as HTMLElement;
+  copy.inert = true;
+  copy.setAttribute("aria-hidden", "true");
+  copy.style.pointerEvents = "none";
+  document.body.append(copy);
+  copy.animate(
+    { opacity: [opacity, "0"] },
+    { duration: FADE_MS, fill: "forwards" },
+  );
+  setTimeout(() => copy.remove(), FADE_MS);
+}
+
 /**
  * Fades out copies of something that is being removed. The real thing is gone at
  * once, so it holds neither focus nor presses while it fades, and can come back
  * at any moment.
  */
-export function leaveBehind(elements: HTMLElement[]): void {
+export function leaveBehind(
+  elements: HTMLElement[],
+  veil: HTMLElement | null = null,
+): void {
+  if (veil) leaveVeilBehind(veil);
   const box = document.createElement("div");
   box.inert = true;
   box.setAttribute("aria-hidden", "true");

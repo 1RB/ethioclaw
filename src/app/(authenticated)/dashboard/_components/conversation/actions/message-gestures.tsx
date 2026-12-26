@@ -5,6 +5,7 @@ import { Reply } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { startReply } from "../composer/composer-focus";
 import type { ThreadItem } from "../contract";
+import { useDailyLimit } from "../store/use-daily-limit";
 import {
   bindMessageGestures,
   type MessageGestureHandlers,
@@ -47,12 +48,13 @@ export function MessageGestures({
   const boxRef = useRef<HTMLDivElement>(null);
   const arrowRef = useRef<HTMLSpanElement>(null);
   const react = useReact();
+  const isClosed = useDailyLimit() !== null;
 
   const target = { messageId: message.id, bubbleKey, approvalId };
   const handlersRef = useRef<MessageGestureHandlers>(null);
   handlersRef.current = {
     onHold: message.unsent ? null : () => openMenu(target, "touch"),
-    onSwipe: canReplyTo(message) ? () => startReply(target) : null,
+    onSwipe: !isClosed && canReplyTo(message) ? () => startReply(target) : null,
     onDoubleTap:
       canReactTo(message) && !approvalId
         ? () => react(message, target, "❤️")

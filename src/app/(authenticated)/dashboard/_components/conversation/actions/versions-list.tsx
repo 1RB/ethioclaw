@@ -38,7 +38,7 @@ export function VersionsList({ messageId }: VersionsListProps) {
             {text}
           </p>
           {replacedReply && (
-            <div className="border-border mt-2 border-l-2 pl-3">
+            <div className="bg-muted rounded-control mt-2 px-3 py-2">
               <p className="text-muted-foreground text-label">
                 The reply this replaced
               </p>

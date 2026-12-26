@@ -1,5 +1,6 @@
 "use client";
 
+import { stripMarkdown } from "~/server/api/routers/conversation/strip-markdown";
 import type { ThreadQuote } from "~/server/api/routers/conversation/thread-message";
 import { useConversationActions } from "../store/use-conversation-actions";
 
@@ -12,10 +13,11 @@ const BUBBLE =
  */
 export function MessageQuote({ quote }: { quote: ThreadQuote }) {
   const { jumpTo } = useConversationActions();
-  const { id, bubbleKey, approvalId, excerpt, deleted } = quote;
+  const { id, bubbleKey, approvalId, role, excerpt, deleted } = quote;
+  const text = role === "assistant" ? stripMarkdown(excerpt) : excerpt;
 
   return (
-    <div className="relative mb-1 flex max-w-full pr-7">
+    <div data-quote className="relative mb-1 flex max-w-full pr-7">
       {deleted ? (
         <p className={`${BUBBLE} truncate italic`}>Message deleted</p>
       ) : (
@@ -32,7 +34,7 @@ export function MessageQuote({ quote }: { quote: ThreadQuote }) {
         >
           <span className="sr-only">In reply to: </span>
           <span className="line-clamp-2 [overflow-wrap:anywhere]">
-            {excerpt || "Photo"}
+            {text || "Photo"}
           </span>
         </button>
       )}
