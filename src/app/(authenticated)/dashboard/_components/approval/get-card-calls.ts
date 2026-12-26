@@ -2,6 +2,7 @@ import { z } from "zod";
 import { describeAction } from "~/server/api/routers/trustclaw/agent/approvals/describe-action";
 import { flattenArguments, humanizeKey, type Leaf } from "./flatten-arguments";
 import { formatWhen } from "./format-when";
+import { getBrowserCard } from "./get-browser-card";
 import { MAIN_FIELDS } from "./main-fields";
 
 export interface CardField {
@@ -140,6 +141,8 @@ export function getCardCalls(
   toolName: string,
   input: Record<string, unknown>,
 ): CardCall[] {
+  const forBrowser = getBrowserCard(toolName, input);
+  if (forBrowser) return [forBrowser];
   const batch = batchInput.safeParse(input);
   if (!batch.success) return [readCall(0, slugs[0] ?? toolName, input)];
 

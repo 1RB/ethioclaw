@@ -11,13 +11,16 @@ const BUILT_IN_TITLES: Record<string, string> = {
   suggest_action: "Added a to-do",
   brief_publish: "Published your brief",
   delegate: "Handed work to the crew",
+  browser_open: "Opened a website",
+  browser_look: "Read a website",
+  browser_follow: "Followed a link",
   COMPOSIO_SEARCH_TOOLS: "Looked for the right tool",
   COMPOSIO_GET_TOOL_SCHEMAS: "Read how a tool works",
   COMPOSIO_MANAGE_CONNECTIONS: "Set up a connection",
   COMPOSIO_WAIT_FOR_CONNECTIONS: "Waited for a connection",
 };
 
-const DETAIL_KEYS = ["title", "headline", "content", "query", "task", "prompt"];
+const DETAIL_KEYS = ["title", "headline", "content", "query", "task", "prompt", "url"];
 
 /** Calls that only steer the conversation. They are nobody's activity. */
 const SILENT_TOOLS = new Set(["acknowledge", "withdraw_request"]);

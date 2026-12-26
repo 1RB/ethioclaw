@@ -6,7 +6,7 @@ import type { ChatAccepted } from "~/server/api/routers/conversation/send-messag
 import { encodeWireEvent } from "~/server/api/routers/conversation/wire";
 import { claimConversation } from "~/server/api/routers/trustclaw/agent/conversation/claim-conversation";
 import { receiveMessage } from "~/server/api/routers/trustclaw/agent/conversation/receive-message";
-import { startRun } from "~/server/api/routers/trustclaw/agent/conversation/start-run";
+import { dispatchRun } from "~/server/api/routers/trustclaw/agent/conversation/dispatch-run";
 import { getStreamContext } from "~/server/api/routers/trustclaw/agent/conversation/stream-store";
 import { withInstanceLock } from "~/server/api/routers/trustclaw/agent/conversation/with-instance-lock";
 import { db } from "~/server/clients/db";
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
   if (result.status === "already_started") return accepted(result);
 
   // Started before anything else can fail: the conversation is claimed already.
-  const run = result.isClaimed ? startRun(instanceId, runId) : null;
+  const run = result.isClaimed ? await dispatchRun(instanceId, runId) : null;
   if (run) after(run.done);
 
   const [saved = null] = message
@@ -71,7 +71,10 @@ export async function POST(request: Request) {
     : [];
   if (!run) return accepted({ status: "queued", message: saved });
 
-  const events = run.channel.read();
+  // Another run has the conversation by now. This browser finds it by itself.
+  if (!run.events) return accepted({ status: "queued", message: saved });
+
+  const { events } = run;
   const reader = events.getReader();
   return streamResponse(
     new ReadableStream<string>({
@@ -89,7 +92,7 @@ export async function POST(request: Request) {
       },
       cancel: (reason) => reader.cancel(reason),
     }),
-    runId,
+    run.runId,
   );
 }
 

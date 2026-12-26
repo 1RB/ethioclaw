@@ -76,3 +76,6 @@ docs/state/*
 
 # CLI build output
 cli/dist/
+
+# worker
+/worker/worker.env

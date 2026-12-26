@@ -6,7 +6,10 @@ import { db } from "~/server/clients/db";
 import { handOver } from "~/server/api/routers/trustclaw/agent/conversation/hand-over";
 import { computeNextRunSafe } from "~/server/api/routers/trustclaw/agent/tools/cron-utils";
 import { authorizeCron } from "./authorize";
+import { dispatchJobs } from "./dispatch-jobs";
 import { findUnanswered } from "./find-unanswered";
+import { releaseBrokenJobs } from "./release-broken-jobs";
+import { RUNNING_LOCK } from "./running-lock";
 
 const LOCK_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -53,6 +56,8 @@ export async function GET(request: Request) {
   const invocationId = crypto.randomUUID();
   const lockTimeout = new Date(now.getTime() - LOCK_TIMEOUT_MS);
 
+  await releaseBrokenJobs(lockTimeout);
+
   const claimedJobs = z.array(claimedJobRow).parse(
     await db.$queryRaw`
       UPDATE composio_claw_cron_job cj
@@ -65,7 +70,10 @@ export async function GET(request: Request) {
         AND cj.enabled = true
         AND (
           (cj."nextRunAt" <= ${now} AND cj."lockedAt" IS NULL)
-          OR (cj."lockedAt" IS NOT NULL AND cj."lockedAt" < ${lockTimeout})
+          OR (
+            cj."lockedAt" < ${lockTimeout}
+            AND NOT starts_with(COALESCE(cj."lockedBy", ''), ${RUNNING_LOCK})
+          )
         )
       RETURNING cj.id, cj."instanceId"
     `,
@@ -121,35 +129,20 @@ export async function GET(request: Request) {
     }
   }
 
-  const executeUrl = `${env.NEXT_PUBLIC_APP_URL}/api/cron/trustclaw/execute`;
-
   const entries = Array.from(jobsByInstance.entries());
-  const results = await Promise.allSettled(
-    entries.map(([, jobIds]) =>
-      fetch(executeUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          // Forward CRON_SECRET so /execute can authenticate the inbound call.
-          Authorization: `Bearer ${env.CRON_SECRET}`,
-        },
-        body: JSON.stringify({
-          jobIds,
-          invocationId,
-          nowOverride: now.toISOString(),
-        }),
-      }),
-    ),
-  );
-
-  const dispatched = results.map((result, i) => ({
-    instanceId: entries[i]![0],
-    jobIds: entries[i]![1],
-    status:
-      result.status === "fulfilled" && result.value.ok
+  const dispatched = await Promise.all(
+    entries.map(async ([instanceId, jobIds]) => ({
+      instanceId,
+      jobIds,
+      status: (await dispatchJobs({
+        jobIds,
+        invocationId,
+        nowOverride: now.toISOString(),
+      }))
         ? "dispatched"
         : "dispatch_failed",
-  }));
+    })),
+  );
 
   return NextResponse.json({
     dispatched: claimedJobs.length,

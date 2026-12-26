@@ -74,7 +74,7 @@ Done. Give your dad the URL, he types a first message, adds an email and passwor
 - Sign-in and sign-up attempts are limited per address. Without `REDIS_URL` each server process counts for itself, so the limit is looser than it looks
 - AI use has a daily limit, so that a stranger can't run up your bill: 1 US dollar for each person, 0.25 in an account's first 7 days, and 15 for everyone together, estimated from the tokens. Set `AI_DAILY_LIMIT_PER_USER_USD`, `AI_DAILY_LIMIT_NEW_USER_USD` and `AI_DAILY_LIMIT_TOTAL_USD` to change them. The count starts again at midnight UTC. At the limit the assistant says so and calls no model. A call that has begun is finished, so a day can end slightly above it. Set a spending limit in the Claude Console too
 - The prices behind that estimate are in `src/server/api/routers/trustclaw/ai-limit/model-prices.ts`. Compare them with [the Claude price list](https://platform.claude.com/docs/en/about-claude/pricing) now and then
-- Function timeout: 5 minutes per agent turn
+- Function timeout: 5 minutes, so an agent turn gets 4. A server of your own lifts this to an hour, adds a browser and checks for due tasks every minute: see [worker/README.md](worker/README.md)
 - If you need faster crons or longer timeouts later: Vercel Pro is $20/mo
 
 ## Paying for the AI

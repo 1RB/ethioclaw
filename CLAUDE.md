@@ -92,6 +92,10 @@ There is one thread, at `/dashboard`. Everything else (Info and the pages behind
 - Typing causes no motion. What a finger does may move, and then everything it sets off moves on one clock: `GLIDE` in `thread/glide.ts`. The final layout is there from the first frame and only the way to it is drawn, so a tap in the middle hits the right thing. Call `letRoomGlide()` where a finger changes how much room the thread has. The one exception for keys is Enter, which sends with the same flight as the button.
 - `element.animate` isn't covered by the reduced-motion styles, so check `hasReducedMotion()` before every movement.
 
+### Worker
+
+Vercel caps a run at 4 minutes. With `WORKER_URL` set, runs go to the same app on a server of our own (`IS_WORKER=true`), which also has the browser. Everything that starts a run goes through `dispatchRun`, `runUntilDone` or `dispatchJobs`, never `startRun` directly. See `worker/README.md`.
+
 ## Principles
 
 - **Co-location:** Related files live together. Skeletons with components (`.skeleton.tsx`), schemas with procedures (`.schema.ts`). Find everything in one place.

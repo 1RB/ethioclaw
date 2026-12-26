@@ -1,6 +1,7 @@
 import moment from "moment";
 import type { StepResult, ToolSet } from "ai";
 import type { WireEvent } from "../../../conversation/wire";
+import { isRunOver } from "~/server/worker/run-deadline";
 import { AiBudget } from "../../ai-limit/ai-budget";
 import { getLimitEnding, getLimitReply } from "../../ai-limit/describe-limit";
 import { continueAfterApprovals } from "../approvals/continue-after-approvals";
@@ -157,7 +158,7 @@ export async function runTurn({
     ? await startTelegramTurn(instanceId)
     : null;
 
-  const isLate = () => moment().isSameOrAfter(deadline);
+  const isLate = () => isRunOver(deadline);
   const budget = new AiBudget(userId);
   // Otherwise it goes on by itself, such as after a decided card.
   const isAsked = turn.messages.some((m) => m.messageType === "regular");

@@ -98,6 +98,18 @@ const config = {
     ],
   },
 
+  // It loads its own files while running, which bundling would break.
+  serverExternalPackages: ["playwright-core"],
+
+  // For the worker's image, see worker/Dockerfile.
+  ...(process.env.BUILD_FOR_WORKER && {
+    output: "standalone",
+    outputFileTracingRoot: import.meta.dirname,
+    outputFileTracingIncludes: {
+      "/api/**": ["./node_modules/playwright-core/**/*"],
+    },
+  }),
+
   // Transpile packages if needed
   transpilePackages: [],
 

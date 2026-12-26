@@ -1,5 +1,5 @@
 import { receiveMessage } from "~/server/api/routers/trustclaw/agent/conversation/receive-message";
-import { startRun } from "~/server/api/routers/trustclaw/agent/conversation/start-run";
+import { runUntilDone } from "~/server/api/routers/trustclaw/agent/conversation/run-until-done";
 import { withInstanceLock } from "~/server/api/routers/trustclaw/agent/conversation/with-instance-lock";
 import type { TelegramMessage } from "./_telegram-webhook.schema";
 
@@ -36,6 +36,6 @@ export async function storeTelegramMessage(
     ),
   );
   return result.status === "stored" && result.isClaimed
-    ? () => startRun(instanceId, runId).done
+    ? () => runUntilDone(instanceId, runId)
     : null;
 }

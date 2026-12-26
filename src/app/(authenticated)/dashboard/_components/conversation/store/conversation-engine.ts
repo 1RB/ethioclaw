@@ -647,6 +647,8 @@ export class ConversationEngine {
       isIdle: false,
       hasSettled: false,
     };
+    // Both would add their text to the same reply.
+    this.stream?.controller.abort();
     this.stream = stream;
     this.publish();
     void this.read(stream, events);
@@ -657,7 +659,10 @@ export class ConversationEngine {
     events: AsyncIterable<WireEvent>,
   ): Promise<void> {
     try {
-      for await (const event of events) this.handle(stream, event);
+      for await (const event of events) {
+        if (this.stream !== stream) return;
+        this.handle(stream, event);
+      }
     } catch {
       // A dropped connection is no failure: the run goes on without us.
     }

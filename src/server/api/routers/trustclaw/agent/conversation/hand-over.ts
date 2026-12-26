@@ -1,4 +1,5 @@
 import { env } from "~/env";
+import { getOwnUrl } from "~/server/worker/get-own-url";
 
 /**
  * Has a fresh process answer what still waits, since this one is running out of
@@ -7,7 +8,7 @@ import { env } from "~/env";
 export async function handOver(instanceId: string): Promise<boolean> {
   try {
     const response = await fetch(
-      `${env.NEXT_PUBLIC_APP_URL}/api/cron/trustclaw/answer`,
+      `${getOwnUrl()}/api/cron/trustclaw/answer`,
       {
         method: "POST",
         headers: {

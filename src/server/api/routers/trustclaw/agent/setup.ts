@@ -3,6 +3,7 @@ import { env } from "~/env";
 import { resolveModel } from "~/server/clients/ai-model";
 import { createComposioClient } from "~/server/clients/composio";
 import { db } from "~/server/clients/db";
+import { getSessionKey, hasBrowser } from "~/server/browser/session-store";
 import { withTimeout } from "~/server/with-timeout";
 import type { AiBudget } from "../ai-limit/ai-budget";
 import type { GateContext } from "./approvals/gate-context";
@@ -15,6 +16,8 @@ import { fitToApi } from "./context/fit-to-api";
 import type { RunRecorder } from "./run-recorder";
 import { buildSystemPrompt } from "./system-prompt";
 import { createCustomTools, searchMemoriesForContext } from "./tools";
+import { collectAddresses } from "./tools/collect-addresses";
+import { createBrowserTools } from "./tools/create-browser-tools";
 import type { ReconstructedMessage } from "./types";
 
 export type MessageSource = "web" | "telegram" | "cron";
@@ -139,23 +142,40 @@ export async function setUpAgent({
         crew: instance.crew,
         isGuarded: context.guard !== "none",
         areAppsMissing: session === null,
+        hasBrowser: hasBrowser(),
       }),
     ),
     providerOptions: EPHEMERAL,
   };
 
-  const createAppTools = (recordEffect: GateContext["recordEffect"]) =>
-    session
-      ? sanitizeToolResults(
+  const found = new Set<string>();
+  // Each crew member works at the same time as the others, on pages of their own.
+  const createAppTools = (
+    recordEffect: GateContext["recordEffect"],
+    scope: string = crypto.randomUUID(),
+  ) =>
+    sanitizeToolResults({
+      ...(session &&
+        collectAddresses(
           gateTools({
             tools: session.tools,
             composioSessionId: session.sessionId,
             context: { ...context, recordEffect },
           }),
-        )
-      : {};
+          found,
+        )),
+      ...(hasBrowser() &&
+        createBrowserTools({
+          context: { ...context, recordEffect },
+          sessionKey: getSessionKey(instance.id, scope),
+          found,
+        })),
+    });
   const tools = recorder.recordTools({
-    ...createAppTools(context.recordEffect),
+    ...createAppTools(
+      context.recordEffect,
+      context.source === "cron" ? context.runId : "chat",
+    ),
     ...sanitizeToolResults(
       createCustomTools({
         context,

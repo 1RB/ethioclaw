@@ -1,0 +1,49 @@
+# The worker
+
+Vercel ends every function after 5 minutes, so a run there gets 4. The worker is the same app on a server of your own, where a run may take an hour (`RUN_TIME_LIMIT_SECONDS`), and where the assistant has a browser.
+
+```
+phone or Telegram -> Vercel: stores the message and claims the conversation
+                       |  POST /api/worker/run
+                       v
+                     worker: does the run, streams it back, writes to the same database
+                       |  ws, on a network without internet
+                       v
+                     browser (Chromium, no keys) -> egress (public addresses only) -> websites
+```
+
+If the worker doesn't answer within 5 seconds, Vercel does the run itself, with the old limit and without the browser. A message is never answered twice: whoever does the run needs the id that is stored in the database, and taking a run back changes it. That happens only if the worker hasn't begun.
+
+| Service | What it does |
+|---|---|
+| `worker` | The app. nginx passes on three addresses only, and all of them ask for `CRON_SECRET` |
+| `tick` | Looks for due tasks every minute, so reminders come on time |
+| `browser` | Chromium in its sandbox. Each conversation or scheduled run gets a fresh profile that is thrown away after 20 minutes without use |
+| `egress` | The browser's only way out. It refuses private addresses and this server's own |
+
+## Setting it up
+
+You need Docker with the compose plugin, nginx, about 4 GB of free memory and 8 GB of disk.
+
+1. **Address:** add an A record such as `worker.claw.et` that points to the server.
+2. **nginx:** copy `nginx.conf.example` to `/etc/nginx/sites-available/ethioclaw-worker.conf`, link it into `sites-enabled`, run `sudo nginx -t && sudo systemctl reload nginx`, then `sudo certbot --nginx -d worker.claw.et`.
+3. **Files:** `worker/deploy.sh <ssh host>` sends the code. The first time, it stops and asks for `worker.env`.
+4. **Keys:** on the server, `cd ~/ethioclaw-worker/worker && cp worker.env.example worker.env && chmod 600 worker.env`, and fill it in. `CRON_SECRET` and `DATABASE_URL` must be the same as on Vercel.
+5. **Start:** run `worker/deploy.sh <ssh host>` again.
+6. **Vercel:** set `WORKER_URL=https://worker.claw.et` and redeploy. To go back, remove it and redeploy.
+
+## Keeping it up to date
+
+Run `worker/deploy.sh <ssh host>` after each deploy on Vercel, and after it, since the build on Vercel is what changes the tables. Both must run the same version. During an update, runs end after the step they are at, and the replies say that they stopped. A step that takes over 2 minutes is cut off. A scheduled task that was cut off isn't started again before its next time, since it may have sent something already.
+
+The version in `browser/Dockerfile` has to be the same as `playwright-core` in `package.json`.
+
+## Looking into it
+
+```bash
+cd ~/ethioclaw-worker/worker
+docker compose --env-file worker.env ps
+docker compose --env-file worker.env logs -f --tail 100 worker browser egress tick
+```
+
+`node --test worker/egress/proxy.test.mjs` checks which addresses the browser may reach.

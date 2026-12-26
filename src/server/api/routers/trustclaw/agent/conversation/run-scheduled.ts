@@ -1,4 +1,6 @@
 import moment from "moment";
+import { env } from "~/env";
+import { isRunOver, startDeadline } from "~/server/worker/run-deadline";
 import { AiBudget } from "../../ai-limit/ai-budget";
 import { getLimitEnding } from "../../ai-limit/describe-limit";
 import { continueAfterApprovals } from "../approvals/continue-after-approvals";
@@ -11,7 +13,6 @@ import { getNextCreatedAt } from "./add-message";
 import { storeSkippedNote } from "./store-skipped-note";
 import { withInstanceLock } from "./with-instance-lock";
 
-const TIME_LIMIT_SECONDS = 240;
 /** Nobody is waiting, and failing means trying again only at the next due time. */
 const APPS_TIMEOUT_MS = 30_000;
 /** After it was cut off, how long a change that has begun gets to report back. */
@@ -91,11 +92,11 @@ export async function runScheduled({
   }
 
   const runId = crypto.randomUUID();
-  const deadline = moment().add(TIME_LIMIT_SECONDS, "seconds");
+  const deadline = startDeadline();
   const cutOff = AbortSignal.timeout(
-    (TIME_LIMIT_SECONDS + OVERTIME_SECONDS) * 1_000,
+    (env.RUN_TIME_LIMIT_SECONDS + OVERTIME_SECONDS) * 1_000,
   );
-  const isLate = async () => moment().isSameOrAfter(deadline);
+  const isLate = async () => isRunOver(deadline);
   const shouldPause = async () => budget.reached !== null || (await isLate());
   const replyId = await addRows(instanceId, runId, prompt);
   const recorder = new RunRecorder({ instanceId, messageId: replyId, runId });

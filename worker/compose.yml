@@ -1,0 +1,73 @@
+name: ethioclaw-worker
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  worker:
+    image: ethioclaw-worker
+    build:
+      context: ..
+      dockerfile: worker/Dockerfile
+      args:
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?set it in worker.env}
+    env_file: worker.env
+    environment:
+      IS_WORKER: "true"
+      RUN_TIME_LIMIT_SECONDS: ${RUN_TIME_LIMIT_SECONDS:-3600}
+      BROWSER_WS_URL: ws://browser:3000/
+      # Only for the server that isn't the worker.
+      WORKER_URL: ""
+    # Only nginx on this server reaches it.
+    ports: ["127.0.0.1:${WORKER_PORT:-3410}:3000"]
+    networks: [default, browser]
+    mem_limit: 1500m
+    # Lets runs that are nearly done finish when it is updated.
+    stop_grace_period: 2m
+    init: true
+    restart: unless-stopped
+    logging: *logging
+
+  tick:
+    image: ethioclaw-worker
+    command: ["node", "tick.mjs"]
+    environment:
+      CRON_SECRET: ${CRON_SECRET:?set it in worker.env}
+    depends_on: [worker]
+    mem_limit: 128m
+    init: true
+    restart: unless-stopped
+    logging: *logging
+
+  # No keys in here, and no way out but the proxy.
+  browser:
+    build: ./browser
+    environment:
+      PROXY_URL: http://egress:3128
+    networks: [browser]
+    security_opt: ["seccomp=./browser/seccomp.json", "no-new-privileges"]
+    cap_drop: [ALL]
+    shm_size: 512m
+    mem_limit: 1500m
+    pids_limit: 600
+    init: true
+    restart: unless-stopped
+    logging: *logging
+
+  egress:
+    build: ./egress
+    environment:
+      # This server's own addresses, so that no page can reach it from inside.
+      BLOCKED_ADDRESSES: ${BLOCKED_ADDRESSES:?set it in worker.env}
+    networks: [default, browser]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges"]
+    mem_limit: 256m
+    init: true
+    restart: unless-stopped
+    logging: *logging
+
+networks:
+  browser:
+    internal: true

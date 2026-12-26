@@ -61,6 +61,15 @@ export const env = createEnv({
     // /api/cron/* endpoints. Vercel auto-injects this when crons are configured
     // in vercel.json; the trustclaw deploy CLI also generates one on first deploy.
     CRON_SECRET: z.string(),
+
+    // A server of your own for long runs and the browser (optional, see worker/README.md)
+    WORKER_URL: z.string().url().optional(),
+    // Set on that server only: runs stay in this process instead of being passed on
+    IS_WORKER: z.enum(["true", "false"]).default("false"),
+    // How long one run may take. Vercel ends a function after 300 seconds
+    RUN_TIME_LIMIT_SECONDS: z.coerce.number().int().min(30).default(240),
+    // Where the worker's Chromium listens, such as ws://browser:3000
+    BROWSER_WS_URL: z.string().url().optional(),
   },
   client: {
     NEXT_PUBLIC_APP_URL: z.string().url(),
@@ -80,6 +89,10 @@ export const env = createEnv({
     DATABASE_URL: process.env.DATABASE_URL,
     REDIS_URL: process.env.REDIS_URL,
     CRON_SECRET: process.env.CRON_SECRET,
+    WORKER_URL: process.env.WORKER_URL,
+    IS_WORKER: process.env.IS_WORKER,
+    RUN_TIME_LIMIT_SECONDS: process.env.RUN_TIME_LIMIT_SECONDS,
+    BROWSER_WS_URL: process.env.BROWSER_WS_URL,
     VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
     VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
     VAPID_SUBJECT: process.env.VAPID_SUBJECT,

@@ -41,7 +41,11 @@ export const decideApproval = protectedProcedure
         if (!approval) throw new TRPCError({ code: "NOT_FOUND" });
 
         const stored = toPlainRecordSafe(approval.input);
-        const { input, changes } = applyEdits(stored, edits);
+        const { input, changes } = applyEdits(
+          approval.toolName,
+          stored,
+          edits,
+        );
         const isEdited = changes.length > 0;
         const { slugs } = classifyToolCall(approval.toolName, input);
         if (isEdited && slugs.join() !== approval.slugs.join()) {

@@ -1,3 +1,5 @@
+import { browserCall } from "~/server/browser/browser-call.schema";
+import { runApprovedBrowserCall } from "~/server/browser/run-browser-call";
 import { createComposioClient } from "~/server/clients/composio";
 import { isRefusal } from "../is-refusal";
 import { deepSanitize, toPlainRecordSafe } from "../context/build-context";
@@ -23,6 +25,14 @@ export async function runHeldCall({
   slugs,
   composioSessionId,
 }: HeldCall): Promise<HeldCallRun> {
+  const forBrowser = browserCall.safeParse({ toolName, input });
+  if (forBrowser.success) {
+    const { output, isUncertain } = await runApprovedBrowserCall(
+      composioSessionId,
+      forBrowser.data,
+    );
+    return { output: toPlainRecordSafe(deepSanitize(output)), isUncertain };
+  }
   let hasStarted = false;
   try {
     const composio = createComposioClient();

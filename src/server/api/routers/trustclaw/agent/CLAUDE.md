@@ -15,6 +15,9 @@ POST /api/chat, telegram-webhook, ensureAnswered(), cron tick
     |    store the message as a row that needs a reply
     |    claimConversation(): is a run alive? then it will answer
     v
+dispatchRun(instanceId, runId)   on the worker if there is one, or else here
+    |
+    v
 startRun(instanceId, runId)  ->  runConversation(): until nothing waits
     |
     |  waitForQuiet()   a short window, longer while they are typing
@@ -38,6 +41,8 @@ A message is a database row before anyone hears that it arrived. A run belongs t
 | A stop, a newer message or the time limit lets a running change finish, and starts no other. A running read is left at once | `conversation/turn-control.ts` |
 | A reply that did something is never rerun. `didAct()` decides, for everyone | `conversation/did-act.ts` |
 | A turn takes the strictest guard of its messages, and passes it on to its continuations | `conversation/take-turn.ts`, `queue-note.ts` |
+| A run goes to the worker or runs here, never both: taking it back changes the run's id, and only if no reply of that run exists yet | `conversation/dispatch-run.ts` |
+| A run asks `isRunOver(deadline)` before each step, which is also true once the worker is being updated | `~/server/worker/run-deadline.ts` |
 | Notes have an id made from their reason, so the same thing is queued once | `conversation/queue-note.ts` |
 | A connect card's request goes on once, only from the newest card for its app and within an hour | `routers/toolkits/continue-after-connect.ts` |
 | Every model comes from `resolveModel(modelId, budget)`, so every call counts | `~/server/clients/ai-model.ts` |
@@ -153,6 +158,13 @@ When real LLM usage is available (from `result.usage` after `streamText()`), tho
 - **withdraw_request**: Take back a card before asking with a corrected one
 - **schedule**: Create/list/delete cron jobs (see `../../../app/api/cron/trustclaw/CLAUDE.md`). On a host that checks once a day, `create` returns `created: false` with the real time until the user accepted it (`acceptsDailyCheck`)
 
+### Browser tools (on the worker only)
+`tools/create-browser-tools.ts`, over `~/server/browser/`. They are there when `BROWSER_WS_URL` is set.
+- **browser_open**, **browser_look**, **browser_follow**: reads. An address the model made up could carry data out, so `tools/is-free-to-open.ts` lets through only what the user wrote, what stood on a page, what an app returned, and a few search engines. Links such as "Cancel booking" and everything in a guarded turn go through the gate
+- **browser_click**, **browser_fill**: changes, through the same gate as every app. The stored input has the page's address and the elements in the page's own words, and it runs only in the same document (`view`) and if they are still the same. Passwords, cards and codes are refused (`check-value.ts`). On the card only the values can be changed (`get-browser-card.ts`, `apply-edits.ts`)
+- The conversation, a scheduled run and each task of a crew member have a browser session of their own. Its key is stored as the approval's `composioSessionId`
+- An approved call runs on the worker (`/api/worker/browser`), where the page is open for 20 minutes
+
 ### Composio tools (dynamic)
 Created per-session via `createComposioClient(apiKey).create(orgId).tools()`. These provide integrations with external services (Gmail, Slack, GitHub, etc.) based on the user's connected accounts.
 
@@ -178,7 +190,7 @@ The time and the memories that match go into the newest message (`context/descri
 | Keep recent tokens | 20,000 | `context/token-estimation.ts` |
 | Message safety cap | 200 | `context/load-context-rows.ts` |
 | Stale run | 45s | `run-status.ts` |
-| Time limit of a run | 240s, of `maxDuration` 300 | `conversation/run-conversation.ts`, `run-scheduled.ts` |
+| Time limit of a run | `RUN_TIME_LIMIT_SECONDS`: 240s, of `maxDuration` 300. 3600s on the worker | `~/env`, `worker/compose.yml` |
 | Reaching the apps | 6s, scheduled 30s | `conversation/run-conversation.ts`, `run-scheduled.ts` |
 | Max tool steps | 100 | `run-agent.ts` |
 | Soft trim ratio | 0.3 | `context/context-pruning.ts` |
@@ -208,8 +220,9 @@ The compaction system is adapted from two open-source projects. All prompts and 
 
 | File | Uses |
 |------|------|
-| `app/api/chat/route.ts` | `receiveMessage`, `startRun` |
-| `app/api/telegram-webhook/*` | `receiveMessage`, `startRun`, `answerWaiting` |
+| `app/api/chat/route.ts` | `receiveMessage`, `dispatchRun` |
+| `app/api/worker/run/route.ts` | `startRun` |
+| `app/api/telegram-webhook/*` | `receiveMessage`, `runUntilDone`, `answerWaiting` |
 | `app/api/cron/trustclaw/execute/route.ts` | `runScheduled`, `computeNextRunSafe`, `handOver`, `runPostRunTasks` |
 | `app/api/cron/trustclaw/answer/route.ts` | `answerWaiting`, `deliverMissedReplies` |
 | `routers/conversation/ensure-answered.ts` | `answerWaiting` |
