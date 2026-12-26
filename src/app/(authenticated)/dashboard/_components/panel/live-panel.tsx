@@ -4,7 +4,7 @@ import moment from "moment";
 import { trpc } from "~/clients/trpc";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { useClock } from "../info/use-clock";
+import { useClock } from "../today/use-clock";
 import { useRemovedIds } from "../undo/use-removed-ids";
 import { PanelCard } from "./panel-card";
 

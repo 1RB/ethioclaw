@@ -137,7 +137,7 @@
   --sidebar-accent-foreground: #0D0E10;
   --sidebar-border: #E6E7E9;
   --sidebar-ring: #2563EB;
-  --signal: #2563EB;
+  --signal: #1D4ED8;
   --signal-foreground: #FFFFFF;
   --bubble-me: #0D0E10;
   --bubble-me-foreground: #FFFFFF;
@@ -150,8 +150,6 @@
   --sky-base: #f5f7fb;
   --sky-high: #ddebff;
   --sky-low: #e3f4ef;
-  --air: rgb(255 255 255 / 0.62);
-  --air-page: #fcfdfe;
   --air-edge: rgb(255 255 255 / 0.9);
   --air-shadow: rgb(38 56 104 / 0.2);
   --air-bubble: #ffffff;
@@ -217,8 +215,6 @@
   --sky-base: #0b0d12;
   --sky-high: #14233d;
   --sky-low: #10262a;
-  --air: rgb(28 31 39 / 0.6);
-  --air-page: #12141a;
   --air-edge: rgb(255 255 255 / 0.06);
   --air-shadow: rgb(0 0 0 / 0.6);
   --air-bubble: #1e222b;
@@ -493,6 +489,7 @@
 @utility sky {
   @media (min-width: 64rem) {
     --background: var(--sky-base);
+    --muted: color-mix(in oklab, var(--foreground) 6%, transparent);
     background-color: var(--sky-base);
     background-image:
       radial-gradient(60rem 44rem at 8% -8%, var(--sky-high), transparent 72%),
@@ -503,17 +500,34 @@
   }
 }
 
-/* A panel that floats in it. Its light edge and wide shadow stand in for lines. */
-@utility air {
-  background-color: var(--air);
-  border-radius: 1.75rem;
+/* The same light behind what covers the thread on a phone. */
+@utility sky-page {
+  --background: var(--sky-base);
+  --muted: color-mix(in oklab, var(--foreground) 6%, transparent);
+  background-color: var(--sky-base);
+  background-image:
+    radial-gradient(28rem 24rem at 0% -6%, var(--sky-high), transparent 76%),
+    radial-gradient(26rem 24rem at 100% 106%, var(--sky-low), transparent 76%);
+}
+
+/* What scrolls on it fades at its ends, since nothing covers the light. */
+@utility pane-fade {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black 0.75rem,
+    black calc(100% - 1.5rem),
+    transparent
+  );
+}
+
+/* Something on it that can be held: a tile, or a row that is open. */
+@utility raised {
+  background-color: var(--air-bubble);
   box-shadow:
     inset 0 0 0 1px var(--air-edge),
-    0 24px 48px -28px var(--air-shadow),
-    0 2px 6px -2px var(--air-shadow);
-  @media (prefers-reduced-transparency: reduce) {
-    background-color: var(--popover);
-  }
+    0 16px 32px -24px var(--air-shadow),
+    0 1px 4px -1px var(--air-shadow);
   @media (forced-colors: active) {
     border: 1px solid CanvasText;
   }

@@ -115,17 +115,20 @@ function getError(
 /** Nothing here says anything about the jobs, which are released already. */
 async function followUp(
   { instanceId, telegramChatId }: CronJobRow,
-  { replyId, isQueued, contextTokens }: ScheduledOutcome,
+  { replyId, status, isQueued, contextTokens }: ScheduledOutcome,
 ) {
   try {
     // Linked chats get the reply itself, with a link to what waits.
     if (telegramChatId) await deliverReply({ instanceId, replyId });
-    else if (await hasPendingApproval(instanceId, replyId)) {
-      await notifyInstance({
-        instanceId,
-        reason: "approval",
-        messageId: replyId,
-      });
+    else {
+      const isHeld = await hasPendingApproval(instanceId, replyId);
+      if (isHeld || status === "complete") {
+        await notifyInstance({
+          instanceId,
+          reason: isHeld ? "approval" : "reply_finished",
+          messageId: replyId,
+        });
+      }
     }
   } catch (error) {
     console.error("[cron/execute] telling the user failed:", error);

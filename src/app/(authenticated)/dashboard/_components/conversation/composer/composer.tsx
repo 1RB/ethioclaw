@@ -29,6 +29,7 @@ import { EditBar } from "./edit-bar";
 import {
   endReply,
   focusComposer,
+  setComposerPrefill,
   setComposerField,
   startEdit,
 } from "./composer-focus";
@@ -114,6 +115,7 @@ export function Composer({ userId, assistantName }: ComposerProps) {
     text: draft,
     change: setDraft,
     append: appendToDraft,
+    prefill: prefillDraft,
     getLatest: getDraft,
   } = useDraft(instanceId);
   useFirstMessage(userId, appendToDraft);
@@ -267,6 +269,11 @@ export function Composer({ userId, assistantName }: ComposerProps) {
     useComposerUi.setState({ mode: { ...current, isPeeking: true } });
   }, [isAway]);
 
+  useEffect(() => {
+    setComposerPrefill(prefillDraft);
+    return () => setComposerPrefill(null);
+  }, [prefillDraft]);
+
   // From wherever the focus is, unless something else is open
   const canEndReply = replyTarget !== null && !isAway;
   useEffect(() => {
@@ -278,6 +285,8 @@ export function Composer({ userId, assistantName }: ComposerProps) {
         activeElement === body ||
         rootRef.current?.parentElement?.contains(activeElement);
       if (!isHere) return;
+      // Or a door beside it would close as well
+      event.preventDefault();
       endReply();
     };
     document.addEventListener("keydown", handleEscape);

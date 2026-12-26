@@ -63,22 +63,16 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
 
   return (
     <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(handleSubmit)}
-        className="border-border rounded-panel border p-4"
-      >
+      <form onSubmit={form.handleSubmit(handleSubmit)}>
         <FormField
           control={form.control}
           name="enabled"
           render={({ field }) => (
             <FormItem className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <h2 className="text-section">Morning brief</h2>
-                <p className="text-muted-foreground text-row mt-1 max-w-prose">
-                  A short summary of your day from the apps you&apos;ve
-                  connected, sent to you in the conversation.
-                </p>
-              </div>
+              <p className="text-muted-foreground text-row max-w-prose min-w-0">
+                A short summary of your day from the apps you&apos;ve connected,
+                sent to you in the conversation.
+              </p>
               <FormControl>
                 <Switch
                   aria-label="Morning brief"

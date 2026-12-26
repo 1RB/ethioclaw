@@ -1,6 +1,6 @@
 "use client";
 
-import { AudioLines, Search } from "lucide-react";
+import { AudioLines, ChevronDown, Search } from "lucide-react";
 import {
   ChatHeader,
   ChatIdentity,
@@ -8,6 +8,7 @@ import {
 } from "~/components/core/chat-header";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
+import { SETTINGS_PATH, TODAY_PATH, type DoorPath } from "../shell/screens";
 import { useShell } from "../shell/shell-context";
 import { useComposerUi } from "./store/use-composer-ui";
 import { useDailyLimit } from "./store/use-daily-limit";
@@ -19,11 +20,11 @@ import { useSpeechSupport } from "./voice/use-speech-support";
 const BUTTON = "rounded-full";
 
 /**
- * Who this is and what it is doing, as at the top of any chat: a tap on the name
- * opens Info, and talking and searching are at the other end.
+ * The two doors float over the thread: a tap on the name opens the assistant
+ * itself, and Today says how much waits there. Search is at the end.
  */
 export function Header({ assistantName }: { assistantName: string }) {
-  const { openInfo } = useShell();
+  const { openDoor, openedDoor, closeAll } = useShell();
   const canTalk = useSpeechSupport();
   const isClosed = useDailyLimit() !== null;
   const isOnline = useConversation((state) => state.isOnline);
@@ -31,12 +32,12 @@ export function Header({ assistantName }: { assistantName: string }) {
   const waiting = useConversation(({ pending }) => pending.length);
   const isSearching = useComposerUi((state) => state.isSearchOpen);
 
+  const status = !isOnline ? "Offline" : (label ?? "AI assistant");
   const waitingText =
     waiting === 1 ? "1 thing waits for you" : `${waiting} things wait for you`;
-  const isWaiting = isOnline && label === null && waiting > 0;
-  const status = !isOnline
-    ? "Offline"
-    : (label ?? (waiting === 0 ? "AI assistant" : waitingText));
+  // Beside the thread, what opened it closes it again
+  const toggle = (door: DoorPath) =>
+    openedDoor === door ? closeAll() : openDoor(door);
 
   const capsuleRef = useWidthGlide<HTMLButtonElement>(
     `${assistantName} ${status}`,
@@ -52,6 +53,20 @@ export function Header({ assistantName }: { assistantName: string }) {
       )}
       actions={
         <>
+          <Button
+            variant="ghost"
+            aria-expanded={openedDoor === TODAY_PATH}
+            onClick={() => toggle(TODAY_PATH)}
+            className={cn(BUTTON, "text-row h-11 gap-1.5 px-4")}
+          >
+            Today
+            {waiting > 0 && (
+              <span className="bg-signal text-signal-foreground text-label flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 tabular-nums">
+                <span aria-hidden>{waiting}</span>
+                <span className="sr-only">, {waitingText}</span>
+              </span>
+            )}
+          </Button>
           {canTalk && !isClosed && (
             <Button
               variant="ghost"
@@ -59,7 +74,8 @@ export function Header({ assistantName }: { assistantName: string }) {
               aria-label="Talk"
               title="Talk"
               onClick={openVoice}
-              className={BUTTON}
+              // Phones have it in the menu of the +
+              className={cn(BUTTON, "max-lg:hidden")}
             >
               <AudioLines />
             </Button>
@@ -69,8 +85,9 @@ export function Header({ assistantName }: { assistantName: string }) {
             size="icon-touch"
             aria-label="Search messages"
             title="Search messages"
+            aria-keyshortcuts="Control+K Meta+K"
             onClick={() => useComposerUi.setState({ isSearchOpen: true })}
-            className={cn(BUTTON, "lg:hidden")}
+            className={BUTTON}
           >
             <Search />
           </Button>
@@ -80,7 +97,8 @@ export function Header({ assistantName }: { assistantName: string }) {
       <button
         ref={capsuleRef}
         type="button"
-        onClick={openInfo}
+        aria-expanded={openedDoor === SETTINGS_PATH}
+        onClick={() => toggle(SETTINGS_PATH)}
         className={cn(
           HEADER_CAPSULE,
           "press focus-visible:ring-ring overflow-hidden outline-none focus-visible:ring-2",
@@ -90,14 +108,11 @@ export function Header({ assistantName }: { assistantName: string }) {
           name={assistantName}
           status={status}
           isWorking={isOnline && label !== null}
-          isUrgent={isWaiting}
-          badge={
-            waiting > 0 && (
-              <span className="bg-signal ring-background absolute top-0 right-0 size-2.5 rounded-full ring-2">
-                {!isWaiting && <span className="sr-only">{waitingText}</span>}
-              </span>
-            )
-          }
+        />
+        <span className="sr-only">, settings</span>
+        <ChevronDown
+          aria-hidden
+          className="text-muted-foreground -mr-1.5 size-4 shrink-0"
         />
       </button>
     </ChatHeader>

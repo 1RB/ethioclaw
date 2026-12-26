@@ -1,5 +1,6 @@
 "use client";
 
+import { TODAY_PATH } from "../../shell/screens";
 import { useShell } from "../../shell/shell-context";
 import type { CardState } from "~/server/api/routers/conversation/card-state";
 import { useConversationActions } from "../store/use-conversation-actions";
@@ -12,14 +13,14 @@ interface WaitingBarProps {
 /** Says that something waits further up. It leads there and decides nothing. */
 export function WaitingBar({ cards }: WaitingBarProps) {
   const { jumpTo } = useConversationActions();
-  const { openInfo } = useShell();
+  const { openDoor } = useShell();
   const [card] = cards;
   if (!card) return null;
 
   const handleReview = () => {
     const { id, messageId } = card;
     if (messageId) void jumpTo({ messageId, bubbleKey: "", approvalId: id });
-    else openInfo();
+    else openDoor(TODAY_PATH);
   };
 
   return (

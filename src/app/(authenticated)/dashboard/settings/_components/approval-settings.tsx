@@ -10,7 +10,6 @@ import {
 import { Label } from "~/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import { AutoModeDialog } from "./auto-mode-dialog";
-import { SettingsSection } from "./settings-section";
 
 type ApprovalMode = NonNullable<
   RouterInputs["trustclaw"]["updateSettings"]["approvalMode"]
@@ -58,10 +57,7 @@ export function ApprovalSettings({
   };
 
   return (
-    <SettingsSection
-      title="Approvals"
-      description="Decide what your assistant may do on its own."
-    >
+    <>
       <RadioGroup
         aria-label="Approvals"
         value={currentMode}
@@ -93,6 +89,6 @@ export function ApprovalSettings({
         isPending={updateSettings.isPending}
         onConfirm={() => void handleChange("auto")}
       />
-    </SettingsSection>
+    </>
   );
 }

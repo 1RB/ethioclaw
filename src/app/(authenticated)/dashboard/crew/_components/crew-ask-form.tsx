@@ -16,11 +16,12 @@ export function CrewAskForm({ name }: { name: string }) {
       className="flex gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (trimmed)
-          ask({
-            text: `@${name} ${trimmed}`,
-            action: { type: "crew", name },
-          });
+        if (!trimmed) return;
+        const isSent = ask({
+          text: `@${name} ${trimmed}`,
+          action: { type: "crew", name },
+        });
+        if (isSent) setTask("");
       }}
     >
       <Input

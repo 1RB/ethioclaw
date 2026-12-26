@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Label } from "~/components/ui/label";
 import { Switch } from "~/components/ui/switch";
-import { SettingsSection } from "../../settings/_components/settings-section";
+import { SettingsRow } from "../../settings/_components/settings-row";
 import type { DevicePush } from "./read-device-push";
 import { useNotifications } from "./use-notifications";
 
@@ -38,7 +38,9 @@ export function NotificationSettings() {
   };
 
   return (
-    <SettingsSection
+    <SettingsRow
+      id="notifications"
+      value={device === "on" ? "On" : "Off"}
       title="Notifications"
       description="When a reply is ready or something needs your approval, and the app is closed."
     >
@@ -60,6 +62,6 @@ export function NotificationSettings() {
           {hint}
         </p>
       )}
-    </SettingsSection>
+    </SettingsRow>
   );
 }

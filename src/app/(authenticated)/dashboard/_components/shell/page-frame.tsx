@@ -3,30 +3,34 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "~/lib/utils";
 import { BackButton } from "./back-button";
-import { CloseWindowButton } from "./close-window-button";
+import { CloseButton } from "./close-button";
 
 interface PageFrameProps {
   title: string;
   description?: string;
   /** At the end of the bar, so it stays in reach while scrolling. */
   action?: React.ReactNode;
-  className?: string;
-  /** Replaces the large title, for Info. `title` still names the page. */
+  /** Today or Settings itself. A page behind them has an arrow back to them. */
+  isDoor?: boolean;
+  /** Replaces the large title. `title` still names the page. */
   heading?: React.ReactNode;
+  /** Stays below what scrolls. */
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }
 
 /**
- * Bar, title and scroll area of every screen except the thread. It is a size
- * container: the same page is as wide as a phone or up to 992px, so its content
- * asks for its own width, not the window's.
+ * Bar, title and scroll area of every screen except the thread. It lies on the
+ * light without a card, as the thread does. It is a size container, since the
+ * same page is a phone, a tablet or a column beside the thread.
  */
 export function PageFrame({
   title,
   description,
   action,
-  className,
+  isDoor = false,
   heading,
+  footer,
   children,
 }: PageFrameProps) {
   const titleRef = useRef<HTMLDivElement>(null);
@@ -45,36 +49,27 @@ export function PageFrame({
 
   return (
     <div className="pt-safe flex h-full flex-col">
-      <div
-        className={cn(
-          "flex h-13 shrink-0 items-center gap-1 border-b px-1 transition-colors",
-          isTitleGone ? "border-border" : "border-transparent",
-        )}
-      >
-        <BackButton />
+      <div className="mx-auto flex h-13 w-full max-w-2xl shrink-0 items-center gap-1 px-1 lg:px-2.5 lg:pt-1.5">
+        {!isDoor && <BackButton />}
         <p
           aria-hidden
           className={cn(
-            "text-name min-w-0 flex-1 truncate transition-opacity duration-150 lg:pl-9",
+            "text-name min-w-0 flex-1 truncate transition-opacity duration-150",
+            isDoor && "pl-3",
             isTitleGone ? "opacity-100" : "opacity-0",
           )}
         >
           {title}
         </p>
         {action}
-        <CloseWindowButton />
+        <CloseButton isDoor={isDoor} />
       </div>
       <div
         data-page-scroller
-        className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        className="pane-fade @container min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
-        <div
-          className={cn(
-            "mx-auto w-full max-w-2xl px-4 pt-1 pb-[calc(2.5rem+env(safe-area-inset-bottom))] @xl:px-6 @3xl:max-w-none @3xl:px-10",
-            className,
-          )}
-        >
-          <header className="mb-6">
+        <div className="mx-auto w-full max-w-2xl px-4 pt-2 pb-[calc(2.5rem+env(safe-area-inset-bottom))] lg:px-6">
+          <header className="mb-8">
             <div ref={titleRef}>
               {heading ?? <h1 className="text-page-title">{title}</h1>}
             </div>
@@ -87,6 +82,7 @@ export function PageFrame({
           {children}
         </div>
       </div>
+      {footer}
     </div>
   );
 }

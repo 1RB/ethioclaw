@@ -39,33 +39,18 @@ interface ChatIdentityProps {
   name: string;
   status: string;
   isWorking?: boolean;
-  /** The status asks for something. */
-  isUrgent?: boolean;
-  badge?: ReactNode;
 }
 
 /** Who this is and what it is doing. */
-export function ChatIdentity({
-  name,
-  status,
-  isWorking,
-  isUrgent,
-  badge,
-}: ChatIdentityProps) {
+export function ChatIdentity({ name, status, isWorking }: ChatIdentityProps) {
   return (
     <>
       <span className="bg-primary text-primary-foreground relative flex size-10 shrink-0 items-center justify-center rounded-full">
         <AgentMark size={22} working={isWorking} />
-        {badge}
       </span>
       <span className="min-w-0">
         <span className="block truncate text-base/5 font-semibold">{name}</span>
-        <span
-          className={cn(
-            "text-detail block truncate",
-            isUrgent ? "text-signal font-medium" : "text-muted-foreground",
-          )}
-        >
+        <span className="text-detail text-muted-foreground block truncate">
           {status}
         </span>
       </span>

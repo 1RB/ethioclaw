@@ -6,7 +6,7 @@ import { PageFrame } from "../_components/shell/page-frame";
 import { ActivityList } from "./_components/activity-list";
 import { ActivityListSkeleton } from "./_components/activity-list.skeleton";
 
-export const metadata = { title: "Activity" };
+export const metadata = { title: "Everything it did" };
 
 export default async function Page() {
   await requireInstance();
@@ -16,7 +16,7 @@ export default async function Page() {
   return (
     <HydrateClient>
       <PageFrame
-        title="Activity"
+        title="Everything it did"
         description="What your assistant has done, and how it went."
       >
         <ErrorBoundary>

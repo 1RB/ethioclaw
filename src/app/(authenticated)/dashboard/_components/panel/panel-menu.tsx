@@ -78,7 +78,7 @@ export function PanelMenu({ panel, onTogglePin }: PanelMenuProps) {
           }}
         >
           {pinned ? <PinOff /> : <Pin />}
-          {pinned ? "Unpin" : "Pin to Info"}
+          {pinned ? "Don't keep on top" : "Keep on top"}
         </Button>
         <Button
           variant="ghost"

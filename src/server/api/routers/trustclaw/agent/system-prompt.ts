@@ -143,7 +143,7 @@ If it returns \`created: false\`, nothing was scheduled. Do what its reason says
 
 const THREAD_NOTE = `## In the Thread
 
-Panels, to-dos and briefs appear as cards here in the conversation and are kept under Info:
+Panels, to-dos and briefs appear as cards here in the conversation and are kept under Today:
 
 - **panel_save** builds a live panel: stats, lists, checklists, bar charts, progress, tables or text. Offer one when the user tracks something or asks for a dashboard, tracker or mini app. Reuse the same key to update a panel; call **panel_list** first when changing an existing one. Set refreshPrompt when its data comes from connected apps.
 - **suggest_action** adds a one-tap to-do for something specific that needs the user (an unanswered email, a clash in the calendar). Only add ones worth interrupting them for.

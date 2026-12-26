@@ -17,6 +17,8 @@ import { ThreadRow } from "./thread-row";
 import { getRow, useRowIds } from "./thread-rows";
 import { ThreadSkeleton } from "./thread.skeleton";
 import { useHiddenCards } from "./use-hidden-cards";
+import { TODAY_PATH } from "../../shell/screens";
+import { useShell } from "../../shell/shell-context";
 import { useJumps } from "./use-jumps";
 import { useMarkRead } from "./use-mark-read";
 import { useScrollKeeper } from "./use-scroll-keeper";
@@ -134,8 +136,10 @@ export function Thread({ assistantName }: { assistantName: string }) {
     ({ mode }) => mode.type === "reply" && mode.isPeeking,
   );
   const isClosed = useDailyLimit() !== null;
+  const { openedDoor } = useShell();
   const isLifted = isPeeking && !isClosed;
-  const hasBar = isReady && hidden.length > 0;
+  // Today has them in full
+  const hasBar = isReady && hidden.length > 0 && openedDoor !== TODAY_PATH;
   const jumpButton = isReady && !isAtEnd && (
     <JumpButton
       newCount={newCount}

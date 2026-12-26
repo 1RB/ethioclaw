@@ -15,6 +15,7 @@ import { deleteMemory } from "./deleteMemory";
 import { getBriefSchedule } from "./getBriefSchedule";
 import { setBriefSchedule } from "./setBriefSchedule";
 import { getActivity } from "./getActivity";
+import { listChanges } from "./listChanges";
 import { listSavedLogins } from "./listSavedLogins";
 import { deleteSavedLogin } from "./deleteSavedLogin";
 
@@ -35,6 +36,7 @@ export const assistantRouter = router({
   getBriefSchedule,
   setBriefSchedule,
   getActivity,
+  listChanges,
   listSavedLogins,
   deleteSavedLogin,
 });

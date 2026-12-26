@@ -34,7 +34,7 @@ export function AppToaster() {
         mobileOffset={OFFSET}
         visibleToasts={1}
         style={COLORS}
-        toastOptions={{ className: "pointer-events-auto" }}
+        toastOptions={{ className: "pointer-events-auto font-sans!" }}
       />
     </AboveModals>
   );

@@ -1,17 +1,22 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { DoorPath } from "./screens";
 
 export interface Shell {
-  /** Info or a page is over the thread, so nothing in it counts as read. */
+  /**
+   * A door or a page is over the thread, so nothing in it counts as read. Never
+   * on wide screens, where they open beside it.
+   */
   isThreadCovered: boolean;
+  /** The door that can be seen itself, with no page or search over it. */
+  openedDoor: DoorPath | null;
   /** See `getDailyCheck`. */
   dailyCheck: string | null;
-  openInfo: () => void;
+  /** `rowId` is a row in it that opens too, see `useOpenRow`. */
+  openDoor: (door: DoorPath, rowId?: string) => void;
   /** Back to the thread, from any page. */
   closeAll: () => void;
-  /** Back to the page in the address, if it is being left. */
-  showPage: () => void;
   /** One screen up, as the back arrow does. */
   goBack: () => void;
 }

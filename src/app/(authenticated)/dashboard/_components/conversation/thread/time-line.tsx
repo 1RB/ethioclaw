@@ -1,4 +1,4 @@
-import { useClock } from "../../info/use-clock";
+import { useClock } from "../../today/use-clock";
 import { formatClock, formatDay } from "./format-moment";
 
 interface TimeLineProps {

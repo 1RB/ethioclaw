@@ -6,7 +6,7 @@ import { SearchField } from "./search-field";
 import { SearchResults } from "./search-results";
 import { useMessageSearch } from "./use-message-search";
 
-/** On wide screens, in place of the sidebar. The thread beside it shows a match. */
+/** On wide screens, over the open door. The thread beside it shows a match. */
 export function SearchSide() {
   const search = useMessageSearch();
   const { picked, position, goTo, close } = search;
@@ -21,7 +21,7 @@ export function SearchSide() {
         event.stopPropagation();
         close();
       }}
-      className="animate-pane-in flex h-full flex-col"
+      className="animate-pane-in flex h-full flex-col px-2"
     >
       <form
         className="flex h-15 shrink-0 items-center gap-1 pr-1.5 pl-3"
@@ -32,7 +32,7 @@ export function SearchSide() {
       >
         <SearchField
           search={search}
-          className="bg-background ring-border focus-within:ring-muted-foreground/60 ring-1 transition-shadow ring-inset"
+          className="raised focus-within:ring-muted-foreground/60 ring-1 ring-transparent transition-shadow ring-inset"
           onKeyDown={(event) => {
             const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
             if (!step) return;
@@ -58,7 +58,7 @@ export function SearchSide() {
           <X />
         </Button>
       </form>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3">
+      <div className="pane-fade min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3">
         <SearchResults search={search} onPick={goTo} />
       </div>
     </div>

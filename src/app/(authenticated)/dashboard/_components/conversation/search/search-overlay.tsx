@@ -8,7 +8,7 @@ import { SearchPanel } from "./search-panel";
 
 /**
  * Shown by `isSearchOpen` in useComposerUi. It covers the thread around it. Wide
- * screens show it in the sidebar instead.
+ * screens show it beside the thread instead.
  */
 export function SearchOverlay() {
   const isOpen = useComposerUi((state) => state.isSearchOpen);
@@ -25,8 +25,8 @@ export function SearchOverlay() {
       if (metaKey === ctrlKey) return;
       const hasDialog =
         placeRef.current?.closest("[aria-hidden='true']") !== null;
-      // From a page of wide screens it leads back to the thread
-      const canLeave = isWide && key.toLowerCase() === "k";
+      // The browser's own search finds what is on a page over the thread
+      const canLeave = key.toLowerCase() === "k";
       if (hasDialog || (isThreadCovered && !canLeave)) return;
       if (isThreadCovered) closeAll();
       event.preventDefault();
@@ -34,7 +34,7 @@ export function SearchOverlay() {
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [closeAll, isOpen, isThreadCovered, isWide]);
+  }, [closeAll, isOpen, isThreadCovered]);
 
   return (
     <>

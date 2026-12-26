@@ -5,10 +5,10 @@ import type { ScreenDepth } from "./screens";
 
 interface ScreenFocusOptions {
   depth: ScreenDepth;
-  isThreadCovered: boolean;
-  /** Around Info and the pages. */
+  isOpen: boolean;
+  /** Around the doors and the pages. */
   sideRef: RefObject<HTMLElement | null>;
-  /** Info or the page, whichever shows. */
+  /** The door or the page, whichever shows. */
   paneRef: RefObject<HTMLElement | null>;
 }
 
@@ -18,22 +18,22 @@ const focus = (element: HTMLElement | null) =>
 /**
  * Keeps the focus with the screen that shows: it follows a link into the page it
  * opens and goes back to that link. While it is somewhere else, such as in the
- * sidebar, it stays there.
+ * message field, it stays there.
  */
 export function useScreenFocus({
   depth,
-  isThreadCovered,
+  isOpen,
   sideRef,
   paneRef,
 }: ScreenFocusOptions): void {
   const linkRef = useRef<HTMLElement | null>(null);
-  const lastRef = useRef({ depth, isThreadCovered });
+  const lastRef = useRef({ depth, isOpen });
 
   useLayoutEffect(() => {
     const last = lastRef.current;
-    lastRef.current = { depth, isThreadCovered };
-    // AppShell takes the focus along when the thread is covered, and back
-    if (isThreadCovered !== last.isThreadCovered) return;
+    lastRef.current = { depth, isOpen };
+    // AppShell takes the focus along as the first one opens, and back
+    if (isOpen !== last.isOpen) return;
 
     const active = document.activeElement;
     const isInside = sideRef.current?.contains(active) ?? false;
@@ -49,5 +49,5 @@ export function useScreenFocus({
       focus(link?.isConnected ? link : paneRef.current);
       linkRef.current = null;
     }
-  }, [depth, isThreadCovered, sideRef, paneRef]);
+  }, [depth, isOpen, sideRef, paneRef]);
 }

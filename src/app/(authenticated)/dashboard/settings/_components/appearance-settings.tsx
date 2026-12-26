@@ -2,7 +2,7 @@
 
 import { useTheme } from "next-themes";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import { SettingsSection } from "./settings-section";
+import { SettingsRow } from "./settings-row";
 
 const THEMES = [
   { value: "system", label: "System" },
@@ -14,7 +14,9 @@ export function AppearanceSettings() {
   const { theme = "system", setTheme } = useTheme();
 
   return (
-    <SettingsSection
+    <SettingsRow
+      id="appearance"
+      value={THEMES.find(({ value }) => value === theme)?.label}
       title="Appearance"
       description="System follows your device. This is saved on this device only."
     >
@@ -34,6 +36,6 @@ export function AppearanceSettings() {
           ))}
         </TabsList>
       </Tabs>
-    </SettingsSection>
+    </SettingsRow>
   );
 }

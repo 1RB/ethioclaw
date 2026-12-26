@@ -3,6 +3,18 @@ const config = {
   reactStrictMode: true,
   skipTrailingSlashRedirect: true,
 
+  // Pages that are now a part of Today. The browser keeps a #panel-… by itself.
+  async redirects() {
+    return [
+      { source: "/dashboard/info", destination: "/dashboard/today" },
+      { source: "/dashboard/info/panels", destination: "/dashboard/today" },
+      {
+        source: "/dashboard/automations",
+        destination: "/dashboard/today#later",
+      },
+    ].map((redirect) => ({ ...redirect, permanent: false }));
+  },
+
   async headers() {
     return [
       {
@@ -43,7 +55,8 @@ const config = {
           },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(self), geolocation=(), interest-cohort=()",
+            value:
+              "camera=(), microphone=(self), geolocation=(), interest-cohort=()",
           },
           ...(process.env.NODE_ENV === "production"
             ? [

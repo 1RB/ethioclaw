@@ -71,7 +71,7 @@ export function ToolkitsClient() {
       }}
       className="block"
     >
-      <div className="bg-background sticky top-0 z-10 -mx-4 px-4 py-3 @xl:mx-0 @xl:px-0">
+      <div className="pb-3">
         <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
           <TabsList className="h-12.5! p-0.5! pointer-fine:h-9!">
             <TabsTrigger value="all" className="px-[min(1rem,5vw)]">

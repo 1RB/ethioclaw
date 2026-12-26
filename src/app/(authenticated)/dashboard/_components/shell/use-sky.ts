@@ -1,6 +1,6 @@
 import moment from "moment";
 import { useHydrated } from "~/components/core/use-hydrated";
-import { useClock } from "../info/use-clock";
+import { useClock } from "../today/use-clock";
 
 type Sky = "dawn" | "day" | "dusk" | "night";
 

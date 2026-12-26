@@ -17,10 +17,10 @@ export default async function Page() {
     <HydrateClient>
       <PageFrame
         title="Memory"
-        description="Facts your assistant keeps between conversations, so you don't have to repeat yourself."
+        description="Facts your assistant keeps between conversations, so you don't have to repeat yourself. It also keeps a short summary of older conversation, which isn't listed here."
       >
         <ErrorBoundary>
-          <div className="space-y-10 @3xl:grid @3xl:grid-cols-[18rem_minmax(0,1fr)] @3xl:items-start @3xl:space-y-0 @3xl:gap-x-12">
+          <div className="space-y-10">
             <AddMemoryForm />
             <HydrationGate fallback={<MemoryListSkeleton />}>
               <MemoryList />

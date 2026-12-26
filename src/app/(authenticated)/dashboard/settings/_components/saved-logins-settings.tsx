@@ -3,7 +3,7 @@
 import { trpc } from "~/clients/trpc";
 import { useRemovedIds } from "../../_components/undo/use-removed-ids";
 import { SavedLoginRow } from "./saved-login-row";
-import { SettingsSection } from "./settings-section";
+import { SettingsRow } from "./settings-row";
 
 /** Only there once a login was saved, which happens on a card in the thread. */
 export function SavedLoginsSettings() {
@@ -13,7 +13,9 @@ export function SavedLoginsSettings() {
   if (logins.length === 0) return null;
 
   return (
-    <SettingsSection
+    <SettingsRow
+      id="logins"
+      value={String(logins.length)}
       title="Saved logins"
       description="Your assistant can sign in to these sites. The passwords are encrypted, and it never sees them."
     >
@@ -22,6 +24,6 @@ export function SavedLoginsSettings() {
           <SavedLoginRow key={login.id} login={login} />
         ))}
       </ul>
-    </SettingsSection>
+    </SettingsRow>
   );
 }

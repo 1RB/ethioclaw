@@ -4,8 +4,8 @@ import { Component, createRef } from "react";
 
 const SLIDE_MS = 350;
 const FADE_MS = 120;
-/** As long as the window of wide screens takes to fade. */
-const WINDOW_MS = 200;
+/** As long as the pane of wide screens takes to fade. */
+const PANE_MS = 200;
 
 interface LeavingScreenProps {
   isLeaving: boolean;
@@ -21,7 +21,7 @@ interface Snapshot {
 /**
  * The router removes a page as soon as the address changes. This keeps a picture
  * of it, taken just before, and slides that out over the screen below. In the
- * window of wide screens it stays until that has faded.
+ * pane of wide screens it stays until that has faded.
  */
 export class LeavingScreen extends Component<LeavingScreenProps> {
   private readonly ref = createRef<HTMLDivElement>();
@@ -46,7 +46,7 @@ export class LeavingScreen extends Component<LeavingScreenProps> {
     const { picture, offsets, isPhone } = snapshot;
     picture.inert = true;
     picture.className =
-      "bg-background max-lg:shadow-overlay pointer-events-none absolute inset-0 z-20";
+      "max-lg:sky-page max-lg:shadow-overlay pointer-events-none absolute inset-0 z-20";
     this.ref.current?.parentElement?.append(picture);
     picture
       .querySelectorAll("[data-page-scroller]")
@@ -58,7 +58,7 @@ export class LeavingScreen extends Component<LeavingScreenProps> {
     const easing = getComputedStyle(picture).getPropertyValue("--spring-ui");
     const slide = { transform: ["none", "translateX(100%)"] };
     const animation = !isPhone
-      ? picture.animate({ opacity: [1, 1] }, WINDOW_MS)
+      ? picture.animate({ opacity: [1, 1] }, PANE_MS)
       : isStill
         ? picture.animate({ opacity: [1, 0] }, FADE_MS)
         : picture.animate(slide, {

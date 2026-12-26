@@ -44,7 +44,7 @@ export function useMessageSearch() {
     };
   }, []);
 
-  // Opened from Info, the thread may still be on its way back
+  // Opened from a door, the thread may still be on its way back
   useEffect(() => {
     if (isThreadCovered) return;
     // Turned to the other view with a match in sight, the field stays out of it

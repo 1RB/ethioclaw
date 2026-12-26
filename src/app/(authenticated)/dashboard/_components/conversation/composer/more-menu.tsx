@@ -1,28 +1,22 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
   AtSign,
   AudioLines,
-  Blocks,
-  CalendarClock,
   Camera,
   ChevronRight,
   Image as ImageIcon,
-  LayoutGrid,
-  LayoutPanelTop,
+  Settings,
+  Sunrise,
 } from "lucide-react";
 import type { RouterOutputs } from "~/clients/trpc";
+import { SETTINGS_PATH, TODAY_PATH, type DoorPath } from "../../shell/screens";
+import { useShell } from "../../shell/shell-context";
 
-const PANELS_PATH = "/dashboard/info/panels";
-
-const LINKS = [
-  { href: PANELS_PATH, label: "Panels", icon: LayoutPanelTop },
-  { href: "/dashboard/automations", label: "Automations", icon: CalendarClock },
-  { href: "/dashboard/toolkits", label: "Apps", icon: Blocks },
-  { href: "/dashboard/info", label: "Everything else", icon: LayoutGrid },
-];
+const DOORS = [
+  { path: TODAY_PATH, label: "Today", icon: Sunrise },
+  { path: SETTINGS_PATH, label: "Settings", icon: Settings },
+] as const;
 
 export type MoreAction = "photos" | "camera" | "talk" | "mention";
 
@@ -33,9 +27,13 @@ interface MoreMenuProps {
   onLeave: () => void;
 }
 
-/** What is behind the +: things to add, and the rest of the app within reach of a thumb. */
+/** What is behind the +: things to add, and the two doors within reach of a thumb. */
 export function MoreMenu({ pinned, canTalk, onPick, onLeave }: MoreMenuProps) {
-  const pathname = usePathname();
+  const { openDoor } = useShell();
+  const open = (path: DoorPath, rowId?: string) => {
+    onLeave();
+    openDoor(path, rowId);
+  };
   const tools = [
     { action: "photos", label: "Photos", icon: ImageIcon },
     { action: "camera", label: "Camera", icon: Camera },
@@ -72,16 +70,14 @@ export function MoreMenu({ pinned, canTalk, onPick, onLeave }: MoreMenuProps) {
         >
           {pinned.map(({ id, title, emoji }) => (
             <li key={id} className="shrink-0">
-              <Link
-                href={`${PANELS_PATH}#panel-${id}`}
-                // Back leads to the screen before, not to another panel
-                replace={pathname === PANELS_PATH}
-                onClick={onLeave}
+              <button
+                type="button"
+                onClick={() => open(TODAY_PATH, `panel-${id}`)}
                 className="press border-border hover:bg-accent focus-visible:ring-ring text-row flex h-11 max-w-[min(14rem,80vw)] items-center gap-2 rounded-full border px-4 outline-none focus-visible:ring-2 focus-visible:ring-inset"
               >
                 {emoji && <span aria-hidden>{emoji}</span>}
                 <span className="truncate">{title}</span>
-              </Link>
+              </button>
             </li>
           ))}
         </ul>
@@ -91,13 +87,12 @@ export function MoreMenu({ pinned, canTalk, onPick, onLeave }: MoreMenuProps) {
         aria-label="More"
         className="bg-muted rounded-panel @container overflow-hidden"
       >
-        {LINKS.map(({ href, label, icon: Icon }) => (
-          <Link
-            key={href}
-            href={href}
-            replace={pathname === href}
-            onClick={onLeave}
-            className="text-row border-border hover:bg-accent active:bg-accent focus-visible:ring-ring flex min-h-13 items-center gap-3 border-b px-4 transition-colors duration-100 outline-none last:border-b-0 focus-visible:ring-2 focus-visible:ring-inset"
+        {DOORS.map(({ path, label, icon: Icon }) => (
+          <button
+            key={path}
+            type="button"
+            onClick={() => open(path)}
+            className="text-row border-border hover:bg-accent active:bg-accent focus-visible:ring-ring flex min-h-13 w-full items-center gap-3 border-b px-4 text-left transition-colors duration-100 outline-none last:border-b-0 focus-visible:ring-2 focus-visible:ring-inset"
           >
             <Icon
               aria-hidden
@@ -108,7 +103,7 @@ export function MoreMenu({ pinned, canTalk, onPick, onLeave }: MoreMenuProps) {
               aria-hidden
               className="text-muted-foreground size-4 shrink-0 @max-[12rem]:hidden"
             />
-          </Link>
+          </button>
         ))}
       </nav>
     </div>

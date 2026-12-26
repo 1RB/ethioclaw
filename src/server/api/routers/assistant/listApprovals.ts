@@ -23,6 +23,7 @@ export const listApprovals = protectedProcedure.query(async ({ ctx }) => {
       inputHash: true,
       resultNote: true,
       messageId: true,
+      expiresAt: true,
     },
   });
 
