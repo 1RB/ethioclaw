@@ -25,6 +25,7 @@ export type MenuAction =
 /** They only steer the conversation, so they aren't something the assistant did. */
 const HIDDEN_TOOLS: ThreadToolPart["toolName"][] = [
   "acknowledge",
+  "react",
   "withdraw_request",
 ];
 

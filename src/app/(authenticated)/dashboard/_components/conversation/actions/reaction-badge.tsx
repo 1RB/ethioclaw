@@ -58,7 +58,7 @@ export function ReactionBadge({ message, bubbleKey }: ReactionBadgeProps) {
     return (
       <span
         role="img"
-        aria-label={`Assistant reacted: ${REACTION_NAMES[emoji]}`}
+        aria-label={`Assistant reacted: ${emoji}`}
         className={cn(place, "-top-4")}
       >
         {pill}
@@ -73,8 +73,8 @@ export function ReactionBadge({ message, bubbleKey }: ReactionBadgeProps) {
       type="button"
       aria-label={
         retry
-          ? `${REACTION_NAMES[emoji]}, not saved. Try again`
-          : `You reacted: ${REACTION_NAMES[emoji]}. Change`
+          ? `${REACTION_NAMES[mine.emoji]}, not saved. Try again`
+          : `You reacted: ${REACTION_NAMES[mine.emoji]}. Change`
       }
       onClick={({ currentTarget }) => {
         if (retry) {

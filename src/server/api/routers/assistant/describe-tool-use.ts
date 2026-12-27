@@ -23,7 +23,7 @@ const BUILT_IN_TITLES: Record<string, string> = {
 const DETAIL_KEYS = ["title", "headline", "content", "query", "task", "prompt", "url"];
 
 /** Calls that only steer the conversation. They are nobody's activity. */
-const SILENT_TOOLS = new Set(["acknowledge", "withdraw_request"]);
+const SILENT_TOOLS = new Set(["acknowledge", "react", "withdraw_request"]);
 
 export function isSilentTool(toolName: string): boolean {
   return SILENT_TOOLS.has(toolName);

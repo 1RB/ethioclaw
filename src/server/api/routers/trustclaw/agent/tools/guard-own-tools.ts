@@ -11,6 +11,7 @@ const READS = new Set([
   "memory_search",
   "panel_list",
   "acknowledge",
+  "react",
   "withdraw_request",
   "delegate",
 ]);

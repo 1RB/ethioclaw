@@ -6,6 +6,7 @@ import { db } from "~/server/clients/db";
 import { getSessionKey, hasBrowser } from "~/server/browser/session-store";
 import { withTimeout } from "~/server/with-timeout";
 import type { AiBudget } from "../ai-limit/ai-budget";
+import type { WireEvent } from "../../conversation/wire";
 import type { GateContext } from "./approvals/gate-context";
 import { gateTools } from "./approvals/gate-tools";
 import { deepSanitize, sanitizeString } from "./context/build-context";
@@ -116,6 +117,8 @@ interface AgentSetupParams {
   /** What to look up in memory. */
   query: string;
   shouldPause: () => Promise<boolean>;
+  /** Reaches whoever watches the conversation. A scheduled run has nobody. */
+  emit?: (event: WireEvent) => void;
 }
 
 /** Everything the model needs for one reply. */
@@ -128,6 +131,7 @@ export async function setUpAgent({
   messages,
   query,
   shouldPause,
+  emit,
 }: AgentSetupParams) {
   const userTimezone = instance.user.timezone ?? "UTC";
   const model = resolveModel(instance.anthropicModel, budget);
@@ -186,6 +190,7 @@ export async function setUpAgent({
         budget,
         createAppTools,
         shouldPause,
+        emit,
         hasCrew: instance.crew.length > 0,
       }),
     ),

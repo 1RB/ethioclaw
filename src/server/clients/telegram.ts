@@ -111,3 +111,26 @@ export async function sendChatAction(
     );
   }
 }
+
+/** Sets the bot's one reaction to a message. Null takes it back. */
+export async function setTelegramReaction(
+  chatId: string,
+  messageId: number,
+  emoji: string | null,
+): Promise<void> {
+  const response = await fetch(`${getTelegramApiBase()}/setMessageReaction`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chat_id: chatId,
+      message_id: messageId,
+      reaction: emoji ? [{ type: "emoji", emoji }] : [],
+    }),
+  });
+  if (!response.ok) {
+    const body = await response.text().catch(() => "(no body)");
+    throw new Error(
+      `Telegram setMessageReaction failed: ${response.status} - ${body}`,
+    );
+  }
+}

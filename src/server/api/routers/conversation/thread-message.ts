@@ -3,7 +3,6 @@ import { connectToolkit } from "~/lib/connect-app";
 import { toolEffect } from "../trustclaw/agent/tool-effect.schema";
 
 export const USER_REACTIONS = ["❤️", "👍", "👎", "😂", "‼️", "❓"] as const;
-export const ASSISTANT_REACTIONS = ["👍", "✅"] as const;
 
 export const reactionEmoji = z.enum(USER_REACTIONS);
 export type ReactionEmoji = z.infer<typeof reactionEmoji>;
@@ -81,7 +80,8 @@ const threadReaction = z.discriminatedUnion("actor", [
   z.object({
     actor: z.literal("assistant"),
     bubbleKey,
-    emoji: z.enum(ASSISTANT_REACTIONS),
+    /** Any one emoji. */
+    emoji: z.string(),
   }),
 ]);
 export type ThreadReaction = z.infer<typeof threadReaction>;

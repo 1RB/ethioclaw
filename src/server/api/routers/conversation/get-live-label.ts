@@ -22,7 +22,7 @@ const BUILT_IN: Record<string, string> = {
 };
 
 /** The app's own tools that the user never hears of. */
-const SILENT = new Set(["acknowledge", "withdraw_request"]);
+const SILENT = new Set(["acknowledge", "react", "withdraw_request"]);
 
 /** What a call that is running does, such as "Checking Gmail". */
 export function getLiveLabel(

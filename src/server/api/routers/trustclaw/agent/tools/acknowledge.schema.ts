@@ -1,12 +1,11 @@
 import { z } from "zod";
-import { ASSISTANT_REACTIONS } from "../../../conversation/thread-message";
 
 export const acknowledgeSchema = z.object({
   reaction: z
-    .enum(ASSISTANT_REACTIONS)
+    .string()
     .optional()
     .describe(
-      "👍 understood, nothing to add. ✅ done, only after a change succeeded",
+      "One emoji for their message, the one that fits: 👍 understood, ❤️ for thanks, 😂 for a joke. ✅ means done, only after a change succeeded",
     ),
 });
 

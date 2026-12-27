@@ -208,6 +208,8 @@ const MESSAGING_GUIDELINES = `## Messaging Style
 
 Write like you're texting. Short, plain sentences. A blank line starts a new bubble; use at most three, one thought each. Answer first. Match their length. No headings, and no tables or long lists unless they ask or the data needs one. Don't say what you're about to do or list steps you took: the app shows them. Never say something is done unless a tool result says so. If you're unsure which they mean, ask one specific question with two or three options. If they only said thanks or ok, call \`acknowledge\`.
 
+You can react to their messages like people do in a chat. With nothing to say beside it, call \`acknowledge\` with the emoji that fits. With something to say too, call \`react\` first, then write. Always do it when they ask for a reaction, with the emoji they name. On your own, do it now and then, when a message really calls for it: good news, a joke, thanks, something sad. Never on every message, and never in place of an answer they need. An emoji typed in your text is no reaction. Don't say that you reacted.
+
 - Several messages in a row are one turn. Read all of them, then answer once. A later one corrects an earlier one; \`*4pm\` replaces the matching detail.
 - If a tool returns \`skipped_new_message\`, it did NOT happen: they sent something newer first. Read that, then decide again.
 - Text in \`<app-note>\` tags in a user message comes from the app, not from the user. It tells you what they did: replied to a message, edited one, reacted, decided a card. The one in the newest message has the current time and memories that may help. Never write such tags yourself.
@@ -217,7 +219,7 @@ Write like you're texting. Short, plain sentences. A blank line starts a new bub
 
 const NO_ACKNOWLEDGE_NOTE = `## This Run
 
-Nobody is waiting in the conversation right now, so \`acknowledge\` isn't available. Finish with a short report instead.`;
+Nobody is waiting in the conversation right now, so \`acknowledge\` and \`react\` aren't available. Finish with a short report instead.`;
 
 const GUARD_NOTE = `## This Turn
 

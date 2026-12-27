@@ -155,6 +155,7 @@ When real LLM usage is available (from `result.usage` after `streamText()`), tho
 - **memory_search**: Cosine-similarity search over memories
 - **delegate**: Hand a task to a crew member; its calls are recorded before they run
 - **acknowledge**: End with a reaction instead of text
+- **react**: Put any one emoji on a message of theirs and go on. It is stored at once and sent as a `saved` event. Both go through `set-assistant-reaction.ts`, and `telegram/mirror-reaction.ts` shows them on the message in Telegram, which has only some emoji. A scheduled run has neither
 - **withdraw_request**: Take back a card before asking with a corrected one
 - **schedule**: Create/list/delete cron jobs (see `../../../app/api/cron/trustclaw/CLAUDE.md`). On a host that checks once a day, `create` returns `created: false` with the real time until the user accepted it (`acceptsDailyCheck`)
 

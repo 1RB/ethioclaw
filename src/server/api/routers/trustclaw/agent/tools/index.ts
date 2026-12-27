@@ -1,5 +1,6 @@
 import type { LanguageModel, ToolSet } from "ai";
 import type { AiBudget } from "../../ai-limit/ai-budget";
+import type { WireEvent } from "../../../conversation/wire";
 import type { GateContext } from "../approvals/gate-context";
 import type { RunRecorder } from "../run-recorder";
 import { createAcknowledgeTool } from "./acknowledge";
@@ -10,6 +11,7 @@ import { createMemorySaveTool } from "./memory-save";
 import { createMemorySearchTool } from "./memory-search";
 import { createPanelListTool } from "./panel-list";
 import { createPanelSaveTool } from "./panel-save";
+import { createReactTool } from "./react";
 import { createScheduleTool } from "./schedule";
 import { createSuggestActionTool } from "./suggest-action";
 import { createWithdrawRequestTool } from "./withdraw-request";
@@ -24,6 +26,7 @@ interface CustomToolsParams {
   /** Approval-gated app tools that report what they do to the given recorder. */
   createAppTools: (recordEffect: GateContext["recordEffect"]) => ToolSet;
   shouldPause: () => Promise<boolean>;
+  emit?: (event: WireEvent) => void;
   hasCrew: boolean;
 }
 
@@ -39,6 +42,7 @@ export function createCustomTools({
   budget,
   createAppTools,
   shouldPause,
+  emit,
   hasCrew,
 }: CustomToolsParams): ToolSet {
   const { instanceId, source } = context;
@@ -61,6 +65,7 @@ export function createCustomTools({
       withdraw_request: createWithdrawRequestTool(instanceId),
       // A scheduled run has no message to react to, and has to report.
       ...(source !== "cron" && { acknowledge: createAcknowledgeTool() }),
+      ...(emit && { react: createReactTool({ context, emit }) }),
       ...(hasCrew && {
         delegate: createDelegateTool({
           context,

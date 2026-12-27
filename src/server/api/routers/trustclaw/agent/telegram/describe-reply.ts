@@ -12,6 +12,8 @@ interface ReplyToDescribe {
   waiting: string[];
   /** The assistant's reaction, if it answered with one. */
   reaction: string | null;
+  /** It is on their message in Telegram, so it isn't said again. */
+  isReactionShown: boolean;
 }
 
 function describeRecord(record: ReplyRecord | null): string[] {
@@ -33,6 +35,7 @@ export function describeReply({
   record,
   waiting,
   reaction,
+  isReactionShown,
 }: ReplyToDescribe): string {
   const texts = parts.flatMap((part) =>
     // Says that something waits, which the link below does better.
@@ -49,7 +52,7 @@ export function describeReply({
     ...(isBroken
       ? [...describeRecord(record), `Go on in the app: ${link}`]
       : []),
-    ...(status === "complete" && isEmpty
+    ...(status === "complete" && isEmpty && !isReactionShown
       ? [reaction === "✅" ? "Done." : (reaction ?? "I have nothing to add.")]
       : []),
     ...(waiting.length > 0

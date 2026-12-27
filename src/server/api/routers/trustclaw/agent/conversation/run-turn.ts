@@ -5,7 +5,6 @@ import { isRunOver } from "~/server/worker/run-deadline";
 import { AiBudget } from "../../ai-limit/ai-budget";
 import { getLimitEnding, getLimitReply } from "../../ai-limit/describe-limit";
 import { continueAfterApprovals } from "../approvals/continue-after-approvals";
-import { touchMessages } from "../approvals/touch-messages";
 import { loadTurnContext } from "../context/load-turn-context";
 import { MAX_STEPS, OVERTIME_SECONDS, runAgent } from "../run-agent";
 import { RunRecorder } from "../run-recorder";
@@ -20,6 +19,7 @@ import { getTurnRecords } from "./get-turn-records";
 import { isRepeatedNotice } from "./is-repeated-notice";
 import { parseNoteReason } from "./note-reason.schema";
 import { reopenTurn } from "./reopen-turn";
+import { setAssistantReaction } from "./set-assistant-reaction";
 import type { TakenTurn } from "./take-turn";
 import { TurnControl, type TurnEnding } from "./turn-control";
 import { db } from "~/server/clients/db";
@@ -104,17 +104,7 @@ async function storeReaction(
     select: { id: true },
   });
   if (!message) return;
-  const target = {
-    messageId: message.id,
-    bubbleKey: "",
-    actor: "assistant",
-  } as const;
-  await tx.messageReaction.upsert({
-    where: { messageId_bubbleKey_actor: target },
-    create: { ...target, instanceId, emoji, seenAt: new Date() },
-    update: { emoji, seenAt: new Date() },
-  });
-  await touchMessages(tx, { instanceId, ids: [message.id] });
+  await setAssistantReaction(tx, { instanceId, id: message.id, emoji });
 }
 
 /** Leaves what an ended reply hadn't finished open for the next one. */
@@ -206,6 +196,7 @@ export async function runTurn({
       messages: context.messages,
       query: context.query,
       shouldPause,
+      emit,
     });
 
     const shouldEnd = async ({ steps }: { steps: StepResult<ToolSet>[] }) => {
