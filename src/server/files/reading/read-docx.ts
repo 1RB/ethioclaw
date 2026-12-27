@@ -1,12 +1,13 @@
 import { FileError } from "../file-error";
+import type { ReadingTime } from "./reading-time";
 import { getAttribute, readXml } from "./read-xml";
 import { TextBuilder } from "./text-builder";
 import type { ZipReader } from "./zip-reader";
 
-function addPart(text: TextBuilder, source: string): void {
+function addPart(text: TextBuilder, source: string, time: ReadingTime): void {
   let isText = false;
   let cellDepth = 0;
-  for (const piece of readXml(source)) {
+  for (const piece of readXml(source, time)) {
     if (text.isFull) return;
     if (piece.type === "text") {
       if (isText) text.add(piece.text);
@@ -55,11 +56,11 @@ export function readDocx(zip: ZipReader): string {
   const main = zip.readText("word/document.xml");
   if (!main) throw new FileError("There is no document in it.");
   const text = new TextBuilder();
-  addPart(text, main);
+  addPart(text, main, zip.time);
   for (const part of ["word/footnotes.xml", "word/comments.xml"]) {
     if (!zip.has(part)) continue;
     const notes = new TextBuilder();
-    addPart(notes, zip.readText(part));
+    addPart(notes, zip.readText(part), zip.time);
     if (notes.toString()) {
       text.add(
         `\n\n${part.includes("comments") ? "Comments" : "Footnotes"}:\n${notes.toString()}`,

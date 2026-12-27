@@ -1,6 +1,8 @@
 import type { Locator } from "playwright-core";
 import { requireOwnControl, type BrowserSession } from "./session-store";
 
+/** A button can be drawn a moment before it works. */
+export const PRESS_LIMIT_MS = 15_000;
 /** How often it looks whether the user took over while a button isn't ready. */
 const LOOK_MS = 500;
 

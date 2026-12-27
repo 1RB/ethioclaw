@@ -101,6 +101,11 @@ export async function deliverReply(params: DeliverReplyParams): Promise<void> {
     try {
       const { text, files } = await describe(params);
       await sendToTelegram(telegramChatId, text);
+      // What it asks for can be answered from now on.
+      await db.message.updateMany({
+        where: { id: replyId, instanceId },
+        data: { telegramDeliveredAt: new Date() },
+      });
       await sendFiles(telegramChatId, instanceId, files);
     } catch (error) {
       await db.message.updateMany({

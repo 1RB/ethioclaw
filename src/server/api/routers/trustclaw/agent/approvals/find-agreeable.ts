@@ -10,10 +10,12 @@ import type { GateContext } from "./gate-context";
 /** Nobody reads a card and answers it faster, so an earlier yes meant something else. */
 const MIN_READ_MS = 1_000;
 const MAX_CARDS = 20;
+const MAX_DELIVERED = 50;
 const QUESTION = /[?？؟፧\u037e]\s*["”’)\]*_]*\s*$/m;
 
 export interface TypedMessage {
   text: string;
+  source: Message["source"];
   createdAt: Date;
   /** The card they replied to with it, if any. */
   quotedApprovalId: string | null;
@@ -27,6 +29,8 @@ export interface AgreeableCard {
   isNewest: boolean;
   /** For a corrected request, what it does differently from the card they saw. */
   changes: string[] | null;
+  /** The card they saw then, whose yes this one would use up. */
+  correctedId: string | null;
 }
 
 export interface Agreeable {
@@ -38,7 +42,7 @@ export interface Agreeable {
 
 type ReplyRow = Pick<
   Message,
-  "id" | "source" | "runStatus" | "heartbeatAt" | "createdAt" | "content"
+  "id" | "source" | "runStatus" | "heartbeatAt" | "createdAt"
 >;
 
 const getText = (parts: StoredPart[]) =>
@@ -47,8 +51,8 @@ const getText = (parts: StoredPart[]) =>
     .filter(Boolean)
     .join("\n");
 
-/** When a card could be seen first. Null if it isn't in the thread yet. */
-function getShownAt(
+/** When a card could be seen first in the app. Null if it isn't there yet. */
+function getShownInApp(
   { createdAt }: Approval,
   reply: ReplyRow | undefined,
 ): Date | null {
@@ -56,6 +60,42 @@ function getShownAt(
   if (reply?.source !== "cron") return createdAt;
   if (getRunStatus(reply) === "running") return null;
   return moment.max(moment(createdAt), moment(reply.createdAt)).toDate();
+}
+
+/**
+ * When each card first stood in a message that Telegram got, by its id. A reply is
+ * sent there only once it is finished.
+ */
+async function getShownInTelegram(
+  instanceId: string,
+  approvals: Approval[],
+): Promise<Map<string, Date>> {
+  const shown = new Map<string, Date>();
+  if (approvals.length === 0) return shown;
+  const replies = await db.message.findMany({
+    where: {
+      instanceId,
+      role: "assistant",
+      telegramDeliveredAt: {
+        gte: moment
+          .min(approvals.map((card) => moment(card.createdAt)))
+          .toDate(),
+      },
+    },
+    orderBy: { telegramDeliveredAt: "desc" },
+    take: MAX_DELIVERED,
+    select: { id: true, content: true, telegramDeliveredAt: true },
+  });
+  for (const { id, content, telegramDeliveredAt } of replies) {
+    const text = JSON.stringify(content);
+    for (const card of approvals) {
+      // Its `messageId` moves on when the same is asked for again.
+      const isInIt = card.messageId === id || text.includes(card.id);
+      if (isInIt && telegramDeliveredAt)
+        shown.set(card.id, telegramDeliveredAt);
+    }
+  }
+  return shown;
 }
 
 /**
@@ -85,7 +125,12 @@ export async function findAgreeable({
         contextNote: null,
       },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      select: { content: true, createdAt: true, quotedApprovalId: true },
+      select: {
+        content: true,
+        source: true,
+        createdAt: true,
+        quotedApprovalId: true,
+      },
     }),
   ]);
   const messages = rows.flatMap(({ content, ...row }) => {
@@ -95,7 +140,7 @@ export async function findAgreeable({
   const last = messages.at(-1);
   if (!reply || !last) return nothing;
 
-  const [approvals, replaced, before] = await Promise.all([
+  const [approvals, replaced, decided, before] = await Promise.all([
     db.approval.findMany({
       where: {
         instanceId,
@@ -113,6 +158,14 @@ export async function findAgreeable({
       },
       orderBy: { createdAt: "asc" },
     }),
+    db.approval.findMany({
+      where: {
+        instanceId,
+        status: { in: ["executing", "approved", "failed", "denied"] },
+        createdAt: { gte: reply.createdAt },
+      },
+      orderBy: { createdAt: "asc" },
+    }),
     db.message.findFirst({
       where: {
         instanceId,
@@ -127,39 +180,55 @@ export async function findAgreeable({
     }),
   ]);
   const all = [...approvals.reverse(), ...replaced];
-  const replies = await db.message.findMany({
-    where: {
-      instanceId,
-      id: { in: all.flatMap(({ messageId }) => messageId ?? []) },
-    },
-    select: {
-      id: true,
-      source: true,
-      runStatus: true,
-      heartbeatAt: true,
-      createdAt: true,
-      content: true,
-    },
-  });
+  const isFromTelegram = messages.some(({ source }) => source === "telegram");
+  const [replies, inTelegram] = await Promise.all([
+    db.message.findMany({
+      where: {
+        instanceId,
+        id: { in: all.flatMap(({ messageId }) => messageId ?? []) },
+      },
+      select: {
+        id: true,
+        source: true,
+        runStatus: true,
+        heartbeatAt: true,
+        createdAt: true,
+      },
+    }),
+    getShownInTelegram(instanceId, isFromTelegram ? all : []),
+  ]);
 
   const findFirstMessage = (approval: Approval): number => {
-    const shownAt = getShownAt(
+    const inApp = getShownInApp(
       approval,
       replies.find(({ id }) => id === approval.messageId),
     );
-    if (!shownAt) return -1;
-    const readAt = moment(shownAt).add(MIN_READ_MS, "ms");
-    return messages.findIndex(({ createdAt }) => readAt.isBefore(createdAt));
+    return messages.findIndex(({ source, createdAt }) => {
+      const shownAt =
+        source === "telegram" ? inTelegram.get(approval.id) : inApp;
+      return (
+        !!shownAt && moment(shownAt).add(MIN_READ_MS, "ms").isBefore(createdAt)
+      );
+    });
   };
 
-  const left = new Set(replaced.filter((card) => findFirstMessage(card) >= 0));
+  const used = new Set(decided.map(({ agreedCardId }) => agreedCardId));
+  const left = new Set(
+    replaced.filter(
+      (card) => !used.has(card.id) && findFirstMessage(card) >= 0,
+    ),
+  );
+  const findSameKind = ({
+    toolName,
+    slugs,
+  }: Pick<Approval, "toolName" | "slugs">) =>
+    [...left].filter(
+      (card) =>
+        card.toolName === toolName && card.slugs.join() === slugs.join(),
+    );
   /** The card they saw that a new one stands in for, which is the closest one. */
   const takeOriginal = ({ toolName, slugs, input }: Approval) => {
-    const [closest] = [...left]
-      .filter(
-        (card) =>
-          card.toolName === toolName && card.slugs.join() === slugs.join(),
-      )
+    const [closest] = findSameKind({ toolName, slugs })
       .flatMap((card) => {
         const changes = describeChanges(
           { toolName, input: toPlainRecordSafe(card.input) },
@@ -171,6 +240,13 @@ export async function findAgreeable({
     if (closest) left.delete(closest.card);
     return closest;
   };
+
+  // A correction that was decided on its card has settled what it stood in for.
+  for (const card of decided) {
+    if (card.agreedCardId !== null || takeOriginal(card)) continue;
+    const [other] = findSameKind(card);
+    if (other) left.delete(other);
+  }
 
   const cards = approvals.flatMap((approval): AgreeableCard[] => {
     const seenAt = findFirstMessage(approval);
@@ -188,6 +264,7 @@ export async function findAgreeable({
         // Its `messageId` moves on when the same is asked for again.
         isNewest: JSON.stringify(before?.content ?? "").includes(shown.id),
         changes: original?.changes ?? null,
+        correctedId: original?.card.id ?? null,
       },
     ];
   });

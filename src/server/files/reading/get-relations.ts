@@ -10,7 +10,7 @@ export function getRelations(
   const folder = posix.dirname(part);
   const source = zip.readText(`${folder}/_rels/${posix.basename(part)}.rels`);
   const relations = new Map<string, string>();
-  for (const piece of readXml(source)) {
+  for (const piece of readXml(source, zip.time)) {
     if (piece.type !== "open" || piece.name !== "Relationship") continue;
     const id = getAttribute(piece.source, "Id");
     const target = getAttribute(piece.source, "Target");

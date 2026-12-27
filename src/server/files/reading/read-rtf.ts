@@ -1,4 +1,5 @@
 import { FileError } from "../file-error";
+import { ReadingTime } from "./reading-time";
 import { TextBuilder } from "./text-builder";
 
 /** Groups that hold something other than text. */
@@ -11,12 +12,15 @@ const TOKEN =
 /** The text of a rich text file. */
 export function readRtf(source: string): string {
   const text = new TextBuilder();
+  const time = new ReadingTime();
   const decoder = new TextDecoder("windows-1252");
   const hiddenStack: boolean[] = [];
   let isHidden = false;
   /** What stands in for a character after its number, for old readers. */
   let skip = 0;
   for (const match of source.matchAll(TOKEN)) {
+    if (text.isFull) break;
+    time.spend(match[0].length);
     const [, word, number, hex, symbol, brace, plain] = match;
     if (brace === "{") {
       if (hiddenStack.length >= MAX_DEPTH) {
@@ -26,7 +30,7 @@ export function readRtf(source: string): string {
     } else if (brace === "}") isHidden = hiddenStack.pop() ?? false;
     else if (symbol === "*") isHidden = true;
     else if (word && HIDDEN.test(word)) isHidden = true;
-    else if (isHidden || text.isFull) continue;
+    else if (isHidden) continue;
     else if (word === "par" || word === "line" || word === "row") {
       text.add("\n");
     } else if (word === "tab" || word === "cell") text.add("\t");

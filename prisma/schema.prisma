@@ -273,6 +273,8 @@ model Approval {
   originalInput Json?
   // Who or what it went to, such as "sara@example.com"
   resultNote    String?
+  // The card it corrected and whose typed yes it used up
+  agreedCardId  String?
 
   instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
 

@@ -7,6 +7,7 @@ export const pressEffect = z.object({
     "moves_money",
     "reaches_other_people",
     "gives_access",
+    "agrees_to_something",
     "none_of_these",
     "unclear",
   ]),

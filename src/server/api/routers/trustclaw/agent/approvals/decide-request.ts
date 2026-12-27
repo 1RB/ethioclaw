@@ -23,6 +23,8 @@ interface DecideRequestParams {
   edits?: ApprovalEdit[];
   /** The run that heard their yes. It has to be allowed to act still. */
   heardBy?: Pick<GateContext, "replyId" | "runId" | "turnId">;
+  /** The corrected card that their yes was about. It counts for one request. */
+  agreedCardId?: string;
 }
 
 /**
@@ -37,12 +39,22 @@ export function decideRequest({
   expectedHash,
   edits = [],
   heardBy,
+  agreedCardId,
 }: DecideRequestParams) {
   return withInstanceLock(instanceId, async (tx) => {
     if (heardBy && !(await canStillAct(tx, { instanceId, ...heardBy }))) {
       throw new TRPCError({
         code: "CONFLICT",
         message: "They sent something newer first. Nothing was done.",
+      });
+    }
+    const isUsed =
+      agreedCardId !== undefined &&
+      (await tx.approval.count({ where: { instanceId, agreedCardId } })) > 0;
+    if (isUsed) {
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: "Their yes was used for another request already.",
       });
     }
     const approval = await tx.approval.findFirst({ where: { id, instanceId } });
@@ -76,6 +88,7 @@ export function decideRequest({
       data: {
         status: decision === "approve" ? "executing" : "denied",
         decidedAt: new Date(),
+        agreedCardId,
         ...(isEdited && {
           title,
           input: toPrismaJson(callInput),

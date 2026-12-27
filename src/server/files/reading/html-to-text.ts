@@ -1,3 +1,4 @@
+import type { ReadingTime } from "./reading-time";
 import { readXml } from "./read-xml";
 import { TextBuilder } from "./text-builder";
 
@@ -14,9 +15,9 @@ const HIDDEN = new Set([
 ]);
 
 /** What a page says, without its markup. */
-export function htmlToText(html: string): string {
+export function htmlToText(html: string, time: ReadingTime): string {
   const text = new TextBuilder();
-  for (const piece of readXml(html, HIDDEN)) {
+  for (const piece of readXml(html, time, HIDDEN)) {
     if (text.isFull) break;
     if (piece.type === "text") {
       text.add(piece.text.replace(/\s+/g, " "));

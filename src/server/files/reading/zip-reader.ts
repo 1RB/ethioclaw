@@ -1,5 +1,6 @@
 import { inflateRawSync } from "node:zlib";
 import { FileError } from "../file-error";
+import { ReadingTime } from "./reading-time";
 
 const MAX_ENTRIES = 10_000;
 const MAX_ENTRY_BYTES = 60 * 1024 * 1024;
@@ -59,6 +60,8 @@ function readEntries(bytes: Buffer): ZipEntry[] {
 
 /** Reads a zip in memory, and stops one that unpacks to far more than it is. */
 export class ZipReader {
+  /** For everything that is read out of it. */
+  readonly time = new ReadingTime();
   readonly entries: ZipEntry[];
   private readonly byName: Map<string, ZipEntry>;
   private left = MAX_TOTAL_BYTES;
@@ -79,6 +82,7 @@ export class ZipReader {
 
   /** Null if there is no such entry. */
   read(name: string): Buffer | null {
+    this.time.look();
     const entry = this.byName.get(name);
     if (!entry) return null;
     if (entry.isEncrypted) {

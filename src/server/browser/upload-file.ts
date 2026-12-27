@@ -2,6 +2,7 @@ import type { ElementHandle } from "playwright-core";
 import { db } from "~/server/clients/db";
 import { FileError } from "~/server/files/file-error";
 import { readFile } from "~/server/files/read-file";
+import { withTimeout } from "~/server/with-timeout";
 import {
   act,
   getAddress,
@@ -13,7 +14,8 @@ import { BrowserError } from "./browser-error";
 import type { DescribedUpload, UploadInput } from "./browser-call.schema";
 import { describeElement } from "./describe-element";
 import { pointAt, sayDoing } from "./doing";
-import { withSession } from "./session-store";
+import { PRESS_LIMIT_MS, pressWhenReady } from "./press-when-ready";
+import { requireOwnControl, withSession } from "./session-store";
 
 /** For a button to ask for the file. */
 const CHOOSER_MS = 5_000;
@@ -68,16 +70,23 @@ export function uploadFile(
     return act(session, async (page) => {
       if (element.type === "file") {
         const field = element.handle as ElementHandle<Element>;
+        requireOwnControl(session);
         await field.setInputFiles(payload);
         return;
       }
       // Most sites hide the field itself and show a button.
-      const [chooser] = await Promise.all([
-        page
-          .waitForEvent("filechooser", { timeout: CHOOSER_MS })
-          .catch(() => null),
-        page.getByRef(call.ref).click(),
-      ]);
+      const asking = page
+        .waitForEvent("filechooser", { timeout: PRESS_LIMIT_MS + CHOOSER_MS })
+        .catch(() => null);
+      await pressWhenReady(session, page.getByRef(call.ref), {
+        timeoutMs: PRESS_LIMIT_MS,
+      });
+      const chooser = await withTimeout(
+        asking,
+        CHOOSER_MS,
+        "It asked for no file",
+      ).catch(() => null);
+      requireOwnControl(session);
       if (chooser) return chooser.setFiles(payload);
       const fields = page.locator("input[type=file]");
       if ((await fields.count()) !== 1) {
@@ -85,6 +94,7 @@ export function uploadFile(
           "Pressing that didn't ask for a file, so nothing was uploaded.",
         );
       }
+      requireOwnControl(session);
       await fields.setInputFiles(payload);
     });
   });

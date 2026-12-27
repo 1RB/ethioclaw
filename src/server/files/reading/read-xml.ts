@@ -1,3 +1,5 @@
+import type { ReadingTime } from "./reading-time";
+
 const NAMED: Record<string, string> = {
   amp: "&",
   apos: "'",
@@ -39,16 +41,18 @@ export type XmlPiece =
   | { type: "open"; name: string; source: string; isEmpty: boolean }
   | { type: "close"; name: string };
 
+const QUOTE_OR_END = /["'>]/g;
+
 function findTagEnd(source: string, from: number): number {
-  let quote = "";
-  for (let at = from; at < source.length; at++) {
-    const char = source[at]!;
-    if (quote) {
-      if (char === quote) quote = "";
-    } else if (char === '"' || char === "'") quote = char;
-    else if (char === ">") return at;
+  QUOTE_OR_END.lastIndex = from;
+  for (;;) {
+    const char = QUOTE_OR_END.exec(source)?.[0];
+    if (!char) return -1;
+    if (char === ">") return QUOTE_OR_END.lastIndex - 1;
+    const close = source.indexOf(char, QUOTE_OR_END.lastIndex);
+    if (close === -1) return -1;
+    QUOTE_OR_END.lastIndex = close + 1;
   }
-  return -1;
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -59,12 +63,16 @@ const NONE: ReadonlySet<string> = new Set();
  */
 export function* readXml(
   source: string,
+  time: ReadingTime,
   /** Tags to leave out with all that is in them, in lower case. */
   hidden: ReadonlySet<string> = NONE,
 ): Generator<XmlPiece> {
   const lower = hidden.size > 0 ? source.toLowerCase() : "";
   let at = 0;
+  let last = 0;
   while (at < source.length) {
+    time.spend(at - last);
+    last = at;
     const start = source.indexOf("<", at);
     const text = source.slice(at, start === -1 ? undefined : start);
     if (text) yield { type: "text", text: decodeEntities(text) };

@@ -46,8 +46,11 @@ function findBox(bytes: Buffer, parent: Box, path: string[]): Box | null {
 
 /** How the sound is coded: AudioSpecificConfig, out of the `esds` box. */
 function getAacConfig(bytes: Buffer, stsd: Box): Buffer | null {
-  const at = bytes.indexOf("esds", stsd.start, "latin1");
-  if (at === -1 || at >= stsd.end) return null;
+  const found = bytes
+    .subarray(stsd.start, stsd.end)
+    .indexOf("esds", 0, "latin1");
+  if (found === -1) return null;
+  const at = stsd.start + found;
   let next = at + 8;
   const readTag = () => {
     const tag = bytes[next++];
@@ -91,7 +94,11 @@ function makeHeader(config: Buffer): (length: number) => Buffer {
   };
 }
 
-function readTrack(bytes: Buffer, track: Box): Buffer[] | null {
+/**
+ * The frames of a track. Null if it isn't sound that can be cut, and "broken" if
+ * it is but its tables are wrong.
+ */
+function readTrack(bytes: Buffer, track: Box): Buffer[] | "broken" | null {
   const handler = findBox(bytes, track, ["mdia", "hdlr"]);
   if (
     !handler ||
@@ -113,9 +120,20 @@ function readTrack(bytes: Buffer, track: Box): Buffer[] | null {
   const sampleCount = bytes.readUInt32BE(stsz.start + 8);
   const runCount = bytes.readUInt32BE(stsc.start + 4);
   const chunkCount = bytes.readUInt32BE(places.start + 4);
-  if (sampleCount === 0 || sampleCount > MAX_SAMPLES) return null;
+  if (sampleCount === 0) return null;
+  if (sampleCount > MAX_SAMPLES) return "broken";
 
-  const frames: Buffer[] = [];
+  // All of it is checked before anything is copied.
+  const starts: number[] = [];
+  const sizes: number[] = [];
+  const copy = () =>
+    starts.map((start, index) => {
+      const size = sizes[index]!;
+      return Buffer.concat([
+        toHeader(size),
+        bytes.subarray(start, start + size),
+      ]);
+    });
   let run = 0;
   let total = 0;
   for (let chunk = 1; chunk <= chunkCount; chunk++) {
@@ -130,21 +148,20 @@ function readTrack(bytes: Buffer, track: Box): Buffer[] | null {
       ? Number(bytes.readBigUInt64BE(wide.start + 8 + (chunk - 1) * 8))
       : bytes.readUInt32BE(places.start + 8 + (chunk - 1) * 4);
     for (let index = 0; index < perChunk; index++) {
-      const sample = frames.length;
-      if (sample >= sampleCount) return frames;
+      const sample = starts.length;
+      if (sample >= sampleCount) return copy();
       const size =
         fixedSize || bytes.readUInt32BE(stsz.start + 12 + sample * 4);
-      if (size > MAX_FRAME_BYTES || at + size > bytes.length) return null;
+      if (size > MAX_FRAME_BYTES || at + size > bytes.length) return "broken";
       total += size;
       // Its table names the same bytes over and over.
-      if (total > bytes.length) return null;
-      frames.push(
-        Buffer.concat([toHeader(size), bytes.subarray(at, at + size)]),
-      );
+      if (total > bytes.length) return "broken";
+      starts.push(at);
+      sizes.push(size);
       at += size;
     }
   }
-  return frames;
+  return starts.length > 0 ? copy() : "broken";
 }
 
 /**
@@ -158,7 +175,8 @@ export function getMp4Audio(bytes: Buffer): Buffer[] | null {
     if (!movie) return null;
     for (const track of readBoxes(bytes, movie.start, movie.end)) {
       const frames = track.type === "trak" ? readTrack(bytes, track) : null;
-      if (frames && frames.length > 0) return frames;
+      // Going on would let a file have any number of tracks read in vain.
+      if (frames) return frames === "broken" ? null : frames;
     }
     return null;
   } catch {

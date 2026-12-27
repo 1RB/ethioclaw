@@ -92,7 +92,7 @@ export class PdfDocument {
       root = entries.get("Root") ?? root;
     };
 
-    const packed: number[] = [];
+    const packed = new Set<number>();
     const next = /(\d{1,10})[\0\t\n\f\r ]+\d{1,5}[\0\t\n\f\r ]+obj|trailer/g;
     for (let match = next.exec(source); match; match = next.exec(source)) {
       const parser = new PdfParser(source, this.budget, next.lastIndex);
@@ -124,7 +124,7 @@ export class PdfDocument {
         if (isName(object.value.entries.get("Type"), "XRef")) {
           noteTrailer(object.value);
         }
-        if (isName(object.value.entries.get("Type"), "ObjStm")) packed.push(id);
+        if (isName(object.value.entries.get("Type"), "ObjStm")) packed.add(id);
       }
       this.objects.set(id, object);
     }
@@ -145,7 +145,7 @@ export class PdfDocument {
     return found - (before === "\r\n" ? 2 : /[\r\n]$/.test(before) ? 1 : 0);
   }
 
-  private unpack(ids: number[]): void {
+  private unpack(ids: Set<number>): void {
     let left = MAX_UNPACKED_BYTES;
     for (const id of ids) {
       const { value, stream } = this.objects.get(id)!;
@@ -154,20 +154,27 @@ export class PdfDocument {
       const first = getNumber(this.resolve(value.entries.get("First")));
       if (count === null || first === null || left <= 0) continue;
       const data = this.bytes.subarray(stream.start, stream.end);
+      const limit = Math.min(left, MAX_OBJECT_STREAM_BYTES);
+      this.budget.look();
       let content: Buffer;
       try {
         content = value.entries.has("Filter")
-          ? inflateSync(data, {
-              maxOutputLength: Math.min(left, MAX_OBJECT_STREAM_BYTES),
-            })
+          ? inflateSync(data, { maxOutputLength: limit })
           : data;
-      } catch {
+      } catch (error) {
+        const isTooLarge =
+          error instanceof Error &&
+          "code" in error &&
+          error.code === "ERR_BUFFER_TOO_LARGE";
+        if (isTooLarge) left -= limit;
         continue;
       }
       left -= content.length;
       const text = content.toString("latin1");
       this.budget.allow(MAX_READS * text.length);
-      const table = text.slice(0, first).matchAll(/(\d+)\s+(\d+)/g);
+      const table = text
+        .slice(0, first)
+        .matchAll(/(\d{1,10})\s{1,20}(\d{1,10})/g);
       let index = 0;
       for (const [, name, place] of table) {
         if (index++ >= count) break;

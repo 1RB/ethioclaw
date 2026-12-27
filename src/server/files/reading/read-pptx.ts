@@ -1,15 +1,17 @@
 import { FileError } from "../file-error";
 import { getRelations } from "./get-relations";
+import type { ReadingTime } from "./reading-time";
 import { getAttribute, readXml } from "./read-xml";
 import { TextBuilder } from "./text-builder";
 import type { ZipReader } from "./zip-reader";
 
-function addSlide(text: TextBuilder, source: string): void {
+function addSlide(text: TextBuilder, source: string, time: ReadingTime): void {
   let isText = false;
   let isInCell = false;
   /** The number of the slide, which stands in its notes too. */
   let isField = false;
-  for (const piece of readXml(source)) {
+  for (const piece of readXml(source, time)) {
+    if (text.isFull) return;
     if (piece.type === "text") {
       if (isText && !isField) text.add(piece.text);
       continue;
@@ -32,22 +34,23 @@ export function readPptx(zip: ZipReader): string {
   const main = "ppt/presentation.xml";
   if (!zip.has(main)) throw new FileError("There is no presentation in it.");
   const relations = getRelations(zip, main);
-  const slides: string[] = [];
-  for (const piece of readXml(zip.readText(main))) {
+  const slides = new Set<string>();
+  for (const piece of readXml(zip.readText(main), zip.time)) {
     if (piece.type !== "open" || piece.name !== "p:sldId") continue;
     const part = relations.get(getAttribute(piece.source, "r:id") ?? "");
-    if (part) slides.push(part);
+    if (part) slides.add(part);
   }
   const text = new TextBuilder();
-  for (const [index, part] of slides.entries()) {
+  for (const [index, part] of [...slides].entries()) {
+    if (text.isFull) break;
     text.add(`\n\n## Slide ${index + 1}\n`);
-    addSlide(text, zip.readText(part));
+    addSlide(text, zip.readText(part), zip.time);
     const notes = [...getRelations(zip, part).values()].find((target) =>
       target.includes("/notesSlides/"),
     );
     if (!notes) continue;
     const said = new TextBuilder();
-    addSlide(said, zip.readText(notes));
+    addSlide(said, zip.readText(notes), zip.time);
     if (said.toString()) text.add(`\nNotes: ${said.toString()}\n`);
   }
   return text.toString();

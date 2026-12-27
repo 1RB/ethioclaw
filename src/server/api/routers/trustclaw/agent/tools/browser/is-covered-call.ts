@@ -9,6 +9,7 @@ import {
 import { drawAround } from "~/server/browser/draw-around";
 import {
   isCoveredBySite,
+  type SiteAction,
   type SiteTarget,
 } from "~/server/browser/is-covered-by-site";
 import type { BrowserSession } from "~/server/browser/session-store";
@@ -26,6 +27,7 @@ interface Target {
   locate: (session: BrowserSession) => Promise<SiteTarget[]>;
   /** Where to look if the page has no words for it. */
   place?: Point;
+  typed?: SiteAction["typed"];
 }
 
 const atRefs =
@@ -88,12 +90,14 @@ function getTarget(toolName: string, input: unknown): Target | null {
             : await describeFocus(session),
         ],
         ...(place && { place }),
+        typed: pressEnter ? `${text}, then Enter` : text,
       };
     }
     case "browser_key":
       return {
         kind: "press",
         locate: async (session) => [await describeFocus(session)],
+        typed: { key: call.input.key, times: call.input.times ?? 1 },
       };
   }
 }
@@ -106,13 +110,14 @@ export async function isCoveredCall(
 ): Promise<boolean> {
   const target = getTarget(toolName, input);
   if (!target) return false;
-  const { kind, locate, place } = target;
+  const { kind, locate, place, typed } = target;
   let hasWords = true;
   return isCoveredBySite({
     key: sessionKey,
     guard,
     budget,
     kind,
+    typed,
     locate: async (session) => {
       const found = await locate(session);
       hasWords = found.every(isNamed);

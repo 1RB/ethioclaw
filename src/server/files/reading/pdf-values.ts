@@ -17,6 +17,7 @@ const MAX_VALUES = 2_500_000;
 const MAX_MS = 5_000;
 /** Asking for the time at each step would take longer than the steps. */
 const STEPS_PER_LOOK = 5_000;
+const TANGLED = "That PDF is too tangled to be read.";
 
 /**
  * How much may be read of one file in all. A file can make the same part be read
@@ -37,11 +38,13 @@ export class PdfBudget {
   spend(chars: number, values = 0): void {
     this.chars -= chars;
     this.values -= values;
-    const isLate =
-      ++this.steps % STEPS_PER_LOOK === 0 && Date.now() > this.endsAt;
-    if (this.chars < 0 || this.values < 0 || isLate) {
-      throw new FileError("That PDF is too tangled to be read.");
-    }
+    if (this.chars < 0 || this.values < 0) throw new FileError(TANGLED);
+    if (++this.steps % STEPS_PER_LOOK === 0) this.look();
+  }
+
+  /** Before something that takes long by itself, such as unpacking. */
+  look(): void {
+    if (Date.now() > this.endsAt) throw new FileError(TANGLED);
   }
 }
 

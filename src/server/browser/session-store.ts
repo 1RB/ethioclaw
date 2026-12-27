@@ -303,7 +303,6 @@ function watchPage(session: BrowserSession, page: Page): void {
   });
   page.on("dialog", (dialog) => void answerDialog(session, dialog));
   page.on("download", (download) => catchDownload(session, download));
-  limitDownloads(session, page).catch(() => undefined);
   // A crashed page answers nothing any more. Closed, it is replaced.
   page.on("crash", () => void page.close().catch(() => undefined));
 }
@@ -338,6 +337,10 @@ async function createSession(key: string): Promise<BrowserSession> {
   const context = await openContext(browser, base);
   context.setDefaultTimeout(ACTION_LIMIT_MS);
   const page = await context.newPage();
+  const downloads: CaughtDownload[] = [];
+  await limitDownloads({ browser, context, page, downloads }).catch((error) =>
+    console.error("[browser] limiting downloads failed:", error),
+  );
   const session: BrowserSession = {
     instanceId,
     isClosed: false,
@@ -370,7 +373,7 @@ async function createSession(key: string): Promise<BrowserSession> {
     pointer: null,
     screen: null,
     pictures: new Map(),
-    downloads: [],
+    downloads,
     downloadCount: 0,
     dialogs: [],
     press: null,

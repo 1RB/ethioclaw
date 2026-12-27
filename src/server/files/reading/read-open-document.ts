@@ -23,7 +23,7 @@ export function readOpenDocument(zip: ZipReader): string {
     else cell += piece;
   };
 
-  for (const piece of readXml(source)) {
+  for (const piece of readXml(source, zip.time)) {
     if (text.isFull) break;
     if (piece.type === "text") {
       if (isInBody && depth > 0) add(piece.text);

@@ -54,6 +54,7 @@ export function createApproveRequestTool({
 
   const approve = async ({
     approval,
+    correctedId,
   }: AgreeableCard): Promise<ApprovedRequest> => {
     const { id, inputHash, slugs, input } = approval;
     const title = stripLegacyTitle(approval.title, slugs);
@@ -72,6 +73,7 @@ export function createApproveRequestTool({
         decision: "approve",
         expectedHash: inputHash,
         heardBy: { replyId, runId, turnId },
+        agreedCardId: correctedId ?? undefined,
       });
       const { error, isUncertain, output } = await runDecided({
         instanceId,

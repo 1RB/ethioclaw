@@ -1,12 +1,14 @@
 import moment from "moment";
 import { FileError } from "../file-error";
 import { getRelations } from "./get-relations";
+import type { ReadingTime } from "./reading-time";
 import { getAttribute, readXml } from "./read-xml";
 import { cutCell, MAX_TEXT_CHARS, TextBuilder } from "./text-builder";
 import type { ZipReader } from "./zip-reader";
 
 const MAX_COLUMNS = 500;
-const MAX_FORMAT_CHARS = 1_000;
+/** The most that Excel takes. */
+const MAX_FORMAT_CHARS = 255;
 /** Numbers of formats that every Excel knows by itself. */
 const DATE_FORMATS = new Set([
   14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36,
@@ -14,13 +16,13 @@ const DATE_FORMATS = new Set([
 ]);
 const DAY_MS = 86_400_000;
 
-function readSharedTexts(source: string): string[] {
+function readSharedTexts(source: string, time: ReadingTime): string[] {
   const texts: string[] = [];
   let current = "";
   let isText = false;
   /** How a word is said, beside Japanese ones. */
   let isPhonetic = false;
-  for (const piece of readXml(source)) {
+  for (const piece of readXml(source, time)) {
     if (piece.type === "text") {
       if (isText && !isPhonetic) current += piece.text;
       continue;
@@ -36,11 +38,11 @@ function readSharedTexts(source: string): string[] {
 }
 
 /** Which of the cell styles show a number as a date. */
-function readDateStyles(source: string): boolean[] {
+function readDateStyles(source: string, time: ReadingTime): boolean[] {
   const custom = new Set<number>();
   const styles: boolean[] = [];
   let isInCells = false;
-  for (const piece of readXml(source)) {
+  for (const piece of readXml(source, time)) {
     if (piece.type === "text") continue;
     if (piece.name === "cellXfs") isInCells = piece.type === "open";
     if (piece.type !== "open") continue;
@@ -48,7 +50,7 @@ function readDateStyles(source: string): boolean[] {
     if (piece.name === "numFmt") {
       const code = (getAttribute(piece.source, "formatCode") ?? "")
         .slice(0, MAX_FORMAT_CHARS)
-        .replace(/"[^"]*"|\\.|\[(?!h+\]|m+\]|s+\])[^\]]*\]/gi, "")
+        .replace(/"[^"]*"|\\.|\[(?!h+\]|m+\]|s+\])[^[\]]*\]/gi, "")
         .toLowerCase();
       if (/[ymdhs]/.test(code)) custom.add(id);
     }
@@ -90,6 +92,7 @@ function addSheet(
   text: TextBuilder,
   source: string,
   { shared, dateStyles, is1904 }: Workbook,
+  time: ReadingTime,
 ): void {
   let row: string[] = [];
   /** Many cells can hold the same long text, so a row is cut before it is joined. */
@@ -102,6 +105,7 @@ function addSheet(
   let reading: "value" | "formula" | null = null;
 
   const endCell = () => {
+    if (column >= MAX_COLUMNS || rowLength >= MAX_TEXT_CHARS) return;
     let shown = value;
     if (type === "s") shown = shared[Number(value)] ?? "";
     else if (type === "b") shown = value === "1" ? "TRUE" : "FALSE";
@@ -109,7 +113,7 @@ function addSheet(
       shown = toDate(Number(value), is1904);
     }
     if (!shown && formula) shown = `=${formula}`;
-    if (shown && column < MAX_COLUMNS && rowLength < MAX_TEXT_CHARS) {
+    if (shown) {
       while (row.length < column) row.push("");
       const cell = toCsvCell(cutCell(shown));
       row[column] = cell;
@@ -117,7 +121,7 @@ function addSheet(
     }
   };
 
-  for (const piece of readXml(source)) {
+  for (const piece of readXml(source, time)) {
     if (text.isFull) return;
     if (piece.type === "text") {
       if (reading === "value") value += piece.text;
@@ -162,10 +166,12 @@ function addSheet(
 export function readXlsx(zip: ZipReader): string {
   const source = zip.readText("xl/workbook.xml");
   if (!source) throw new FileError("There is no workbook in it.");
+  const { time } = zip;
   const relations = getRelations(zip, "xl/workbook.xml");
-  const sheets: { name: string; part: string }[] = [];
+  /** Their names by their part. */
+  const sheets = new Map<string, string>();
   let is1904 = false;
-  for (const piece of readXml(source)) {
+  for (const piece of readXml(source, time)) {
     if (piece.type !== "open") continue;
     if (piece.name === "workbookPr") {
       is1904 = /^(1|true)$/.test(getAttribute(piece.source, "date1904") ?? "");
@@ -173,17 +179,18 @@ export function readXlsx(zip: ZipReader): string {
     if (piece.name !== "sheet") continue;
     const part = relations.get(getAttribute(piece.source, "r:id") ?? "");
     const name = getAttribute(piece.source, "name") ?? "Sheet";
-    if (part) sheets.push({ name, part });
+    if (part && !sheets.has(part)) sheets.set(part, name);
   }
   const workbook: Workbook = {
-    shared: readSharedTexts(zip.readText("xl/sharedStrings.xml")),
-    dateStyles: readDateStyles(zip.readText("xl/styles.xml")),
+    shared: readSharedTexts(zip.readText("xl/sharedStrings.xml"), time),
+    dateStyles: readDateStyles(zip.readText("xl/styles.xml"), time),
     is1904,
   };
   const text = new TextBuilder();
-  for (const { name, part } of sheets) {
+  for (const [part, name] of sheets) {
+    if (text.isFull) break;
     text.add(`\n\n## Sheet: ${name}\n`);
-    addSheet(text, zip.readText(part), workbook);
+    addSheet(text, zip.readText(part), workbook, time);
   }
   return text.toString();
 }

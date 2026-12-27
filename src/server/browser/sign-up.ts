@@ -1,6 +1,6 @@
 import moment from "moment";
 import type { DescribedFill } from "./browser-call.schema";
-import { getSite, getSiteOfUrl } from "./get-site";
+import { isHostOf } from "./is-host-of";
 import { findSession, type BrowserSession } from "./session-store";
 
 const LIMIT_MINUTES = 60;
@@ -18,13 +18,19 @@ function isSignUp({ page, submit = "", fields }: DescribedFill): boolean {
   );
 }
 
+function getHost(address: string): string | null {
+  if (!URL.canParse(address)) return null;
+  const { protocol, hostname } = new URL(address);
+  return /^https?:$/.test(protocol) ? hostname : null;
+}
+
 /** Remembers for a while that the user is being signed up on this site. */
 export function noteSignUp(
   { signUps }: BrowserSession,
   form: DescribedFill,
 ): void {
-  const site = getSiteOfUrl(form.page);
-  if (site && isSignUp(form)) signUps.set(site, moment().valueOf());
+  const host = getHost(form.page);
+  if (host && isSignUp(form)) signUps.set(host, moment().valueOf());
 }
 
 /** The same for a button on its own, such as the one after the last question. */
@@ -32,8 +38,8 @@ export function noteSignUpPress(
   { signUps, page }: BrowserSession,
   element: string,
 ): void {
-  const site = getSiteOfUrl(page.url());
-  if (site && SIGN_UP.test(element)) signUps.set(site, moment().valueOf());
+  const host = getHost(page.url());
+  if (host && SIGN_UP.test(element)) signUps.set(host, moment().valueOf());
 }
 
 /**
@@ -41,10 +47,9 @@ export function noteSignUpPress(
  * this session. Its confirmation link and code then need no one to type them.
  */
 export function isSigningUp(session: BrowserSession, host: string): boolean {
-  const since = session.signUps.get(getSite(host));
-  return (
-    since !== undefined &&
-    moment(since).add(LIMIT_MINUTES, "minutes").isAfter(moment())
+  const cutoff = moment().subtract(LIMIT_MINUTES, "minutes").valueOf();
+  return [...session.signUps].some(
+    ([page, since]) => since > cutoff && isHostOf(host, page),
   );
 }
 

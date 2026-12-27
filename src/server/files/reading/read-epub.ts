@@ -8,7 +8,10 @@ import type { ZipReader } from "./zip-reader";
 /** The text of a book, chapter after chapter. */
 export function readEpub(zip: ZipReader): string {
   let main: string | null = null;
-  for (const piece of readXml(zip.readText("META-INF/container.xml"))) {
+  for (const piece of readXml(
+    zip.readText("META-INF/container.xml"),
+    zip.time,
+  )) {
     if (piece.type === "open" && piece.name === "rootfile") {
       main ??= getAttribute(piece.source, "full-path");
     }
@@ -17,8 +20,9 @@ export function readEpub(zip: ZipReader): string {
 
   const files = new Map<string, string>();
   const text = new TextBuilder();
-  for (const piece of readXml(zip.readText(main))) {
-    if (piece.type !== "open" || text.isFull) continue;
+  for (const piece of readXml(zip.readText(main), zip.time)) {
+    if (text.isFull) break;
+    if (piece.type !== "open") continue;
     const name = piece.name.replace(/^opf:/, "");
     if (name === "item") {
       const id = getAttribute(piece.source, "id");
@@ -35,7 +39,7 @@ export function readEpub(zip: ZipReader): string {
       // A name with a percent sign of its own
     }
     const chapter = zip.readText(posix.join(posix.dirname(main), path));
-    text.add(`${htmlToText(chapter)}\n\n`);
+    text.add(`${htmlToText(chapter, zip.time)}\n\n`);
   }
   return text.toString();
 }

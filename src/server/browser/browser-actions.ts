@@ -25,7 +25,7 @@ import { goTo } from "./go-to";
 import { hideOnPage } from "./hide-on-page";
 import { isSentBySite } from "./is-sent-by-site";
 import { judgePassword } from "./judge-password";
-import { pressWhenReady } from "./press-when-ready";
+import { PRESS_LIMIT_MS, pressWhenReady } from "./press-when-ready";
 import { readPage } from "./read-page";
 import { isSigningUp, noteSignUp, noteSignUpPress } from "./sign-up";
 import { tellBesides } from "./tell-besides";
@@ -39,7 +39,6 @@ import {
 } from "./session-store";
 
 const MAX_OPTIONS = 200;
-const PRESS_LIMIT_MS = 15_000;
 const AUTO_SEND_MS = 400;
 const SUBMIT_LIMIT_MS = 8_000;
 const BUTTON_CHECK_MS = 1_000;
