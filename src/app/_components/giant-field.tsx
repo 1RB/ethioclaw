@@ -9,17 +9,30 @@ import { GiantFieldLink } from "./giant-field-link";
 import { GIANT_FIELD_SIZE, type GiantFieldPlace } from "./giant-field-shape";
 import { useIsSignedIn } from "./use-is-signed-in";
 
-/** The first-message field at the size of this page. Everything in it is in em. */
-const PILL = cn(
-  "[&>div]:border-foreground [&>div]:rounded-[1.08em] [&>div]:border-2",
-  "[&>div]:focus-within:border-foreground [&>div]:focus-within:ring-foreground/12 [&>div]:focus-within:ring-[0.12em]",
-  "[&_textarea]:field-sizing-content [&_textarea]:my-[0.35em] [&_textarea]:max-h-[2.65em] [&_textarea]:px-[0.7em] [&_textarea]:py-[0.15em] [&_textarea]:text-[1em]! [&_textarea]:leading-[1.15] [&_textarea]:font-medium [&_textarea]:tracking-[-0.03em]",
-  // Smaller once it takes more than two lines, so that more of it is in view
-  "data-long:[&_textarea]:my-[0.91em] data-long:[&_textarea]:max-h-[5.5em] data-long:[&_textarea]:px-[1.1em] data-long:[&_textarea]:text-[0.62em]! data-long:[&_textarea]:leading-[1.3] data-long:[&_textarea]:tracking-[-0.02em]",
-  "[&_button]:m-[0.26em] [&_button]:size-[1.6em] [&_button_svg]:size-[0.75em]",
-  "[&_button:disabled]:bg-primary [&_button:disabled]:text-primary-foreground [&_button:disabled]:pointer-events-none",
-  "[&>p]:px-0 [&>p]:pb-3 [&>p]:text-[clamp(0.9375rem,0.85rem+0.3vw,1.125rem)] [&>p]:leading-snug",
-);
+const DISABLED_SEND =
+  "[&_button:disabled]:bg-primary [&_button:disabled]:text-primary-foreground [&_button:disabled]:pointer-events-none";
+
+/** The first-message field at the size of its place, see `GIANT_FIELD_SIZE`. */
+const PILL: Record<GiantFieldPlace, string> = {
+  hero: cn(
+    "flex flex-col",
+    "[&>div]:rounded-[1.75rem] [&>div]:text-left",
+    "[&_textarea]:text-[1em]! [&_textarea]:leading-[1.5] [&_textarea]:py-[0.78em] [&_textarea]:pl-6",
+    "[&_button]:my-[0.4375rem] [&_button]:size-11",
+    DISABLED_SEND,
+    "[&>p]:text-muted-foreground [&>p]:order-last [&>p]:px-0 [&>p]:pt-3.5 [&>p]:pb-0 [&>p]:text-sm",
+  ),
+  end: cn(
+    "[&>div]:border-foreground [&>div]:rounded-[1.08em] [&>div]:border-2",
+    "[&>div]:focus-within:border-foreground [&>div]:focus-within:ring-foreground/12 [&>div]:focus-within:ring-[0.12em]",
+    "[&_textarea]:field-sizing-content [&_textarea]:my-[0.35em] [&_textarea]:max-h-[2.65em] [&_textarea]:px-[0.7em] [&_textarea]:py-[0.15em] [&_textarea]:text-[1em]! [&_textarea]:leading-[1.15] [&_textarea]:font-medium [&_textarea]:tracking-[-0.03em]",
+    // Smaller once it takes more than two lines, so that more of it is in view
+    "data-long:[&_textarea]:my-[0.91em] data-long:[&_textarea]:max-h-[5.5em] data-long:[&_textarea]:px-[1.1em] data-long:[&_textarea]:text-[0.62em]! data-long:[&_textarea]:leading-[1.3] data-long:[&_textarea]:tracking-[-0.02em]",
+    "[&_button]:m-[0.26em] [&_button]:size-[1.6em] [&_button_svg]:size-[0.75em]",
+    DISABLED_SEND,
+    "[&>p]:px-0 [&>p]:pb-3 [&>p]:text-[clamp(0.9375rem,0.85rem+0.3vw,1.125rem)] [&>p]:leading-snug",
+  ),
+};
 
 interface GiantFieldProps {
   place: GiantFieldPlace;
@@ -78,16 +91,16 @@ export function GiantField({
       >
         <FirstMessageField
           key={copy}
-          size="large"
+          size={place === "end" ? "large" : "normal"}
           shouldFocus={shouldFocus && copy === 0}
           isSignedIn={isSignedIn}
-          className={PILL}
+          className={PILL[place]}
         />
       </div>
       {hasStarters && (
         <FirstMessageStarters
           isSignedIn={isSignedIn}
-          className="mt-3 md:mt-4 md:[&_a]:px-5 md:[&_a]:text-lg"
+          className="[&_a]:bg-muted dark:[&_a]:bg-muted [&_a]:hover:bg-accent mt-6 justify-center [&_a]:border-transparent [&_a]:px-4 [&_a]:shadow-none dark:[&_a]:border-transparent"
         />
       )}
     </div>
