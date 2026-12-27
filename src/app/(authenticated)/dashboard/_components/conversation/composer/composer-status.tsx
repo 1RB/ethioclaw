@@ -4,20 +4,18 @@ import { useEffect, useRef, useState } from "react";
 
 interface ComposerStatusProps {
   isListening: boolean;
-  imageCount: number;
+  fileCount: number;
   pendingCount: number;
   pastedCount: number;
   /** How often one was pasted, unlike those that were kept from before. */
   addedCount: number;
 }
 
-const photos = (count: number) =>
-  `${count} ${count === 1 ? "photo" : "photos"}`;
+const files = (count: number) => `${count} ${count === 1 ? "file" : "files"}`;
 
 /** Tells a screen reader what changed in the field without being typed. */
 export function ComposerStatus(now: ComposerStatusProps) {
-  const { isListening, imageCount, pendingCount, pastedCount, addedCount } =
-    now;
+  const { isListening, fileCount, pendingCount, pastedCount, addedCount } = now;
   const beforeRef = useRef(now);
   const [text, setText] = useState("");
 
@@ -25,7 +23,7 @@ export function ComposerStatus(now: ComposerStatusProps) {
     const before = beforeRef.current;
     beforeRef.current = {
       isListening,
-      imageCount,
+      fileCount,
       pendingCount,
       pastedCount,
       addedCount,
@@ -38,16 +36,16 @@ export function ComposerStatus(now: ComposerStatusProps) {
       setText(isListening ? "Listening" : "Stopped listening");
     } else if (
       pastedCount < before.pastedCount ||
-      imageCount < before.imageCount
+      fileCount < before.fileCount
     ) {
       // So that the next one is a change, and gets announced
       setText("");
     } else if (pendingCount > before.pendingCount) {
-      setText(`Preparing ${photos(pendingCount)}`);
-    } else if (imageCount > before.imageCount) {
-      setText(`${photos(imageCount)} added`);
+      setText(`Uploading ${files(pendingCount)}`);
+    } else if (fileCount > before.fileCount) {
+      setText(`${files(fileCount)} added`);
     }
-  }, [isListening, imageCount, pendingCount, pastedCount, addedCount]);
+  }, [isListening, fileCount, pendingCount, pastedCount, addedCount]);
 
   return (
     <p role="status" className="sr-only">

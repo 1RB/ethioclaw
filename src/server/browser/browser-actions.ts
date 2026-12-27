@@ -1,4 +1,11 @@
 import type { Page } from "playwright-core";
+import {
+  act,
+  getAddress,
+  requireSame,
+  type OnStart,
+  type Output,
+} from "./act-on-page";
 import { BrowserError } from "./browser-error";
 import {
   privateField,
@@ -11,16 +18,28 @@ import {
 } from "./browser-call.schema";
 import { checkValue, isCardNumber, YES } from "./check-value";
 import { describeElement, type ElementDescription } from "./describe-element";
+import { pointAt, sayDoing } from "./doing";
 import { fitValue } from "./fit-value";
+import { getSiteOfUrl } from "./get-site";
+import { goTo } from "./go-to";
 import { hideOnPage } from "./hide-on-page";
+import { isSentBySite } from "./is-sent-by-site";
 import { judgePassword } from "./judge-password";
+import { pressWhenReady } from "./press-when-ready";
 import { readPage } from "./read-page";
+import { isSigningUp, noteSignUp, noteSignUpPress } from "./sign-up";
+import { tellBesides } from "./tell-besides";
 import { typePrivately } from "./type-privately";
 import { watchRequests } from "./watch-requests";
-import { showPage, withSession, type BrowserSession } from "./session-store";
+import {
+  hasUserControl,
+  requireOwnControl,
+  withSession,
+  type BrowserSession,
+} from "./session-store";
 
-const NAVIGATION_LIMIT_MS = 30_000;
 const MAX_OPTIONS = 200;
+const PRESS_LIMIT_MS = 15_000;
 const AUTO_SEND_MS = 400;
 const SUBMIT_LIMIT_MS = 8_000;
 const BUTTON_CHECK_MS = 1_000;
@@ -28,79 +47,24 @@ const BUTTON_CHECK_MS = 1_000;
 const REACTION_MS = 300;
 const QUIET_MS = 600;
 const ANSWER_LIMIT_MS = 10_000;
-/** For a click to open a tab, if it does. */
-const NEW_TAB_MS = 700;
-
-type Output = Record<string, unknown>;
-
-async function goTo(session: BrowserSession, url: string): Promise<void> {
-  const { context } = session;
-  const { protocol, username, password } = new URL(url);
-  if (!/^https?:$/.test(protocol) || username || password) {
-    throw new BrowserError("Only http and https addresses can be opened.");
-  }
-  // In a tab of its own, since the one before may hang for good.
-  const page = await context.newPage();
-  showPage(session, page);
-  for (const other of context.pages()) {
-    if (other !== page) other.close().catch(() => undefined);
-  }
-  try {
-    await page.goto(url, {
-      waitUntil: "domcontentloaded",
-      timeout: NAVIGATION_LIMIT_MS,
-    });
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : "";
-    if (reason.includes("ERR_TUNNEL_CONNECTION_FAILED")) {
-      throw new BrowserError("That site doesn't exist or can't be opened.");
-    }
-    if (reason.includes("Download is starting")) {
-      throw new BrowserError("That is a file to download, not a page.");
-    }
-    throw new BrowserError("The page didn't load.");
-  }
-}
-
-/** Does something on the page, and goes on in the tab it opened, if any. */
-async function act(
-  session: BrowserSession,
-  work: (page: Page) => Promise<void>,
-): Promise<Output> {
-  const { page, context } = session;
-  const before = new Set(context.pages());
-  await work(page);
-  await new Promise((resolve) => setTimeout(resolve, NEW_TAB_MS));
-  const opened = context.pages().find((other) => !before.has(other));
-  if (opened) {
-    await opened.waitForLoadState("domcontentloaded").catch(() => undefined);
-  }
-  const shown = [opened, page, ...context.pages()].find(
-    (candidate) => candidate && !candidate.isClosed(),
-  );
-  if (shown) showPage(session, shown);
-  try {
-    return await readPage(session);
-  } catch {
-    // The action itself went through.
-    return {
-      successful: true,
-      note: "This was done, but the page after it couldn't be read. Look at it again.",
-    };
-  }
-}
 
 export function openPage(key: string, url: string): Promise<Output> {
   return withSession(key, { canCreate: true }, async (session) => {
+    sayDoing(session, `Opening ${new URL(url).host}`);
+    // Whatever they were asked to do on the page before is over.
+    session.asked = null;
     await goTo(session, url);
-    return readPage(session);
+    const besides = await tellBesides(session);
+    return { ...(await readPage(session)), ...besides };
   });
 }
 
 export function lookAtPage(key: string, from?: number): Promise<Output> {
-  return withSession(key, { canCreate: false }, (session) =>
-    readPage(session, from),
-  );
+  return withSession(key, { canCreate: false }, async (session) => {
+    sayDoing(session, "Reading the page");
+    const besides = await tellBesides(session);
+    return { ...(await readPage(session, from)), ...besides };
+  });
 }
 
 export interface LinkTarget {
@@ -125,23 +89,29 @@ export function findLink(key: string, ref: string): Promise<LinkTarget> {
   });
 }
 
-/** Without what the user typed privately. */
-function getAddress(session: BrowserSession): string {
-  return hideOnPage(session, session.page.url());
-}
-
 /** Adds what is to be clicked, in words that come from the page itself. */
 export function describeClick(
   key: string,
-  { ref, thought }: ClickInput,
+  { ref, thought, isDouble, sayOk }: ClickInput,
 ): Promise<DescribedClick> {
-  return withSession(key, { canCreate: false }, async (session) => ({
-    thought,
-    page: getAddress(session),
-    element: (await describeElement(session, ref)).text,
-    ref,
-    view: session.view,
-  }));
+  return withSession(key, { canCreate: false }, async (session) => {
+    const { text } = await describeElement(session, ref);
+    const { refused } = session;
+    if (sayOk && refused?.element !== text) {
+      throw new BrowserError(
+        "Pressing that hasn't asked anything yet. Press it without `sayOk` first.",
+      );
+    }
+    return {
+      thought,
+      page: getAddress(session),
+      element: text,
+      ref,
+      ...(isDouble && { isDouble }),
+      ...(sayOk && refused && { confirms: refused.says }),
+      view: session.view,
+    };
+  });
 }
 
 /** Throws if the user can't type a value for this on the card. */
@@ -176,24 +146,73 @@ function describePrivate({
   };
 }
 
+const PASSWORD_CHARS = 20;
+type MakePassword = NonNullable<FillInput["fields"][number]["makePassword"]>;
+
+/** For a password that the app makes up, as long as the field has room for it. */
+function describeMade(
+  element: ElementDescription,
+  { length = PASSWORD_CHARS, symbols = true }: MakePassword,
+): PrivateField {
+  const { privateKind, maxLength, text } = element;
+  if (privateKind !== "password" && privateKind !== "new-password") {
+    throw new BrowserError(`${text} isn't a field for a new password.`);
+  }
+  const room = maxLength > 0 ? Math.min(length, maxLength) : length;
+  return {
+    ...describePrivate(element),
+    kind: "new-password",
+    made: { length: room, symbols },
+  };
+}
+
+/** Who sent the messages with this code that an app showed the assistant. */
+type FindSenders = (code: string) => string[];
+
 export function describeFill(
   key: string,
   { fields, submitRef, thought }: FillInput,
+  findSenders: FindSenders,
 ): Promise<DescribedFill> {
   return withSession(key, { canCreate: false }, async (session) => {
     const described: DescribedFill["fields"] = [];
-    for (const { ref, value } of fields) {
+    // It can be spread over boxes, one for each digit.
+    const spread = fields
+      .map(({ value = "" }) => value)
+      .filter(({ length }) => length === 1)
+      .join("");
+    const { hostname } = new URL(session.page.url());
+    const getSenders = (value: string) =>
+      findSenders(value.length === 1 ? spread : value.replace(/\s/g, ""));
+    // Another site's code would let this one into the user's account there.
+    const isOwnCode = ({ isCode, origin }: ElementDescription, value: string) =>
+      isCode &&
+      origin === new URL(session.page.url()).origin &&
+      isSigningUp(session, hostname) &&
+      getSenders(value).some((sender) => isSentBySite(sender, hostname));
+    for (const { ref, value, makePassword } of fields) {
       const element = await describeElement(session, ref);
+      if (makePassword) {
+        const made = describeMade(element, makePassword);
+        described.push({ field: element.text, value: "", ref, private: made });
+        continue;
+      }
       const isPrivate =
         value === undefined ||
-        element.privateKind !== null ||
+        (element.privateKind !== null && !isOwnCode(element, value)) ||
         isCardNumber(value);
       if (!isPrivate) checkValue(element, value);
       described.push({
         field: element.text,
         value: isPrivate ? "" : value,
         ref,
-        ...(isPrivate && { private: describePrivate(element) }),
+        ...(isPrivate && {
+          private: {
+            ...describePrivate(element),
+            ...(value !== undefined &&
+              element.isCode && { codeFrom: getSenders(value)[0] }),
+          },
+        }),
       });
     }
     return {
@@ -209,44 +228,30 @@ export function describeFill(
   });
 }
 
-/**
- * What was approved has to be what is there now. Returns those elements, in the
- * same order.
- */
-async function requireSame(
-  session: BrowserSession,
-  asked: { page: string; view: string },
-  elements: Array<{ ref: string; text: string }>,
-): Promise<ElementDescription[]> {
-  const changed = new BrowserError(
-    "The page has changed since, so nothing was done. Look at it again.",
-  );
-  // Something they typed since is hidden by now, and can be part of a label.
-  const hide = (text: string) => hideOnPage(session, text);
-  if (getAddress(session) !== hide(asked.page) || session.view !== asked.view) {
-    throw changed;
-  }
-  const found: ElementDescription[] = [];
-  for (const { ref, text } of elements) {
-    const element = await describeElement(session, ref);
-    if (element.text !== hide(text)) throw changed;
-    found.push(element);
-  }
-  return found;
-}
-
-/** Told right before something on the page changes. */
-type OnStart = () => void;
-
 export function clickElement(
   key: string,
   call: DescribedClick,
   onStart: OnStart,
 ): Promise<Output> {
   return withSession(key, { canCreate: false }, async (session) => {
-    await requireSame(session, call, [{ ref: call.ref, text: call.element }]);
+    const [element] = await requireSame(session, call, [
+      { ref: call.ref, text: call.element },
+    ]);
+    sayDoing(session, call.thought);
+    if (element) await pointAt(session, element.handle);
+    noteSignUpPress(session, call.element);
     onStart();
-    return act(session, (page) => page.getByRef(call.ref).click());
+    session.press = { element: call.element, confirms: call.confirms };
+    try {
+      return await act(session, (page) =>
+        pressWhenReady(session, page.getByRef(call.ref), {
+          clickCount: call.isDouble ? 2 : 1,
+          timeoutMs: PRESS_LIMIT_MS,
+        }),
+      );
+    } finally {
+      session.press = null;
+    }
   });
 }
 
@@ -318,8 +323,9 @@ async function pressSubmit(
 ): Promise<void> {
   const button = session.page.getByRef(ref);
   try {
-    await button.click({ timeout: SUBMIT_LIMIT_MS });
+    await pressWhenReady(session, button, { timeoutMs: SUBMIT_LIMIT_MS });
   } catch (error) {
+    if (error instanceof BrowserError) throw error;
     if (session.view !== view) return;
     const isThere = await button
       .isEnabled({ timeout: BUTTON_CHECK_MS })
@@ -376,24 +382,37 @@ export function fillFields(
       ]?.element;
     let passwordAccepted: boolean | null = null;
 
+    sayDoing(session, call.thought);
     onStart();
     if (isPrivate) session.privatePages.add(formPage);
     const watch = watchRequests(formPage, secrets);
+    if (submit) session.press = { element: submit };
     try {
       const output = await act(session, async (page) => {
-        for (const step of steps) await fillStep(page, step);
+        for (const step of steps) {
+          await pointAt(session, step.element.handle);
+          requireOwnControl(session);
+          await fillStep(page, step);
+        }
+        requireOwnControl(session);
+        if (submitRef) noteSignUp(session, call);
         const hasLeft = () => session.view !== view || page.isClosed();
         if (isPrivate) await pause(AUTO_SEND_MS);
         // Many pages send a code by themselves once its last digit is there.
         const isSent = hasLeft() || (isCodeAlone(steps) && watch.hasSent());
-        if (submitRef && !isSent) await pressSubmit(session, submitRef, view);
+        if (submitRef && !isSent) {
+          const button = elements.at(-1);
+          if (button) await pointAt(session, button.handle);
+          await pressSubmit(session, submitRef, view);
+        }
         if (!submitRef && !isSent) return;
         await pause(REACTION_MS);
         const isSettled = await watch.settle({
           quietMs: QUIET_MS,
           limitMs: ANSWER_LIMIT_MS,
-          isDone: hasLeft,
+          isDone: () => hasLeft() || hasUserControl(session),
         });
+        requireOwnControl(session);
         if (!passwordField || !isSettled || page.isClosed()) return;
         if (hasLeft()) await waitForDocument(page);
         passwordAccepted = await judgePassword({
@@ -404,10 +423,13 @@ export function fillFields(
           wasRefused: watch.wasRefused(),
         });
       });
+      const site = getSiteOfUrl(call.page);
+      if (passwordAccepted && site) session.storage.signedIn.add(site);
       return passwordAccepted === null
         ? output
         : { ...output, passwordAccepted };
     } finally {
+      session.press = null;
       watch.stop();
     }
   });

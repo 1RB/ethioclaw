@@ -61,7 +61,14 @@ export default function PrivacyPage() {
       <p>
         So that a memory can be found by its meaning, we send the text of
         memories and the message they are looked up for to Cloudflare Workers
-        AI, which turns them into numbers.
+        AI, which turns them into numbers. It also writes down what is said in
+        recordings and videos you send, and draws pictures you ask for.
+      </p>
+      <p>
+        Files you send, and files the assistant makes for you, are kept until
+        you unsend the message or delete the assistant. They are stored in our
+        database or with Cloudflare R2, and shown to the AI model when your
+        assistant reads them.
       </p>
 
       <h3>Tool Usage and Execution Logs</h3>

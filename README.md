@@ -34,7 +34,9 @@ That's it. The CLI handles the entire flow.
 
 - A [Claude API key](https://platform.claude.com), added to the project as `ANTHROPIC_API_KEY`. Until then the assistant says that it is paused. `DEPLOY.md` shows how to pay for it with the credits of a Max or Ultra plan
 
-- For memory that is found by its meaning, a free [Cloudflare](https://dash.cloudflare.com) account: add `CLOUDFLARE_ACCOUNT_ID` and a Workers AI token as `CLOUDFLARE_AI_TOKEN`. Without them memories are found by their words
+- For memory that is found by its meaning, a free [Cloudflare](https://dash.cloudflare.com) account: add `CLOUDFLARE_ACCOUNT_ID` and a Workers AI token as `CLOUDFLARE_AI_TOKEN`. Without them memories are found by their words, and recordings and drawing don't work
+
+- For files over 4 MB, a [Cloudflare R2](https://dash.cloudflare.com) bucket, see `DEPLOY.md`. Without one, small files are kept in the database
 
 ---
 
@@ -50,9 +52,10 @@ That's it. The CLI handles the entire flow.
 ### What it can do
 
 - **One conversation:** text it like a friend. Send several messages in a row, react, reply to one, edit or unsend, and correct it while it works
-- **Approvals:** sending, deleting, booking, paying and running code are held on the server until you approve the exact action. Change the text in the card first if you like (on by default; you can switch it off in Settings)
+- **Approvals:** sending, deleting, booking, paying and running code are held on the server until you approve the exact action. Tap the card or just write "yes, send it". Change the text in the card first if you like (on by default; you can switch it off in Settings)
 - **Panels:** ask for a tracker, dashboard or checklist and it appears in the conversation, kept up to date and one tap away
 - **Crew:** specialists your assistant delegates to, or that you `@mention`
+- **Files:** send it pictures, PDFs, documents, sheets, archives, voice messages and videos. It reads them, and makes files and pictures of its own, on the web and in Telegram
 - **Voice:** dictation and hands-free conversation in browsers with speech recognition
 - **Activity:** a plain-language log of everything it did
 - **Notifications:** when something needs you or a long task is done, on your phone or in Telegram (optional, see `DEPLOY.md`)

@@ -20,6 +20,7 @@ import { createCustomTools, searchMemoriesForContext } from "./tools";
 import { AddressBook } from "./tools/address-book";
 import { collectAddresses } from "./tools/collect-addresses";
 import { createBrowserTools } from "./tools/create-browser-tools";
+import { isFreeToOpen } from "./tools/is-free-to-open";
 import type { ReconstructedMessage } from "./types";
 
 export type MessageSource = "web" | "telegram" | "cron";
@@ -146,6 +147,8 @@ export async function setUpAgent({
         source: context.source,
         crew: instance.crew,
         isGuarded: context.guard !== "none",
+        canHearYes: context.source !== "cron" && context.guard !== "strict",
+        actsWithoutAsking: instance.approvalMode === "auto",
         areAppsMissing: session === null,
         hasBrowser: hasBrowser(),
       }),
@@ -174,13 +177,12 @@ export async function setUpAgent({
           context: { ...context, recordEffect },
           sessionKey: getSessionKey(instance.id, scope),
           book,
+          budget,
         })),
     });
+  const scope = context.source === "cron" ? context.runId : "chat";
   const tools = recorder.recordTools({
-    ...createAppTools(
-      context.recordEffect,
-      context.source === "cron" ? context.runId : "chat",
-    ),
+    ...createAppTools(context.recordEffect, scope),
     ...sanitizeToolResults(
       createCustomTools({
         context,
@@ -190,6 +192,14 @@ export async function setUpAgent({
         budget,
         createAppTools,
         shouldPause,
+        canFetch: async (url) =>
+          (instance.approvalMode === "auto" && context.guard === "none") ||
+          isFreeToOpen(url, {
+            instanceId: instance.id,
+            sessionKey: getSessionKey(instance.id, scope),
+            guard: context.guard,
+            book,
+          }),
         emit,
         hasCrew: instance.crew.length > 0,
       }),

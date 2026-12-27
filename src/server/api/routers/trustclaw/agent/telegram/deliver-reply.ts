@@ -7,7 +7,9 @@ import { getTurnRecords } from "../conversation/get-turn-records";
 import { getRunStatus } from "../run-status";
 import { storedContent } from "../stored-content.schema";
 import { describeReply } from "./describe-reply";
+import { getSentFiles } from "./get-sent-files";
 import { mirrorReaction } from "./mirror-reaction";
+import { sendFiles } from "./send-files";
 import { sendToTelegram } from "./send-to-telegram";
 
 interface DeliverReplyParams {
@@ -61,8 +63,10 @@ async function describe({ instanceId, replyId }: DeliverReplyParams) {
     message && emoji
       ? await mirrorReaction({ instanceId, messageId: message.id, emoji })
       : hasReacted(parts);
-  return describeReply({
+  const files = getSentFiles(parts);
+  const text = describeReply({
     id: replyId,
+    hasFiles: files.length > 0,
     status: getRunStatus(reply),
     parts,
     record: turn?.replies[0]?.record ?? null,
@@ -72,6 +76,7 @@ async function describe({ instanceId, replyId }: DeliverReplyParams) {
     reaction: emoji,
     isReactionShown: isShown === true,
   });
+  return { text, files };
 }
 
 /**
@@ -94,7 +99,9 @@ export async function deliverReply(params: DeliverReplyParams): Promise<void> {
     });
     if (count === 0) return;
     try {
-      await sendToTelegram(telegramChatId, await describe(params));
+      const { text, files } = await describe(params);
+      await sendToTelegram(telegramChatId, text);
+      await sendFiles(telegramChatId, instanceId, files);
     } catch (error) {
       await db.message.updateMany({
         where: { id: replyId, instanceId },

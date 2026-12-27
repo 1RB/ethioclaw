@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeCron } from "~/app/api/cron/trustclaw/authorize";
 import { env } from "~/env";
+import { inlineFiles } from "~/server/files/inline-files";
 import { workerClaudeInput } from "./route.schema";
 
 const CLAUDE_URL = "https://api.anthropic.com/v1/messages";
@@ -57,7 +58,7 @@ export async function POST(request: Request) {
     const answer = await fetch(CLAUDE_URL, {
       method: "POST",
       headers,
-      body,
+      body: await inlineFiles(body),
       // A reply that is stopped shouldn't be written, and paid for, to its end
       signal: request.signal,
       cache: "no-store",

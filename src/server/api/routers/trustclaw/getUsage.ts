@@ -65,7 +65,6 @@ export const getUsage = protectedProcedure
     });
 
     const dailyMap = new Map<string, DayUsage>();
-    const modelMap = new Map<string, ModelUsage>();
 
     let totalInput = 0;
     let totalOutput = 0;

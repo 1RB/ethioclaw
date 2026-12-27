@@ -4,11 +4,24 @@ import type {
   StoredToolPart,
 } from "../trustclaw/agent/stored-content.schema";
 import { getImageUrl } from "./get-image-url";
+import { getFileUrl } from "./get-file-url";
 import type { ThreadPart, ThreadToolPart } from "./thread-message";
 
-/** The thread itself shows what these returned: connect buttons and crew work. */
-const SHOWN_OUTPUTS = new Set(["COMPOSIO_MANAGE_CONNECTIONS", "delegate"]);
+/**
+ * The thread itself shows what these returned: connect buttons, crew work and
+ * the page to take over.
+ */
+const SHOWN_OUTPUTS = new Set([
+  "COMPOSIO_MANAGE_CONNECTIONS",
+  "delegate",
+  "browser_hand_over",
+]);
 const OWN_READS = new Set(["memory_search", "panel_list"]);
+
+/** Whatever tool gave them a file or picture, the thread shows it. */
+function isSentFile(output: StoredToolPart["output"]): boolean {
+  return output.sent === true && typeof output.fileId === "string";
+}
 
 function isRead({ toolName, input, output, effect }: StoredToolPart): boolean {
   if (effect) return effect === "read";
@@ -27,6 +40,7 @@ export function toThreadToolPart(
   const { toolCallId, toolName, state, input, output, effect } = part;
   const isTrimmed =
     trimReads &&
+    !isSentFile(output) &&
     state === "output-available" &&
     !SHOWN_OUTPUTS.has(toolName) &&
     isRead(part);
@@ -35,7 +49,8 @@ export function toThreadToolPart(
     toolCallId,
     toolName,
     state,
-    input,
+    // What is in the file can be long, and the file itself has it.
+    input: toolName === "create_file" ? { name: input.name ?? "" } : input,
     output: isTrimmed ? null : output,
     ...(effect && { effect }),
     isTrimmed,
@@ -63,6 +78,20 @@ export function toThreadParts(
         return part;
       case "audio":
         return { type: "audio" };
+      case "file": {
+        const { fileId, name, mediaType, size, width, height } = part;
+        return {
+          type: "file",
+          fileId,
+          name,
+          mediaType,
+          size,
+          url: getFileUrl(fileId),
+          width: width ?? null,
+          height: height ?? null,
+          isVoice: part.isVoice ?? false,
+        };
+      }
       case "dynamic-tool":
         return toThreadToolPart(part, { trimReads: true });
     }

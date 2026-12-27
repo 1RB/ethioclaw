@@ -176,7 +176,11 @@ export async function runTurn({
       );
       return;
     }
-    const context = await loadTurnContext({ ...instance, instanceId }, turn);
+    const context = await loadTurnContext(
+      { ...instance, instanceId },
+      turn,
+      budget,
+    );
     const { model, system, tools, messages } = await setUpAgent({
       instance,
       // Without the apps it can still talk, plan and remember.

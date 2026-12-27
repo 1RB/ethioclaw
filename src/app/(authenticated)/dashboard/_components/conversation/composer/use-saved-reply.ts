@@ -10,6 +10,7 @@ const savedTarget = z.object({
   messageId: z.string(),
   bubbleKey: z.string(),
   approvalId: z.string().optional(),
+  fileId: z.string().optional(),
 });
 
 interface SavedReply {

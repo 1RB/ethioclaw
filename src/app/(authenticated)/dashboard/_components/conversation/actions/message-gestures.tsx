@@ -21,6 +21,8 @@ interface MessageGesturesProps {
   bubbleKey: string;
   /** The card this belongs to, if it is one. */
   approvalId?: string;
+  /** The first of the files it shows, if the assistant sent them. */
+  fileId?: string;
   /** Goes on the box around the bubble, which is what decides its width. */
   className?: string;
   children: ReactNode;
@@ -42,6 +44,7 @@ export function MessageGestures({
   message,
   bubbleKey,
   approvalId,
+  fileId,
   className,
   children,
 }: MessageGesturesProps) {
@@ -50,7 +53,7 @@ export function MessageGestures({
   const react = useReact();
   const isClosed = useDailyLimit() !== null;
 
-  const target = { messageId: message.id, bubbleKey, approvalId };
+  const target = { messageId: message.id, bubbleKey, approvalId, fileId };
   const handlersRef = useRef<MessageGestureHandlers>(null);
   handlersRef.current = {
     onHold: message.unsent ? null : () => openMenu(target, "touch"),

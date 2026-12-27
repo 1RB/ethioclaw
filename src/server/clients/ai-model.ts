@@ -7,13 +7,17 @@ import { env } from "~/env";
 import { getUsedModel } from "~/server/api/routers/trustclaw/allowed-models.schema";
 import type { AiBudget } from "~/server/api/routers/trustclaw/ai-limit/ai-budget";
 import { meterCalls } from "~/server/api/routers/trustclaw/ai-limit/meter-calls";
+import { inlineFiles } from "~/server/files/inline-files";
 import { leaveOutPhotos } from "./leave-out-photos";
 import { validToolInputs } from "./valid-tool-inputs";
 
 /** Vercel refuses requests over 4.5 MB. */
 const MAX_BODY_BYTES = 4_300_000;
 
-/** The worker has no key: its calls go through the app, which adds it. */
+/**
+ * The worker has no key: its calls go through the app, which adds it. The app also
+ * puts in the files that a request only names.
+ */
 const anthropicProvider =
   env.IS_WORKER === "true"
     ? createAnthropic({
@@ -28,7 +32,17 @@ const anthropicProvider =
                 : init?.body,
           }),
       })
-    : createAnthropic({ apiKey: env.ANTHROPIC_API_KEY });
+    : createAnthropic({
+        apiKey: env.ANTHROPIC_API_KEY,
+        fetch: async (url, init) =>
+          fetch(url, {
+            ...init,
+            body:
+              typeof init?.body === "string"
+                ? await inlineFiles(init.body)
+                : init?.body,
+          }),
+      });
 
 /** So that one answer can't use up a day. It includes what the model thinks. */
 const MAX_OUTPUT_TOKENS = 16_000;

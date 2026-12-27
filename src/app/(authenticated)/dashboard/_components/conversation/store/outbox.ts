@@ -42,7 +42,6 @@ export class Outbox {
       .map(
         ({ isFailed, ...entry }): OutboxEntry => ({
           ...entry,
-          images: [],
           hasLeft: true,
           needsEdit: false,
           state: isFailed ? "failed" : "queued",
@@ -61,7 +60,7 @@ export class Outbox {
     const entry: OutboxEntry = {
       id,
       text: message.text,
-      images: message.images ?? [],
+      files: message.files ?? [],
       quote: message.quote,
       excerpt,
       action: message.action,
@@ -143,20 +142,12 @@ export class Outbox {
     void this.pump();
   }
 
-  /** Whether closing the page would lose something. */
-  hasUnsavedImages(): boolean {
-    return this.entries.some(
-      ({ images, state }) => images.length > 0 && state !== "accepted",
-    );
-  }
-
   private key(id: string): string {
     return `outbox:${this.options.instanceId}:${id}`;
   }
 
   private save(entry: OutboxEntry): void {
-    if (entry.images.length === 0)
-      writeLocal(this.key(entry.id), toStored(entry));
+    writeLocal(this.key(entry.id), toStored(entry));
   }
 
   private update(id: string, change: Partial<OutboxEntry>): void {

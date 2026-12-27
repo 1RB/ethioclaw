@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { UserRound } from "lucide-react";
 import type { RouterOutputs } from "~/clients/trpc";
 import { AgentMark } from "~/components/core/agent-mark";
+import { getFileKind } from "../files/get-file-kind";
 import { formatHitDate } from "./format-hit-date";
 import { markMatches } from "./mark-matches";
 
@@ -17,6 +18,9 @@ interface SearchHitProps {
 export function SearchHit({ hit, query, isCurrent, onPick }: SearchHitProps) {
   const ref = useRef<HTMLButtonElement>(null);
   const isMine = hit.role === "user";
+  const FileIcon =
+    hit.fileType !== null &&
+    getFileKind({ name: hit.snippet, mediaType: hit.fileType }).icon;
 
   // The keys can lead to one that is further down
   useEffect(() => {
@@ -47,6 +51,12 @@ export function SearchHit({ hit, query, isCurrent, onPick }: SearchHitProps) {
           </span>
         </span>
         <span className="text-muted-foreground text-row line-clamp-2 break-words">
+          {FileIcon && (
+            <FileIcon
+              aria-hidden
+              className="mr-1.5 inline size-4 align-[-2px]"
+            />
+          )}
           {markMatches(hit.snippet, query).map(({ text, start, isMatch }) =>
             isMatch ? (
               <mark

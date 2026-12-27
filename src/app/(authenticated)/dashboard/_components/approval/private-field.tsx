@@ -14,7 +14,7 @@ interface PrivateFieldProps {
 
 /** Nothing typed here is kept in the page, in a draft or with the request. */
 export function PrivateField({
-  input: { label, kind, autofill, picker, options },
+  input: { label, kind, autofill, picker, options, codeFrom },
   site,
   value,
   isSaved,
@@ -67,6 +67,12 @@ export function PrivateField({
           className={className}
           onChange={(event) => onChange(event.target.value)}
         />
+      )}
+      {codeFrom && (
+        <p className="text-muted-foreground text-detail mt-1.5 text-pretty break-words">
+          I found a code from {codeFrom}. Type it here only if it was meant for
+          this site.
+        </p>
       )}
     </div>
   );

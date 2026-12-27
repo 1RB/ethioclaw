@@ -23,6 +23,7 @@ export function describeEditedCall(
 ): string {
   // A form has no verb and object to read off. The card names its site
   if (slugs.join() === "browser_fill") return "Fill in the form";
+  if (slugs.join() === "browser_type") return "Type on the page";
   const calls = getCallArguments(input);
   const titles =
     calls.length === slugs.length

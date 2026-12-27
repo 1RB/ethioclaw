@@ -3,6 +3,7 @@ import type { StoredPart } from "../stored-content.schema";
 import { getRunStatus, type RunStatus } from "../run-status";
 import type { ReconstructedMessage } from "../types";
 import type { ContextRow } from "./load-context-rows";
+import { toHistoryInput } from "./to-history-input";
 import { toHistoryOutput, type Approvals } from "./to-history-output";
 
 type AssistantMessage = Extract<ReconstructedMessage, { role: "assistant" }>;
@@ -64,7 +65,8 @@ export function toAssistantMessages(
       );
     }
     if (part.type !== "dynamic-tool") continue;
-    const { toolCallId, toolName, input } = part;
+    const { toolCallId, toolName } = part;
+    const input = toHistoryInput(part);
     content.push({ type: "tool-call", toolCallId, toolName, input });
     results.push({
       type: "tool-result",

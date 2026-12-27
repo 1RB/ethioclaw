@@ -25,6 +25,16 @@ export const env = createEnv({
       .optional(),
     CLOUDFLARE_AI_TOKEN: z.string().optional(),
 
+    // Cloudflare R2, for files over 4 MB (optional - without these, small files are
+    // kept in the database). Never on the worker, which asks this app
+    R2_ACCOUNT_ID: z
+      .string()
+      .regex(/^[0-9a-f]{32}$/, "Use the account ID, 32 letters and digits")
+      .optional(),
+    R2_ACCESS_KEY_ID: z.string().optional(),
+    R2_SECRET_ACCESS_KEY: z.string().optional(),
+    R2_BUCKET: z.string().optional(),
+
     // What model calls may cost in a day (UTC), in estimated US dollars
     AI_DAILY_LIMIT_PER_USER_USD: z.coerce
       .number()
@@ -93,6 +103,13 @@ export const env = createEnv({
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
     CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID,
     CLOUDFLARE_AI_TOKEN: process.env.CLOUDFLARE_AI_TOKEN,
+    // On Cloudflare it is usually the same account.
+    R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID?.trim()
+      ? process.env.R2_ACCOUNT_ID
+      : process.env.CLOUDFLARE_ACCOUNT_ID,
+    R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
+    R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
+    R2_BUCKET: process.env.R2_BUCKET,
     AI_DAILY_LIMIT_PER_USER_USD: process.env.AI_DAILY_LIMIT_PER_USER_USD,
     AI_DAILY_LIMIT_NEW_USER_USD: process.env.AI_DAILY_LIMIT_NEW_USER_USD,
     AI_DAILY_LIMIT_TOTAL_USD: process.env.AI_DAILY_LIMIT_TOTAL_USD,

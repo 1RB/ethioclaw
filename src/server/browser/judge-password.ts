@@ -6,7 +6,7 @@ import { getPrivateKind } from "./get-private-kind";
 const CHECK_MS = 3_000;
 
 /** Whether the page has a field for a password, but not one for a code. */
-async function asksForPassword(page: Page): Promise<boolean> {
+export async function asksForPassword(page: Page): Promise<boolean> {
   const fields = await page
     .locator("input[type=password]:visible")
     .evaluateAll((all) =>

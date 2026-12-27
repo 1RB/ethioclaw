@@ -123,6 +123,7 @@ export async function runScheduled({
       messages: await loadScheduledContext(
         { ...instance, instanceId },
         { replyId, prompt },
+        budget,
       ),
       query: prompt,
       shouldPause,

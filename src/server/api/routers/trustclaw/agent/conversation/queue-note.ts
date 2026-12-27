@@ -16,6 +16,11 @@ export interface QueueNoteParams {
   reason: NoteReason;
   /** Raises the guard of the turn. It never lowers it. */
   guard: MessageGuard;
+  /**
+   * The running reply that deals with it already. The note then only records it,
+   * and waits for an answer again if that reply is cut short.
+   */
+  takenBy?: string;
 }
 
 function getNoteId(reason: NoteReason): string {
@@ -66,7 +71,7 @@ async function findWaitingEdit(
  */
 export async function queueNote(
   tx: Tx,
-  { instanceId, turnId, reason, guard }: QueueNoteParams,
+  { instanceId, turnId, reason, guard, takenBy }: QueueNoteParams,
 ): Promise<{ id: string; isNew: boolean }> {
   if (reason.type === "edited") {
     const waitingId = await findWaitingEdit(tx, instanceId, reason.messageId);
@@ -88,8 +93,14 @@ export async function queueNote(
     contextNote: JSON.stringify(reason),
     ...(turnId !== null && { turnId }),
     guard,
-    needsReply: true,
+    needsReply: takenBy === undefined,
   });
+  if (isNew && takenBy !== undefined) {
+    await tx.message.update({
+      where: { id },
+      data: { answeredById: takenBy },
+    });
+  }
   if (!isNew && reason.type === "keep_going") {
     // A stop before its reply began set it aside. This asks for it again.
     await tx.message.updateMany({

@@ -1,4 +1,3 @@
-import type { OutgoingImage } from "~/server/api/routers/conversation/send-message.schema";
 import type {
   ReactionEmoji,
   ThreadMessage,
@@ -23,8 +22,6 @@ export interface ItemSources {
   /** Messages that a reply has started on, which their rows may not say yet. */
   answeredBy: Map<string, string>;
   entries: OutboxEntry[];
-  /** Pictures sent from here, so they aren't loaded again under another address. */
-  localImages: Map<string, ThreadPart[]>;
   isOnline: boolean;
   getReactions: (id: string) => Record<string, ReactionDelivery> | undefined;
 }
@@ -71,15 +68,6 @@ function toDelivery(entry: OutboxEntry, isOnline: boolean): Delivery {
     return isOnline ? "sending" : "offline";
   }
   return entry.state;
-}
-
-export function toImageParts(images: OutgoingImage[]): ThreadPart[] {
-  return images.map(({ data, width, height }) => ({
-    type: "image",
-    url: data,
-    width,
-    height,
-  }));
 }
 
 /**
@@ -158,12 +146,11 @@ export class ItemBuilder {
     const shown = sources.shownParts.get(id);
     const answeredById =
       message.answeredById ?? sources.answeredBy.get(id) ?? null;
-    const images = sources.localImages.get(id);
     const reactionDelivery = sources.getReactions(id) ?? NO_REACTIONS;
 
     return this.remember(
       id,
-      [row, live, patch, shown, answeredById, images, reactionDelivery],
+      [row, live, patch, shown, answeredById, reactionDelivery],
       cache,
       () => {
         const isRunning = message.runStatus === "running";
@@ -175,10 +162,7 @@ export class ItemBuilder {
         const waiting = message.waiting && answeredById === null;
         return {
           ...message,
-          parts:
-            images && !message.unsent
-              ? [...images, ...parts.filter(({ type }) => type !== "image")]
-              : parts,
+          parts,
           answeredById,
           waiting,
           ...(patch !== "hidden" && patch),
@@ -196,7 +180,7 @@ export class ItemBuilder {
     { isOnline, rows }: ItemSources,
     cache: typeof this.cache,
   ): ThreadItem {
-    const { id, text, quote, excerpt } = entry;
+    const { id, text, files, quote, excerpt } = entry;
     const delivery = toDelivery(entry, isOnline);
     // Only its place counts. A clock that runs behind must not put it higher up.
     const at = Math.max(entry.typedAt, earliest);
@@ -205,10 +189,7 @@ export class ItemBuilder {
       ...BLANK,
       id,
       role: "user",
-      parts: [
-        ...toImageParts(entry.images),
-        ...(text ? [{ type: "text" as const, text }] : []),
-      ],
+      parts: [...(text ? [{ type: "text" as const, text }] : []), ...files],
       createdAt: new Date(at),
       updatedAt: new Date(at),
       waiting: true,

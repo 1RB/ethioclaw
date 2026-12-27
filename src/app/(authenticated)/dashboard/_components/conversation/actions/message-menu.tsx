@@ -74,7 +74,7 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
   const isClosed = useDailyLimit() !== null;
   const actions = getMenuActions(message, target, input, new Date(), isClosed);
   const canReact = canReactTo(message);
-  const { messageId, bubbleKey, approvalId } = target;
+  const { messageId, bubbleKey, approvalId, fileId } = target;
 
   const place = useCallback(() => {
     const [overlay, content, list] = [
@@ -85,7 +85,7 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
     if (!overlay || !content || !list) return;
     const bar = barRef.current;
     const lifted = bubbleRef.current;
-    const live = findBubble({ messageId, bubbleKey, approvalId });
+    const live = findBubble({ messageId, bubbleKey, approvalId, fileId });
     const area = getArea(overlay);
     const { origin } = getOpenedFrom();
     const anchor =
@@ -166,7 +166,7 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
       "--travel",
       `${Math.max(-MAX_TRAVEL, Math.min(travel, MAX_TRAVEL))}px`,
     );
-  }, [messageId, bubbleKey, approvalId]);
+  }, [messageId, bubbleKey, approvalId, fileId]);
 
   // Everything is measured and set before the first paint.
   useLayoutEffect(() => {
@@ -179,7 +179,7 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
 
   // The keyboard closes under the menu, the window turns, or the bubble grows.
   useEffect(() => {
-    const live = findBubble({ messageId, bubbleKey, approvalId });
+    const live = findBubble({ messageId, bubbleKey, approvalId, fileId });
     const observer = new ResizeObserver(place);
     if (live) observer.observe(live);
     if (listRef.current) observer.observe(listRef.current);
@@ -196,17 +196,17 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
       window.removeEventListener("resize", place);
       document.removeEventListener("scroll", place, true);
     };
-  }, [place, messageId, bubbleKey, approvalId]);
+  }, [place, messageId, bubbleKey, approvalId, fileId]);
 
   // The lifted copy stands in for the bubble, which mustn't show through it.
   useEffect(() => {
     if (!isTouch) return;
-    const live = findBubble({ messageId, bubbleKey, approvalId });
+    const live = findBubble({ messageId, bubbleKey, approvalId, fileId });
     live?.style.setProperty("visibility", "hidden");
     return () => {
       live?.style.removeProperty("visibility");
     };
-  }, [isTouch, messageId, bubbleKey, approvalId]);
+  }, [isTouch, messageId, bubbleKey, approvalId, fileId]);
 
   /**
    * Takes the menu away inside the event itself, focus trap included, so that

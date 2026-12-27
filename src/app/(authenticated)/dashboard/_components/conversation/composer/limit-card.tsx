@@ -18,12 +18,12 @@ interface LimitCardProps {
   limit: ReachedLimit;
   /** Words wait in the field that this stands in for. */
   hasDraft: boolean;
-  /** Photos too, which only this page has. */
-  hasPhotos: boolean;
+  /** With a file that isn't uploaded yet, which only this page has. */
+  isUploading: boolean;
 }
 
 /** In place of the message field, from when the day's limit is reached until it starts again. */
-export function LimitCard({ limit, hasDraft, hasPhotos }: LimitCardProps) {
+export function LimitCard({ limit, hasDraft, isUploading }: LimitCardProps) {
   const left = useTimeLeft(limit.startsAgainAt);
 
   return (
@@ -46,8 +46,8 @@ export function LimitCard({ limit, hasDraft, hasPhotos }: LimitCardProps) {
         It starts again {limit.startsAgain}.
       </p>
       <p className="text-muted-foreground text-detail mt-1.5 text-balance">
-        {hasPhotos
-          ? "Leave this page open to keep your draft and its photos. "
+        {isUploading
+          ? "Leave this page open until your files are uploaded. "
           : hasDraft && "Your draft is kept. "}
         {limit.reached === "user" &&
           limit.goesUpOn &&

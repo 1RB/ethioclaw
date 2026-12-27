@@ -1,5 +1,6 @@
 import { zodSchema } from "ai";
 import type { ToolExecutionOptions, ToolSet } from "ai";
+import { env } from "~/env";
 import {
   describeClick,
   describeFill,
@@ -8,43 +9,38 @@ import {
 } from "~/server/browser/browser-actions";
 import {
   clickInput,
-  describedClick,
-  describedFill,
   fillInput,
   followInput,
+  handOverInput,
+  historyInput,
   lookInput,
   openInput,
+  tabsInput,
+  uploadInput,
   type BrowserCall,
+  type HandOverInput,
+  type HistoryInput,
+  type TabsInput,
   type TypedSecret,
+  type UploadInput,
 } from "~/server/browser/browser-call.schema";
-import { BrowserError } from "~/server/browser/browser-error";
+import { handOver } from "~/server/browser/hand-over";
+import { keepStillSoon } from "~/server/browser/keep-still";
+import { goThroughHistory, switchTabs } from "~/server/browser/move-around";
 import { runBrowserCall } from "~/server/browser/run-browser-call";
+import { getScope, holdView } from "~/server/browser/session-store";
+import { describeUpload } from "~/server/browser/upload-file";
 import { findSavedLogin } from "~/server/saved-logins/find-saved-login";
-import { noteSignIn } from "~/server/saved-logins/note-sign-in";
 import { resolveSecrets } from "~/server/saved-logins/resolve-secrets";
+import type { AiBudget } from "../../ai-limit/ai-budget";
 import type { GateContext } from "../approvals/gate-context";
-import { gateTools, type GateToolsParams } from "../approvals/gate-tools";
+import { toPlainRecordSafe } from "../context/build-context";
 import type { AddressBook } from "./address-book";
+import { createGatedBrowser } from "./browser/create-gated-browser";
+import { createPictureShelf } from "./browser/create-picture-shelf";
+import { createScreenTools } from "./browser/create-screen-tools";
+import { orFailure } from "./browser/or-failure";
 import { isFreeToOpen } from "./is-free-to-open";
-
-async function orFailure<T>(
-  work: () => Promise<T>,
-): Promise<T | { successful: false; error: string }> {
-  try {
-    return await work();
-  } catch (error) {
-    if (!(error instanceof BrowserError)) {
-      console.error("[browser] a call failed:", error);
-    }
-    return {
-      successful: false,
-      error:
-        error instanceof BrowserError
-          ? error.message
-          : "The browser didn't answer.",
-    };
-  }
-}
 
 /** Tells the model that they saved a login for the site, but not its password. */
 async function withSavedLogin(
@@ -65,71 +61,67 @@ interface BrowserToolsParams {
   /** Stored with an approval, so that it runs where its page is open. */
   sessionKey: string;
   book: AddressBook;
+  budget: AiBudget;
 }
 
 /**
- * The browser on the worker. Looking at pages is free. Clicks and forms go
- * through the same gate as every app, described in the page's own words.
+ * The browser on the worker. Looking at pages is free. Whatever can change
+ * something goes through the same gate as every app, described in the page's own
+ * words.
  */
 export function createBrowserTools({
   context,
   sessionKey,
   book,
+  budget,
 }: BrowserToolsParams): ToolSet {
-  const { instanceId, guard, recordEffect } = context;
+  const { instanceId, guard, recordEffect, replyId, source } = context;
+  const shelf = createPictureShelf(sessionKey);
   const run = async (call: BrowserCall, secrets?: TypedSecret[]) => {
     const { output } = await runBrowserCall(sessionKey, call, secrets);
     return withSavedLogin(instanceId, output);
   };
-
-  const gated: GateToolsParams = {
-    composioSessionId: sessionKey,
+  const { gated, browser_ask } = createGatedBrowser({
     context,
-    tools: {
-      browser_open: {
-        inputSchema: zodSchema(openInput),
-        execute: (input: unknown) =>
-          run({ toolName: "browser_open", input: openInput.parse(input) }),
-      },
-      browser_click: {
-        inputSchema: zodSchema(clickInput),
-        execute: (input: unknown) =>
-          run({
-            toolName: "browser_click",
-            input: describedClick.parse(input),
-          }),
-      },
-      browser_fill: {
-        inputSchema: zodSchema(fillInput),
-        execute: async (input: unknown) => {
-          const form = describedFill.parse(input);
-          const secrets = await resolveSecrets(instanceId, form);
-          const output = await run(
-            { toolName: "browser_fill", input: form },
-            secrets ?? [],
-          );
-          return noteSignIn(instanceId, {
-            form,
-            typed: [],
-            shouldRemember: false,
-            output,
-          });
-        },
-      },
-    },
-  };
-  const { browser_open, browser_click, browser_fill } = gateTools(gated);
-  // For what only the user can type. Auto mode can't answer for them.
-  const { browser_fill: browser_ask } = gateTools({
-    ...gated,
-    context: { ...context, guard: guard === "none" ? "ask" : guard },
+    sessionKey,
+    budget,
+    run,
   });
+
+  const finish = (toolCallId: string, output: Record<string, unknown>) => {
+    keepStillSoon(sessionKey, replyId);
+    return shelf.put(toolCallId, output);
+  };
+  const look = async (
+    { toolCallId }: ToolExecutionOptions,
+    work: () => Promise<Record<string, unknown>>,
+  ) => {
+    recordEffect(toolCallId, "read");
+    return finish(toolCallId, { ...(await orFailure(work)) });
+  };
+  const ask = async (
+    toolName: string,
+    options: ToolExecutionOptions,
+    describe: () => Promise<Record<string, unknown> & { view: string }>,
+    tool = gated[toolName],
+  ) => {
+    const described = await orFailure(describe);
+    if ("error" in described) {
+      recordEffect(options.toolCallId, "read");
+      return { ...described };
+    }
+    const output = toPlainRecordSafe(await tool?.execute?.(described, options));
+    if (output.status === "approval_required") {
+      holdView(sessionKey, described.view);
+    }
+    return finish(options.toolCallId, output);
+  };
 
   const open = async (
     url: string,
     options: ToolExecutionOptions,
     text?: string,
-  ): Promise<unknown> => {
+  ) => {
     const isFree = await isFreeToOpen(url, {
       instanceId,
       sessionKey,
@@ -139,16 +131,21 @@ export function createBrowserTools({
     });
     if (!isFree) {
       const thought = `${text ? `Follow the ${text} to` : "Open"} ${new URL(url).host}`;
-      return browser_open?.execute?.({ url, thought }, options);
+      const input = { url, thought };
+      return finish(
+        options.toolCallId,
+        toPlainRecordSafe(await gated.browser_open?.execute?.(input, options)),
+      );
     }
-    recordEffect(options.toolCallId, "read");
-    return run({ toolName: "browser_open", input: { url } });
+    return look(options, () =>
+      run({ toolName: "browser_open", input: { url } }),
+    );
   };
 
   return {
     browser_open: {
       description:
-        "Open a web page and read it. Returns an outline whose elements have refs such as e12",
+        "Open a web page and read it. Returns an outline whose elements have refs such as e12. An address of a file downloads it",
       inputSchema: zodSchema(openInput),
       execute: ({ url }: { url: string }, options) => open(url, options),
     },
@@ -156,12 +153,10 @@ export function createBrowserTools({
       description:
         "Read the open page again, or the next part of a long one with `from`",
       inputSchema: zodSchema(lookInput),
-      execute: ({ from }: { from?: number }, { toolCallId }) => {
-        recordEffect(toolCallId, "read");
-        return orFailure(async () =>
+      execute: ({ from }: { from?: number }, options) =>
+        look(options, async () =>
           withSavedLogin(instanceId, await lookAtPage(sessionKey, from)),
-        );
-      },
+        ),
     },
     browser_follow: {
       description: "Go where a link on the open page leads, and read that page",
@@ -175,41 +170,72 @@ export function createBrowserTools({
         return open(link.url, options, link.text);
       },
     },
+    browser_history: {
+      description: "Go back to the page before, or forward again, and read it",
+      inputSchema: zodSchema(historyInput),
+      execute: (input: HistoryInput, options) =>
+        look(options, () => goThroughHistory(sessionKey, input)),
+    },
+    browser_tabs: {
+      description:
+        "List the open tabs. With `show` go to one and read it, with `close` close one",
+      inputSchema: zodSchema(tabsInput),
+      execute: (input: TabsInput, options) =>
+        look(options, () => switchTabs(sessionKey, input)),
+    },
     browser_click: {
       description:
         "Press a button or another element on the open page that isn't a plain link. May need the user's approval",
       inputSchema: zodSchema(clickInput),
-      execute: async (input: typeof clickInput._type, options) => {
-        const described = await orFailure(() =>
-          describeClick(sessionKey, input),
-        );
-        if ("error" in described) {
-          recordEffect(options.toolCallId, "read");
-          return described;
-        }
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- passthrough of the gate's untyped result
-        return browser_click?.execute?.(described, options);
-      },
+      execute: (input: typeof clickInput._type, options) =>
+        ask("browser_click", options, () => describeClick(sessionKey, input)),
     },
     browser_fill: {
       description:
-        "Fill in fields on the open page, and press the button that sends them with `submitRef`. Do a whole form in one call. May need the user's approval. For a password, card or code, leave `value` out: the user types it on a private card, or their saved login is used. Give `submitRef` along with a password, or it can't be saved",
+        "Fill in fields on the open page, and press the button that sends them with `submitRef`. Do a whole form in one call. May need the user's approval. For a password, card or code, leave `value` out: the user types it on a private card, or their saved login is used. For a new account, `makePassword` makes and saves one. Give `submitRef` along with a password, or it can't be saved",
       inputSchema: zodSchema(fillInput),
       execute: async (input: typeof fillInput._type, options) => {
         const described = await orFailure(() =>
-          describeFill(sessionKey, input),
+          describeFill(sessionKey, input, (code) => book.getSenders(code)),
         );
         if ("error" in described) {
           recordEffect(options.toolCallId, "read");
           return described;
         }
         const canRun = (await resolveSecrets(instanceId, described)) !== null;
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- passthrough of the gate's untyped result
-        return (canRun ? browser_fill : browser_ask)?.execute?.(
-          described,
+        return ask(
+          "browser_fill",
           options,
+          () => Promise.resolve(described),
+          canRun ? gated.browser_fill : browser_ask,
         );
       },
+    },
+    browser_upload: {
+      description:
+        "Put a stored file into a file field of the open page. May need the user's approval",
+      inputSchema: zodSchema(uploadInput),
+      execute: (input: UploadInput, options) =>
+        ask("browser_upload", options, () => describeUpload(sessionKey, input)),
+    },
+    ...createScreenTools({ context, sessionKey, shelf, look, ask }),
+    browser_hand_over: {
+      description:
+        "Ask the user to do something on the open page themselves, such as a captcha or a two-step code. They see the page live and take over. Then end your reply with one sentence that says what to do",
+      inputSchema: zodSchema(handOverInput),
+      execute: ({ reason }: HandOverInput, options) =>
+        look(options, async () => {
+          await handOver(sessionKey, reason);
+          return {
+            handedOver: true,
+            session: getScope(sessionKey),
+            reason,
+            message:
+              source === "web"
+                ? "The card in the conversation shows the page with a button to take over. Say in one sentence what to do there. Don't touch that page until they say they are done."
+                : `They can do it in the app: ${env.NEXT_PUBLIC_APP_URL}/dashboard. Say in one sentence what to do and give them this link. Don't touch that page until they say they are done.`,
+          };
+        }),
     },
   };
 }

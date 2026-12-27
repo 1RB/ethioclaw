@@ -4,6 +4,7 @@ import {
   type ThreadToolPart,
 } from "~/server/api/routers/conversation/thread-message";
 import type { BubbleTarget, ComposerUi, ThreadItem } from "../contract";
+import { getTargetFiles } from "../files/get-target-files";
 import { canReplyTo } from "./can-respond";
 import { getBubbleText } from "./get-bubble-text";
 
@@ -12,6 +13,7 @@ export type MenuAction =
   | "resend"
   | "reply"
   | "copy"
+  | "download"
   | "edit"
   | "text"
   | "request"
@@ -27,6 +29,7 @@ const HIDDEN_TOOLS: ThreadToolPart["toolName"][] = [
   "acknowledge",
   "react",
   "withdraw_request",
+  "approve_request",
 ];
 
 /** Text only, and never one that was already taken back. */
@@ -55,7 +58,9 @@ export function getMenuActions(
 
   const isMine = message.role === "user";
   const hasText =
-    !target.approvalId && getBubbleText(message, target).trim() !== "";
+    !target.approvalId &&
+    !target.fileId &&
+    getBubbleText(message, target).trim() !== "";
   const { delivery } = message;
   const isUnsaved = delivery !== null && delivery !== "sent";
   const didWork = message.parts.some(
@@ -71,6 +76,8 @@ export function getMenuActions(
     ],
     ["reply", !isClosed && canReplyTo(message)],
     ["copy", hasText],
+    // Several are saved one by one, from where they are shown large
+    ["download", getTargetFiles(message, target).length === 1],
     ["edit", !isClosed && canEdit(message, now)],
     // A mouse selects text in place.
     ["text", hasText && input === "touch"],

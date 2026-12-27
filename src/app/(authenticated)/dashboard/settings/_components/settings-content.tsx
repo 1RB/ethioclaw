@@ -8,6 +8,7 @@ import { ConnectedApps } from "./connected-apps";
 import { KnownFacts } from "./known-facts";
 import { LogOutRow } from "./log-out-row";
 import { SavedLoginsSettings } from "./saved-logins-settings";
+import { SignedInSites } from "./signed-in-sites";
 import { TelegramSettings } from "./telegram-settings";
 import { TimezoneSettings } from "./timezone-settings";
 
@@ -33,6 +34,9 @@ export function SettingsContent({
         <ConnectedApps />
         <ErrorBoundary>
           <SavedLoginsSettings />
+        </ErrorBoundary>
+        <ErrorBoundary>
+          <SignedInSites />
         </ErrorBoundary>
         <DoorLink href="/dashboard/crew">Crew, to hand work to</DoorLink>
       </DoorSection>

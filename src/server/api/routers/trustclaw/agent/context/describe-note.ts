@@ -46,10 +46,10 @@ export function describeNote(reason: NoteReason, facts: NoteFacts): string {
     case "approval_decided":
       return lines(
         [
-          "They decided what was waiting on a card:",
+          "They decided on a card. The requests that were made with it now:",
           ...requests.map(({ title, status }) => `- ${title}: ${status}`),
         ],
-        "Carry on with what is left of their request. Don't repeat anything that was done or skipped. If nothing is left and it went through, call acknowledge with ✅. If something failed, say so.",
+        "Carry on with what is left of their request. Don't repeat anything that was done or skipped, and leave what still waits on its card without mentioning it. If nothing is left and it went through, call acknowledge with ✅. If something failed, say so.",
       );
     case "keep_going":
       return lines(

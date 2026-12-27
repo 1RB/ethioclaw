@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { formatSchedule } from "~/app/(authenticated)/dashboard/automations/_components/format-schedule";
 import { getToolFailure } from "../../../assistant/get-tool-failure";
+import { approveRequestOutput } from "../tools/approve-request.schema";
 import { describeAppChange } from "./describe-app-change";
 
 export interface CallOutcome {
@@ -26,6 +27,25 @@ const batchOutput = z.object({
 });
 
 const text = z.string().min(1);
+
+/** What a typed yes ran, in the words of its cards. */
+function describeApproved(output: Record<string, unknown> | null) {
+  if (output === null) {
+    const text = "What they said yes to may have gone through";
+    return [{ kind: "uncertain" as const, text }];
+  }
+  const requests = approveRequestOutput.safeParse(output).data?.requests ?? [];
+  return requests.flatMap(({ state, title, message }): CallOutcome[] =>
+    state === "not_done"
+      ? []
+      : [
+          {
+            kind: state,
+            text: state === "done" ? title : `${title}: ${message}`,
+          },
+        ],
+  );
+}
 
 function describeSchedule(
   input: Record<string, unknown>,
@@ -90,6 +110,7 @@ export function getCallOutcomes(
   input: Record<string, unknown>,
   output: Record<string, unknown> | null,
 ): CallOutcome[] {
+  if (toolName === "approve_request") return describeApproved(output);
   const own = describeOwnChange(toolName, input, output !== null);
   if (own !== null) {
     if (output === null) return [{ kind: "uncertain", text: own }];

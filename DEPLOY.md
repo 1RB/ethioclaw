@@ -121,6 +121,30 @@ node -e 'const j=require("crypto").generateKeyPairSync("ec",{namedCurve:"P-256"}
 
 Keep the same keys from then on. New ones end every existing subscription. On iPhone and iPad, notifications only work once the app is on the Home Screen.
 
+## If You Want Larger Files
+
+Without this, files are kept in the database: up to 4 MB each and 50 MB per person. With a Cloudflare R2 bucket it is 50 MB each and 2 GB per person. Files that are in the database already stay there and keep working.
+
+1. In the Cloudflare dashboard open R2 Object Storage, and create a bucket such as `ethioclaw-files`. Leave public access off.
+2. On the R2 page, under "Manage API tokens", create an API token with the permission "Object Read & Write", and apply it to this bucket only. Copy the Access Key ID and the Secret Access Key. They are shown once.
+3. In the bucket's Settings, under CORS policy, add this with the address of your app. Browsers send files straight to the bucket, and without the rule they can't:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://your-app.vercel.app"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["Content-Type"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+4. Add `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` to your environment variables on Vercel, and `R2_ACCOUNT_ID` if the bucket is in another account than `CLOUDFLARE_ACCOUNT_ID`. Then redeploy: which address a page may send files to is fixed when the app is built.
+
+The origin has to match exactly, without a slash at the end. Add one for each address people use. The keys never go on the worker, which asks the app for an address for each file. If you turn R2 off again, files in the bucket can't be opened until it is back.
+
 ## If You Want Password Resets
 
 Without these, "Forgot password?" is hidden, and someone who forgets theirs is locked out.

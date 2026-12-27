@@ -1,5 +1,6 @@
 import {
   Copy,
+  Download,
   History,
   ListChecks,
   type LucideIcon,
@@ -21,6 +22,7 @@ const ITEMS: Record<MenuAction, { label: string; icon: LucideIcon }> = {
   resend: { label: "Send again", icon: RotateCw },
   reply: { label: "Reply", icon: Reply },
   copy: { label: "Copy", icon: Copy },
+  download: { label: "Download", icon: Download },
   edit: { label: "Edit", icon: Pencil },
   text: { label: "Select text", icon: TextSelect },
   request: { label: "Show full request", icon: ScrollText },

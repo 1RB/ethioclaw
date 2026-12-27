@@ -27,10 +27,11 @@ export type ChatAnswer =
 
 /** The message itself says that it wasn't sent. These say why. */
 const REFUSALS: Record<number, string> = {
+  400: "Something in that message is gone, such as a file or what it replies to.",
   413: "That message is too long.",
 };
 
-/** How long to wait for an answer to begin. Photos on slow mobile data need more. */
+/** How long to wait for an answer to begin. Long texts on slow mobile data need more. */
 const LIMIT_MS = 15_000;
 const UPLOAD_CHARS_PER_MS = 20;
 
@@ -38,8 +39,10 @@ const UPLOAD_CHARS_PER_MS = 20;
 export class ChatApi {
   constructor(private readonly instanceId: string) {}
 
-  send({ id, text, images, quote, action }: OutboxEntry): Promise<ChatAnswer> {
-    return this.post({ message: { id, text, images, quote, action } });
+  send(entry: OutboxEntry): Promise<ChatAnswer> {
+    const { id, text, quote, action } = entry;
+    const files = entry.files.map(({ fileId }) => fileId);
+    return this.post({ message: { id, text, files, quote, action } });
   }
 
   /** Asks for waiting messages to be answered. */

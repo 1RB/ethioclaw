@@ -1,5 +1,6 @@
 import type { MessageGuard } from "~/generated/prisma/client";
 import { wasLinked } from "~/server/browser/session-store";
+import { isSigningUpAt } from "~/server/browser/sign-up";
 import type { AddressBook } from "./address-book";
 import { wasWritten } from "./was-written";
 
@@ -14,6 +15,8 @@ const TRUSTED = [
 /** Going to these can be the whole action, as with "Cancel my booking". */
 const CHANGE_WORD =
   /^(accept|activate|approve|cancel|confirm|deactivate|decline|delete|log-?out|opt-?out|pay|reject|remove|revoke|sign-?out|unsubscribe|verify)(?![a-z])/i;
+/** What the email after a sign-up asks for. */
+const SIGN_UP_STEP = /^(activate|confirm|verify)(?![a-z])/i;
 /** More are a headline that begins with such a word. */
 const MAX_ACTION_WORDS = 4;
 
@@ -28,6 +31,17 @@ function leadsToChange({ pathname, searchParams }: URL): boolean {
     ...searchParams.keys(),
     ...searchParams.values(),
   ].some(isAction);
+}
+
+/** Whether it only ends the sign-up that is under way, as its email asks to. */
+function endsSignUp(url: URL): boolean {
+  return [
+    ...url.pathname.split("/"),
+    ...url.searchParams.keys(),
+    ...url.searchParams.values(),
+  ]
+    .filter(isAction)
+    .every((word) => SIGN_UP_STEP.test(word));
 }
 
 interface FreeToOpenParams {
@@ -53,6 +67,15 @@ export async function isFreeToOpen(
   if (guard !== "none") return false;
   const url = new URL(address);
   if (TRUSTED.some((pattern) => pattern.test(url.href))) return true;
+  // The user asked for the account, and the link came from their own app.
+  if (
+    !text &&
+    book.has(url.href) &&
+    isSigningUpAt(sessionKey, url) &&
+    endsSignUp(url)
+  ) {
+    return true;
+  }
   // The name in quotes, without the kind before it or the place after it.
   const name = /"([^"]*)"/.exec(text)?.[1] ?? "";
   if (isAction(name) || leadsToChange(url)) return false;

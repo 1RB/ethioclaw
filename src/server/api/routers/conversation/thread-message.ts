@@ -33,6 +33,22 @@ const imagePart = z.object({
   height: z.number().nullable(),
 });
 
+/** Get it at `url`, which opens pictures, PDFs, sound and video in place. */
+export const threadFilePart = z.object({
+  type: z.literal("file"),
+  fileId: z.string(),
+  name: z.string(),
+  mediaType: z.string(),
+  size: z.number(),
+  url: z.string(),
+  /** Of pictures, and null if they aren't known. */
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+  /** A voice message they recorded. */
+  isVoice: z.boolean(),
+});
+export type ThreadFilePart = z.infer<typeof threadFilePart>;
+
 /** Only older messages have these. The recording itself isn't sent. */
 const audioPart = z.object({ type: z.literal("audio") });
 
@@ -66,6 +82,7 @@ export const threadPart = z.discriminatedUnion("type", [
   textPart,
   imagePart,
   audioPart,
+  threadFilePart,
   threadToolPart,
   connectCardPart,
 ]);

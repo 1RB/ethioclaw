@@ -1,6 +1,6 @@
 import { cn } from "~/lib/utils";
 
-interface BubbleShape {
+export interface BubbleShape {
   side: "me" | "them";
   joinsAbove: boolean;
   joinsBelow: boolean;

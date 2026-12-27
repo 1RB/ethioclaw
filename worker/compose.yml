@@ -55,7 +55,9 @@ services:
     security_opt: ["seccomp=./browser/seccomp.json", "no-new-privileges"]
     cap_drop: [ALL]
     shm_size: 512m
-    mem_limit: 1500m
+    # Downloads go here first, so that no page can fill up the server's disk.
+    tmpfs: ["/tmp:size=512m,mode=1777"]
+    mem_limit: 2g
     pids_limit: 600
     init: true
     restart: unless-stopped

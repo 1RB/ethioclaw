@@ -5,6 +5,8 @@ import { useCanBeNotified } from "../../notifications/use-can-be-notified";
 import { NotifyPrompt } from "../../notifications/notify-prompt";
 import type { LiveRun } from "../contract";
 import { noteDots, noteDotsGone } from "../message/dots-size";
+import { useConversation } from "../store/use-conversation";
+import { isUsingBrowser } from "./is-using-browser";
 
 const LONG_MS = 20_000;
 const DOT_CYCLE_MS = 1_500;
@@ -12,6 +14,9 @@ const DOT_CYCLE_MS = 1_500;
 /** Three dots, and what is being done. It turns into the first bubble of the reply. */
 export function WorkingBubble({ run }: { run: LiveRun }) {
   const canBeNotified = useCanBeNotified();
+  // The card of the browser says it, and shows it
+  const isOnCard = useConversation(isUsingBrowser);
+  const label = isOnCard ? null : run.label;
   const [isLong, setIsLong] = useState(false);
 
   useEffect(() => {
@@ -47,13 +52,13 @@ export function WorkingBubble({ run }: { run: LiveRun }) {
             />
           ))}
         </span>
-        {run.label && (
+        {label && (
           <span
             aria-hidden
-            key={run.label}
+            key={label}
             className="text-row min-w-0 truncate transition-opacity duration-150 starting:opacity-0"
           >
-            {run.label}
+            {label}
           </span>
         )}
       </div>

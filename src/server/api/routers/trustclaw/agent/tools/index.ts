@@ -4,8 +4,10 @@ import type { WireEvent } from "../../../conversation/wire";
 import type { GateContext } from "../approvals/gate-context";
 import type { RunRecorder } from "../run-recorder";
 import { createAcknowledgeTool } from "./acknowledge";
+import { createApproveRequestTool } from "./approve-request";
 import { createBriefPublishTool } from "./brief-publish";
 import { createDelegateTool } from "./delegate";
+import { createFileTools } from "./files/create-file-tools";
 import { guardOwnTools } from "./guard-own-tools";
 import { createMemorySaveTool } from "./memory-save";
 import { createMemorySearchTool } from "./memory-search";
@@ -26,6 +28,8 @@ interface CustomToolsParams {
   /** Approval-gated app tools that report what they do to the given recorder. */
   createAppTools: (recordEffect: GateContext["recordEffect"]) => ToolSet;
   shouldPause: () => Promise<boolean>;
+  /** Whether opening an address can't carry private data out. */
+  canFetch: (url: string) => Promise<boolean>;
   emit?: (event: WireEvent) => void;
   hasCrew: boolean;
 }
@@ -42,12 +46,19 @@ export function createCustomTools({
   budget,
   createAppTools,
   shouldPause,
+  canFetch,
   emit,
   hasCrew,
 }: CustomToolsParams): ToolSet {
   const { instanceId, source } = context;
   const isStrict = context.guard === "strict";
   const memorySearch = createMemorySearchTool(instanceId, budget);
+  const files = createFileTools({
+    instanceId,
+    budget,
+    timezone: userTimezone,
+    canFetch,
+  });
 
   return guardOwnTools(
     {
@@ -55,6 +66,7 @@ export function createCustomTools({
         memory_save: createMemorySaveTool(instanceId, budget),
       }),
       memory_search: memorySearch,
+      ...files.all,
       schedule: createScheduleTool(instanceId, userTimezone, {
         isListOnly: isStrict,
       }),
@@ -63,6 +75,11 @@ export function createCustomTools({
       suggest_action: createSuggestActionTool(instanceId),
       brief_publish: createBriefPublishTool(instanceId),
       withdraw_request: createWithdrawRequestTool(instanceId),
+      // Nobody says yes to a scheduled run, or in words of their own by tapping.
+      ...(source !== "cron" &&
+        !isStrict && {
+          approve_request: createApproveRequestTool({ context, budget }),
+        }),
       // A scheduled run has no message to react to, and has to report.
       ...(source !== "cron" && { acknowledge: createAcknowledgeTool() }),
       ...(emit && { react: createReactTool({ context, emit }) }),
@@ -76,7 +93,7 @@ export function createCustomTools({
           createTools: (recordEffect) => ({
             ...createAppTools(recordEffect),
             ...guardOwnTools(
-              { memory_search: memorySearch },
+              { memory_search: memorySearch, ...files.quiet },
               { shouldSkip: context.shouldSkip, recordEffect },
             ),
           }),

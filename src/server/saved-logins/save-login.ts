@@ -23,6 +23,8 @@ export async function saveLogin({
     update: {
       password: sealed,
       isRejected: false,
+      madeAt: null,
+      previous: null,
       ...(username && { username }),
     },
   });

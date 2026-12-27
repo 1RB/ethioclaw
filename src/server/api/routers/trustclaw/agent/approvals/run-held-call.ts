@@ -13,6 +13,8 @@ interface HeldCall {
   input: Record<string, unknown>;
   slugs: string[];
   composioSessionId: string;
+  /** The reply that asked for it. */
+  messageId: string | null;
   /** For the browser. They are in no stored input. */
   secrets?: TypedSecret[];
 }
@@ -29,6 +31,7 @@ export async function runHeldCall({
   input,
   slugs,
   composioSessionId,
+  messageId,
   secrets,
 }: HeldCall): Promise<HeldCallRun> {
   const forBrowser = browserCall.safeParse({ toolName, input });
@@ -36,7 +39,7 @@ export async function runHeldCall({
     const { output, isUncertain } = await runApprovedBrowserCall(
       composioSessionId,
       forBrowser.data,
-      secrets,
+      { secrets, messageId },
     );
     return { output: toPlainRecordSafe(deepSanitize(output)), isUncertain };
   }

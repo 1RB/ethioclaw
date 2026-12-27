@@ -1,3 +1,7 @@
+import {
+  RUN_VERSION,
+  type WorkerRunInput,
+} from "~/app/api/worker/run/route.schema";
 import { callWorker, hasWorker } from "~/server/worker/call-worker";
 import { claimConversation } from "./claim-conversation";
 import { startRun } from "./start-run";
@@ -19,7 +23,7 @@ function runHere(instanceId: string, runId: string): DispatchedRun {
 }
 
 /**
- * Takes the run back from a worker that didn't answer. It may have begun all the
+ * Takes the run back from a worker that didn't answer or has another version. It may have begun all the
  * same, which a reply with the run's id shows, and then the run stays there.
  * Otherwise another id shuts it out, since a run checks its id before each turn.
  */
@@ -50,7 +54,11 @@ export async function dispatchRun(
 
   const { response } = await callWorker({
     path: "/api/worker/run",
-    body: { instanceId, runId },
+    body: {
+      instanceId,
+      runId,
+      version: RUN_VERSION,
+    } satisfies WorkerRunInput,
     timeoutMs: ANSWER_LIMIT_MS,
   });
   if (response?.ok && response.body) {

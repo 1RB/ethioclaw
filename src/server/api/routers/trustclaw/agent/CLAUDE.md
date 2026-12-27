@@ -47,8 +47,16 @@ A message is a database row before anyone hears that it arrived. A run belongs t
 | A connect card's request goes on once, only from the newest card for its app and within an hour | `routers/toolkits/continue-after-connect.ts` |
 | Every model comes from `resolveModel(modelId, budget)`, so every call counts | `~/server/clients/ai-model.ts` |
 | Reactions never approve anything | `conversation/does-reaction-start-turn.ts` |
+| A yes runs one stored request, whether tapped or typed: `decideRequest` with its hash, then `runDecided`. Nothing else sets an approval to executing | `approvals/decide-request.ts`, `run-decided.ts` |
+| A typed yes counts only in a message they wrote in this turn, for a card they had seen before it, and only if a separate model call that sees nothing but those words and the cards agrees. Anything unclear or broken is a no | `approvals/find-agreeable.ts`, `check-agreement.ts` |
+| A corrected request can use the yes of the same message only if it replaces a card they saw, and every change, also of what it presses, is one they asked for | `approvals/describe-changes.ts` |
+| A waiting card holds up nothing. The assistant goes on after each one that ran, also while others wait | `approvals/continue-after-approvals.ts` |
 
 `guard` is `none`, `ask` (changes are held for approval even in auto mode) or `strict` (also no memories, schedules or other lasting changes of its own). A tapped suggestion and a panel's refresh are `strict`, since an email may have shaped them.
+
+Everything new that lets the assistant act has to hold its changes with `gateTools`. A message that the user didn't write themselves, such as a tap or something forwarded, needs a `contextNote`, or its words could approve something.
+
+After a typed yes the running reply goes on by itself. The note that would start another one is stored as answered by it (`continuedBy`), and waits again if that reply is cut short.
 
 ## Daily limit
 
@@ -91,6 +99,12 @@ agent/
 The stored greeting is introduced by an app note, so that its example doesn't read as the user's own to-dos. A `connect_card` is shown to the model as a line of text and never as a tool call: it has no tool for it.
 
 Never tell the model something the rows don't say: an interrupted call is "may have happened", not "failed".
+
+### Files
+
+A message stores `{type: "file", fileId, name, mediaType, size}`, never bytes. `context/load-file-views.ts` decides what the model sees: files of the messages it answers, the latest pictures (10, of the last 8 messages), and documents of the last 2 messages. Older ones are named in a line with their `fileId`, and `read_file` opens them. A voice message (`isVoice`) counts as their own words, everything else in a file is untrusted data.
+
+A picture or PDF stands in the request as an address at `stored-file.invalid` (`src/server/files/file-reference.ts`). `inlineFiles` puts the bytes in right before the request goes to Claude, in `ai-model.ts` and in `/api/worker/claude`, so the worker's calls stay small. Never put bytes into messages or tool results.
 
 ## 3-Layer Context Management
 
@@ -157,15 +171,37 @@ When real LLM usage is available (from `result.usage` after `streamText()`), tho
 - **acknowledge**: End with a reaction instead of text
 - **react**: Put any one emoji on a message of theirs and go on. It is stored at once and sent as a `saved` event. Both go through `set-assistant-reaction.ts`, and `telegram/mirror-reaction.ts` shows them on the message in Telegram, which has only some emoji. A scheduled run has neither
 - **withdraw_request**: Take back a card before asking with a corrected one
+- **approve_request**: Do what waits on a card because their message says yes to it. The model only names the cards (`tools/approve-request.ts`). Something private that is still missing has to be typed on the card. Scheduled runs, crew members and `strict` turns don't have it
 - **schedule**: Create/list/delete cron jobs (see `../../../app/api/cron/trustclaw/CLAUDE.md`). On a host that checks once a day, `create` returns `created: false` with the real time until the user accepted it (`acceptsDailyCheck`)
+
+### File tools (`tools/files/`)
+
+| Tool           | What it does                                                                                                                                                     |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read_file`    | Reads a stored file in parts (`from`, `nextFrom`), or one in an archive (`entry`). Pictures and PDF pages come along for the model only, through `toModelOutput` |
+| `list_files`   | What was shared or made, the newest first                                                                                                                        |
+| `attach_file`  | Hands a stored file to an app tool. It returns what that tool takes as its file argument                                                                         |
+| `create_file`  | docx from markdown, xlsx from rows, pdf from HTML (only with a worker), any text as it is                                                                        |
+| `create_image` | Draws with Workers AI, up to 20 a day                                                                                                                            |
+| `send_file`    | Shows a stored file, or one from an address that passes `isFreeToOpen`                                                                                           |
+
+A crew member has only the first three. Anything whose output has `sent: true` and a `fileId` is shown in the thread and sent to Telegram, whichever tool it is, so `browser_screenshot` can do the same. Their effect is "read": they reach nobody but the user.
 
 ### Browser tools (on the worker only)
 `tools/create-browser-tools.ts`, over `~/server/browser/`. They are there when `BROWSER_WS_URL` is set.
 - **browser_open**, **browser_look**, **browser_follow**: reads. An address the model made up could carry data out, so `tools/is-free-to-open.ts` lets through only what the user wrote, what stood on a page, what an app returned, and a few search engines. Links such as "Cancel booking" and everything in a guarded turn go through the gate
+- **browser_screenshot**, **browser_scroll**, **browser_hover**, **browser_history**, **browser_tabs**: reads too. Pictures never go into an output, which is stored: they wait in the session and reach the model once, through `toModelOutput` (`tools/browser/create-picture-shelf.ts`). `take-picture.ts` covers whatever the user typed. With `send` a screenshot is saved as a file and has `sent: true`
+- **browser_click_at**, **browser_drag**, **browser_type**, **browser_key**, **browser_upload**: changes, for what has no ref. The stored input says what is at that place (`describe-point.ts`, `describe-focus.ts`) and how far the page was scrolled, and it runs only if that is still so. A new line in what is typed presses Enter, and the card says so
+- **browser_hand_over**: asks the user to take over, always for a captcha. `person-check.ts` refuses to press one, also by its place. While they have the browser every call here fails with a note, and one that is under way stops before its next touch: call `requireOwnControl(session)` before each one. They get the page only then (`session.finishing`), and what they typed is hidden afterwards (`user-typing.ts`)
 - **browser_click**, **browser_fill**: changes, through the same gate as every app. The stored input has the page's address and the elements in the page's own words, and it runs only in the same document (`view`) and if they are still the same. A password, a card, a code or anything the model leaves the value out for is a private field: the user types it on the card, it goes with `decideApproval` straight to the browser and is never stored with the request. `hide-secrets.ts` takes it out of what a model gets later in that session (outline, address, title, errors), and `hide-field-values.ts` empties the fields of a page it was typed on. Never log or store `secrets`, and never return them to a model. The page can lie: a field's site comes from its frame (`describe-element.ts`), never from a script in it, and is checked again right before typing. `type-privately.ts` sets the value on that one element, since keys go wherever the focus is. On the card only the values can be changed (`get-browser-card.ts`, `apply-edits.ts`)
+- Once they approved a click or a form on a site, more of them there run without asking, in that browser session and for an hour at most (`~/server/browser/is-covered-by-site.ts`, for every tool that changes something on a page). What pays, deletes, moves money or reaches other people always asks, judged from the page's own words (`judge-press.ts`), and so does anything unclear, a file, a frame of another site and a `strict` turn
 - A password they chose to save is encrypted for exactly one site (`~/server/saved-logins/`). `judge-password.ts` says whether the site took it, or nothing if that isn't clear. Only one that was taken is saved, a saved one that was refused isn't tried again, and it never goes into a "new password" field or into a frame inside of another site. A form that lacks something only they can type is held in auto mode too
+- A question of the page itself ("Really remove it?") gets a Cancel and is told in `dialogs`. Only a click with `sayOk` answers OK, and only to exactly that question, which is on its card and always asks
+- `makePassword` is for signing the user up: made on the server, saved before the site gets it (`keep-made-password.ts`), and copied by the user in Settings. A code or link counts as free only if an app returned it in this run while a sign-up on that site is under way (`sign-up.ts`), and a code only if that site sent it (`is-sent-by-site.ts`). For any other they type it on the card, which names the sender (`codeFrom`)
+- A page whose request waits on a card keeps its tab (`holdView`), up to three. A download becomes a stored file and comes back in `downloads`, and one that is too large is stopped on the way (`limit-downloads.ts`)
+- The live view is `GET /api/browser/live`, lines of JSON as in `live/live-event.schema.ts`. The app passes on what `/api/worker/browser` streams. `shared-screen.ts` starts the picture again for each document, since Chromium can go on sending the one before
 - The conversation, a scheduled run and each task of a crew member have a browser session of their own. Its key is stored as the approval's `composioSessionId`
-- An approved call runs on the worker (`/api/worker/browser`), where the page is open for 20 minutes
+- An approved call runs on the worker (`/api/worker/browser`), where the page is open for 20 minutes. It leaves a new still on the message
 
 ### Composio tools (dynamic)
 Created per-session via `createComposioClient(apiKey).create(orgId).tools()`. These provide integrations with external services (Gmail, Slack, GitHub, etc.) based on the user's connected accounts.
@@ -178,8 +214,9 @@ Built by `system-prompt.ts`. Sections:
 1. Soul prompt (personality/values - default or user-customized)
 2. Identity + user prompts (null for new assistants; written by `trustclaw.updateIdentity`)
 3. Custom tools description
-4. Messaging guidelines
-5. Session continuity note (only when compaction summary exists)
+4. Approvals, for their setting: in auto mode it acts and then says what it did, in ask mode it does everything else first
+5. Messaging guidelines
+6. Session continuity note (only when compaction summary exists)
 
 The time and the memories that match go into the newest message (`context/describe-moment.ts`), so that the prompt and the history stay the same from one request to the next and can be cached.
 

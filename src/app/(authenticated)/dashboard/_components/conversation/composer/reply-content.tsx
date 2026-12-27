@@ -1,8 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import type { BubbleTarget } from "../contract";
 import { getBubbleText } from "../actions/get-bubble-text";
+import { describeFiles } from "../files/describe-files";
+import { FileThumb } from "../files/file-thumb";
+import { getTargetFiles } from "../files/get-target-files";
+import { isPicture } from "../files/shown-file";
 import { getBubbleClass } from "../message/bubble-shape";
 import { useConversation } from "../store/use-conversation";
 import { stripMarkdown } from "../voice/to-speech";
@@ -19,23 +22,26 @@ interface ReplyContentProps {
 
 /** The message being answered, in the colours and the shape it has in the thread. */
 export function ReplyContent({ target, isMine, isShort }: ReplyContentProps) {
-  const { messageId, approvalId } = target;
+  const { messageId, approvalId, fileId } = target;
   const card = useConversation(({ cards }) =>
     approvalId ? cards[approvalId] : undefined,
   );
   const message = useConversation(({ messages }) =>
     messages.find(({ id }) => id === messageId),
   );
-  const images =
-    message?.parts.flatMap((part) => (part.type === "image" ? [part] : [])) ??
-    [];
-  const [image] = images;
+  // What the assistant sent has its own bubble, beside those with its words
+  const files =
+    message && (isMine || fileId) ? getTargetFiles(message, target) : [];
+  const pictures = files.filter(isPicture);
+  const [picture] = pictures;
+  const [file] = files;
   const text =
     card?.title ??
-    stripMarkdown(message ? getBubbleText(message, target) : "")
+    stripMarkdown(message && !fileId ? getBubbleText(message, target) : "")
       .trim()
       .slice(0, MAX_CHARS);
-  const showsImage = image && !isShort;
+  const showsPicture = picture && !isShort;
+  const showsFile = file && !picture && !isShort;
 
   return (
     <span
@@ -49,33 +55,34 @@ export function ReplyContent({ target, isMine, isShort }: ReplyContentProps) {
         approvalId && "bg-popover border-border border",
       )}
     >
-      {showsImage && (
+      {showsPicture && (
         <span className="relative mt-1 mb-1.5 flex w-fit items-end gap-2">
-          <Image
-            src={image.url}
-            alt=""
-            width={96}
-            height={96}
-            unoptimized
-            className="size-24 rounded-[0.875rem] object-cover"
-          />
-          {images.length > 1 && (
-            <span className="text-detail opacity-75">+{images.length - 1}</span>
+          <FileThumb file={picture} className="size-24 rounded-[0.875rem]" />
+          {files.length > 1 && (
+            <span className="text-detail opacity-75">+{files.length - 1}</span>
           )}
         </span>
       )}
-      {(text || !showsImage) && (
+      {showsFile && (
+        <span className="-ml-1.5 flex items-center gap-2.5 py-0.5">
+          <FileThumb file={file} className="size-9 rounded-[0.6875rem]" />
+          <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
+            {describeFiles(files)}
+          </span>
+        </span>
+      )}
+      {(text || (!showsPicture && !showsFile)) && (
         <span
           className={cn(
             "[overflow-wrap:anywhere]",
             isShort
               ? "line-clamp-1"
-              : showsImage
+              : files.length > 0
                 ? "line-clamp-2 whitespace-pre-line"
                 : "line-clamp-4 whitespace-pre-line",
           )}
         >
-          {text || "Photo"}
+          {text || describeFiles(files) || "Message"}
         </span>
       )}
     </span>

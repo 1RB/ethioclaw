@@ -1,6 +1,7 @@
 import { db } from "~/server/clients/db";
 import { AiBudget } from "../../ai-limit/ai-budget";
 import { CONTEXT_WINDOW } from "../context/context-window";
+import { loadVoiceTexts } from "../context/load-voice-texts";
 import { loadContextFacts } from "../context/load-context-facts";
 import { loadContextRows } from "../context/load-context-rows";
 import { toModelMessages } from "../context/to-model-messages";
@@ -95,7 +96,9 @@ export async function runPostRunTasks(
         limit: LOAD_LIMIT,
       })
     ).map((row) => ({ row, parts: storedContent.parse(row.content) }));
-    const facts = await loadContextFacts(instanceId, rows, new Set());
+    // Only named, since a summary can't look at them.
+    const files = await loadVoiceTexts(instanceId, rows);
+    const facts = await loadContextFacts(instanceId, rows, new Set(), files);
     const entries = rows.map((row) => ({
       createdAt: row.row.createdAt,
       messages: toModelMessages([row], facts),

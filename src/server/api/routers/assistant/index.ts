@@ -18,6 +18,7 @@ import { getActivity } from "./getActivity";
 import { listChanges } from "./listChanges";
 import { listSavedLogins } from "./listSavedLogins";
 import { deleteSavedLogin } from "./deleteSavedLogin";
+import { getMadePassword } from "./getMadePassword";
 
 export const assistantRouter = router({
   getOverview,
@@ -39,4 +40,5 @@ export const assistantRouter = router({
   listChanges,
   listSavedLogins,
   deleteSavedLogin,
+  getMadePassword,
 });

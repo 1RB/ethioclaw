@@ -35,6 +35,12 @@ const MODEL_PRICES: Record<AllowedModel, ModelPrices> = {
 /** Cloudflare's price for bge-m3, above what is free each day. */
 export const EMBEDDING_PRICE = 0.0118;
 
+/** Cloudflare's price for a minute of speech, in millionths of a dollar. */
+export const TRANSCRIPT_PRICE = 513;
+
+/** And for a picture of 1024 pixels: four tiles and eight steps. */
+export const DRAWING_PRICE = 1_056;
+
 export function getModelPrice(
   modelId: AllowedModel,
   promptTokens: number,

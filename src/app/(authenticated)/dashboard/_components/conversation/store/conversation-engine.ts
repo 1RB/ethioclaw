@@ -22,12 +22,7 @@ import { applyChunk, type LiveReply } from "./apply-chunk";
 import { ChatApi, type ChatAnswer } from "./chat-api";
 import { conversationStore, EMPTY_CONVERSATION } from "./conversation-store";
 import { getExcerpt } from "./get-excerpt";
-import {
-  getSavedReaction,
-  ItemBuilder,
-  toImageParts,
-  type Patch,
-} from "./item-builder";
+import { getSavedReaction, ItemBuilder, type Patch } from "./item-builder";
 import { isThreadVeiled } from "./is-thread-veiled";
 import { useComposerUi } from "./use-composer-ui";
 import { getLostReason, LOGGED_OUT_KEY, type LostReason } from "./lost-session";
@@ -114,7 +109,6 @@ export class ConversationEngine {
   private readonly patches = new Map<string, Patch>();
   private readonly shownParts = new Map<string, ThreadPart[]>();
   private readonly answeredBy = new Map<string, string>();
-  private readonly localImages = new Map<string, ThreadPart[]>();
   private cards: Record<string, CardState> = {};
 
   private since: string | null = null;
@@ -179,15 +173,11 @@ export class ConversationEngine {
     const handleStorage = ({ key }: StorageEvent) => {
       if (key === LOGGED_OUT_KEY) this.lose("logged_out");
     };
-    const handleUnload = (event: BeforeUnloadEvent) => {
-      if (this.outbox.hasUnsavedImages()) event.preventDefault();
-    };
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("focus", wake);
     window.addEventListener("online", wake);
     window.addEventListener("pageshow", wake);
     window.addEventListener("offline", handleOffline);
-    window.addEventListener("beforeunload", handleUnload);
     window.addEventListener("storage", handleStorage);
 
     this.outbox.load();
@@ -202,7 +192,6 @@ export class ConversationEngine {
       window.removeEventListener("online", wake);
       window.removeEventListener("pageshow", wake);
       window.removeEventListener("offline", handleOffline);
-      window.removeEventListener("beforeunload", handleUnload);
       window.removeEventListener("storage", handleStorage);
     };
   }
@@ -233,7 +222,6 @@ export class ConversationEngine {
       shownParts: this.shownParts,
       answeredBy: this.answeredBy,
       entries: this.outbox.entries,
-      localImages: this.localImages,
       isOnline: navigator.onLine,
       getReactions: (id) => this.reactions.getDelivery(id),
     });
@@ -546,9 +534,6 @@ export class ConversationEngine {
     if (this.outbox.get(id) || this.rows.has(id)) return id;
     // One with an id was written before, so it is simply there
     if (!message.id) markFresh(id);
-    if (message.images?.length) {
-      this.localImages.set(id, toImageParts(message.images));
-    }
     this.outbox.add(
       id,
       message,
@@ -560,7 +545,7 @@ export class ConversationEngine {
   private getQuoteExcerpt(quote: NonNullable<OutgoingMessage["quote"]>) {
     if (quote.approvalId) return this.cards[quote.approvalId]?.title;
     const message = this.rows.get(quote.id);
-    return message && getExcerpt(message, quote.bubbleKey);
+    return message && getExcerpt(message, quote);
   }
 
   /** An answer that comes after the end starts nothing any more. */
@@ -896,7 +881,7 @@ export class ConversationEngine {
       );
       if (showCard) {
         showInfoToast(
-          "A reaction doesn't approve it. Use the button on the card.",
+          "A reaction doesn't approve it. Use the card, or write yes.",
           { isAtTop: true },
         );
         void this.jumpTo({

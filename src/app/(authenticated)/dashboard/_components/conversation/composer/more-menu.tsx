@@ -5,11 +5,13 @@ import {
   AudioLines,
   Camera,
   ChevronRight,
+  File,
   Image as ImageIcon,
   Settings,
   Sunrise,
 } from "lucide-react";
 import type { RouterOutputs } from "~/clients/trpc";
+import { cn } from "~/lib/utils";
 import { SETTINGS_PATH, TODAY_PATH, type DoorPath } from "../../shell/screens";
 import { useShell } from "../../shell/shell-context";
 
@@ -18,7 +20,7 @@ const DOORS = [
   { path: SETTINGS_PATH, label: "Settings", icon: Settings },
 ] as const;
 
-export type MoreAction = "photos" | "camera" | "talk" | "mention";
+export type MoreAction = "photos" | "camera" | "files" | "talk" | "mention";
 
 interface MoreMenuProps {
   pinned: RouterOutputs["assistant"]["listPanels"];
@@ -37,6 +39,7 @@ export function MoreMenu({ pinned, canTalk, onPick, onLeave }: MoreMenuProps) {
   const tools = [
     { action: "photos", label: "Photos", icon: ImageIcon },
     { action: "camera", label: "Camera", icon: Camera },
+    { action: "files", label: "Files", icon: File },
     ...(canTalk
       ? [{ action: "talk", label: "Talk", icon: AudioLines } as const]
       : []),
@@ -55,7 +58,12 @@ export function MoreMenu({ pinned, canTalk, onPick, onLeave }: MoreMenuProps) {
             key={action}
             type="button"
             onClick={() => onPick(action)}
-            className={`press bg-muted hover:bg-accent focus-visible:ring-ring text-detail rounded-panel flex h-16 flex-1 basis-14 flex-col items-center justify-center gap-1.5 outline-none focus-visible:ring-2 ${action === "camera" ? "pointer-fine:hidden" : ""}`}
+            className={cn(
+              "press bg-muted hover:bg-accent focus-visible:ring-ring text-detail rounded-panel flex h-16 flex-1 basis-14 flex-col items-center justify-center gap-1.5 outline-none focus-visible:ring-2",
+              // All five of them make two rows, of three and two
+              canTalk && "pointer-coarse:basis-[30%]",
+              action === "camera" && "pointer-fine:hidden",
+            )}
           >
             <Icon aria-hidden className="size-5.5" />
             {label}

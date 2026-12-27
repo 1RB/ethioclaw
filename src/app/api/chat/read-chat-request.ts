@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   chatRequest,
   MAX_MESSAGE_CHARS,
+  MAX_MESSAGE_FILES,
   MAX_MESSAGE_IMAGES,
   outdatedChatRequest,
   RELOAD_TO_SEND,
@@ -11,6 +12,7 @@ const oversized = z.object({
   message: z.union([
     z.object({ text: z.string().min(MAX_MESSAGE_CHARS + 1) }),
     z.object({ images: z.array(z.unknown()).min(MAX_MESSAGE_IMAGES + 1) }),
+    z.object({ files: z.array(z.unknown()).min(MAX_MESSAGE_FILES + 1) }),
   ]),
 });
 

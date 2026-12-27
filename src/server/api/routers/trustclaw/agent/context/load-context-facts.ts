@@ -8,6 +8,7 @@ import {
   type NoteReason,
 } from "../conversation/note-reason.schema";
 import { storedContent } from "../stored-content.schema";
+import type { FileViews } from "./load-file-views";
 import { describeNote } from "./describe-note";
 import { describeRequestState } from "./describe-request-state";
 import { getBubbleText } from "./get-bubble-text";
@@ -48,6 +49,7 @@ export async function loadContextFacts(
   instanceId: string,
   rows: ParsedRow[],
   openIds: Set<string>,
+  files: FileViews,
 ): Promise<ContextFacts> {
   const declinedIds = new Set(
     rows.flatMap(({ row, parts }) =>
@@ -150,6 +152,7 @@ export async function loadContextFacts(
   return {
     approvals: new Map(approvals.map((approval) => [approval.id, approval])),
     leftOutIds,
+    files,
     correctedIds: new Set(
       notes.flatMap(({ reason }) =>
         reason.type === "edited" ? [reason.messageId] : [],

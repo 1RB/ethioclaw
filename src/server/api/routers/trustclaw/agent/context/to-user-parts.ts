@@ -1,6 +1,7 @@
 import type { StoredPart } from "../stored-content.schema";
 import type { UserContentPart } from "../types";
 import { appNote, escapeAppNote } from "./app-note";
+import { describeFile } from "./describe-file";
 import type { ContextRow } from "./load-context-rows";
 import type { Approvals } from "./to-history-output";
 import { describeRequestState } from "./describe-request-state";
@@ -17,6 +18,8 @@ export interface UserRowFacts {
    * check would end the replies after it too.
    */
   leftOutIds: Set<string>;
+  /** What is shown of files, by their id. The others are only named. */
+  files: Map<string, UserContentPart[]>;
 }
 
 function describeQuote(
@@ -60,6 +63,12 @@ export function toUserParts(
           : [{ type: "image", image: part.image }];
       case "audio":
         return [{ type: "text", text: "[Voice message]" }];
+      case "file":
+        return (
+          facts.files.get(part.fileId) ?? [
+            { type: "text", text: describeFile(part) },
+          ]
+        );
       case "dynamic-tool":
       case "connect_card":
         return [];

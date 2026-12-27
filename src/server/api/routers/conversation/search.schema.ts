@@ -13,6 +13,8 @@ export const searchOutput = z.object({
       messageId: z.string(),
       role: z.enum(["user", "assistant"]),
       snippet: z.string(),
+      /** Set if it was found by the name of a file, which `snippet` is then. */
+      fileType: z.string().nullable(),
       at: z.date(),
     }),
   ),

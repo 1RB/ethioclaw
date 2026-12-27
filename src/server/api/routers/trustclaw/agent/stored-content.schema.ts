@@ -29,6 +29,21 @@ export const storedAudioPart = z.object({
   audio: z.string(),
 });
 
+/** A file in `StoredFile`. What stands here is enough to show it. */
+export const storedFilePart = z.object({
+  type: z.literal("file"),
+  fileId: z.string(),
+  name: z.string(),
+  mediaType: z.string(),
+  size: z.number(),
+  /** Of pictures, if known. */
+  width: z.number().optional(),
+  height: z.number().optional(),
+  /** They recorded it as a message, so what is said in it are their own words. */
+  isVoice: z.literal(true).optional(),
+});
+export type StoredFilePart = z.infer<typeof storedFilePart>;
+
 export const storedToolPart = z.object({
   type: z.literal("dynamic-tool"),
   toolCallId: z.string(),
@@ -55,6 +70,7 @@ export const storedUserPart = z.discriminatedUnion("type", [
   storedTextPart,
   storedImagePart,
   storedAudioPart,
+  storedFilePart,
 ]);
 /** User content as it is stored. Audio reaches the model only as a note. */
 export type StoredUserPart = z.infer<typeof storedUserPart>;
@@ -63,6 +79,7 @@ export const storedPart = z.discriminatedUnion("type", [
   storedTextPart,
   storedImagePart,
   storedAudioPart,
+  storedFilePart,
   storedToolPart,
   storedConnectCardPart,
 ]);

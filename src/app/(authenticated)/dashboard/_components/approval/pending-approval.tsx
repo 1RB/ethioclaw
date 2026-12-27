@@ -14,10 +14,12 @@ import { ApprovalCalls } from "./approval-calls";
 import { ApprovalDetails } from "./approval-details";
 import { ApprovalEditor } from "./approval-editor";
 import { ApprovalHeader } from "./approval-header";
+import { CoveredSiteNote } from "./covered-site-note";
 import { getOnlySite } from "./describe-sites";
 import { describeVerb } from "./describe-verb";
 import { editInput } from "./edit-input";
 import { getCardCalls } from "./get-card-calls";
+import { getCoveredSite } from "./get-covered-site";
 import { getPrivateFields } from "./get-private-fields";
 import { PrivateFields } from "./private-fields";
 import { useDecideApproval, type Decision } from "./use-decide-approval";
@@ -70,6 +72,7 @@ export function PendingApproval({
   const privateValues = usePrivateValues(privateInputs, savedOrigins);
   const { isMissing, secrets, shouldRemember } = privateValues;
   const isPrivate = privateInputs.length > 0;
+  const coveredSite = getCoveredSite(toolName, input);
   // Beside the card, so that what is still to be typed there stays in sight
   const usesSheet = isCramped || isPrivate;
   const isInPlace = isEditing && !usesSheet;
@@ -154,6 +157,7 @@ export function PendingApproval({
           <ApprovalCalls calls={calls} />
         )}
       </div>
+      {coveredSite && <CoveredSiteNote site={coveredSite} />}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {isInPlace ? (
           <>

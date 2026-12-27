@@ -1,5 +1,7 @@
 import moment from "moment";
 import { db } from "~/server/clients/db";
+import { deleteFiles } from "~/server/files/delete-files";
+import { storedContent } from "../trustclaw/agent/stored-content.schema";
 import { withInstanceLock } from "../trustclaw/agent/conversation/with-instance-lock";
 import { sqlTime } from "./message-sql";
 
@@ -7,8 +9,8 @@ import { sqlTime } from "./message-sql";
 const KEEP_MS = 30_000;
 
 /**
- * Clears the text of messages that were unsent a while ago for good, with its
- * earlier versions, the notes that repeat it and the quotes of it. Rows stay,
+ * Clears the text of messages that were unsent a while ago for good, with their
+ * files, earlier versions, the notes that repeat it and the quotes of it. Rows stay,
  * since Activity and usage are read from them. Pass `since` to look only at
  * rows touched after that, which is cheap enough for every poll.
  */
@@ -28,7 +30,7 @@ export async function purgeUnsentText(
   });
   if (candidates.length === 0) return;
 
-  await withInstanceLock(instanceId, async (tx) => {
+  const fileIds = await withInstanceLock(instanceId, async (tx) => {
     // Asked again under the lock, as one of them may just have been restored.
     const rows = await tx.message.findMany({
       where: {
@@ -36,10 +38,10 @@ export async function purgeUnsentText(
         id: { in: candidates.map(({ id }) => id) },
         deletedAt: { lt: cutoff },
       },
-      select: { id: true },
+      select: { id: true, content: true },
     });
     const ids = rows.map(({ id }) => id);
-    if (ids.length === 0) return;
+    if (ids.length === 0) return [];
 
     await tx.message.updateMany({
       where: { instanceId, id: { in: ids } },
@@ -64,5 +66,11 @@ export async function purgeUnsentText(
           WHERE starts_with(m.id, 'edit-' || gone.id || '-')
         )
     `;
+    return rows.flatMap(({ content }) =>
+      storedContent
+        .parse(content)
+        .flatMap((part) => (part.type === "file" ? [part.fileId] : [])),
+    );
   });
+  await deleteFiles(instanceId, fileIds);
 }

@@ -11,6 +11,14 @@ export interface GateToolsParams {
   tools: ToolSet;
   composioSessionId: string;
   context: GateContext;
+  /**
+   * Whether something the user approved before covers this call too. Never asked
+   * under a strict guard.
+   */
+  isCovered?: (
+    toolName: string,
+    input: Record<string, unknown>,
+  ) => Promise<boolean>;
 }
 
 /** Read per call, so that switching back to "ask" also stops a run that is going. */
@@ -31,6 +39,7 @@ export function gateTools({
   tools,
   composioSessionId,
   context,
+  isCovered,
 }: GateToolsParams): ToolSet {
   const gated: ToolSet = {};
 
@@ -56,13 +65,16 @@ export function gateTools({
           return originalExecute(...args);
         }
 
-        const isAuto = await isAutoApproved(context);
+        const canRun =
+          (await isAutoApproved(context)) ||
+          (context.guard !== "strict" &&
+            ((await isCovered?.(toolName, input)) ?? false));
         // Asked last, right before anything happens.
         if (await context.shouldSkip()) {
           context.recordEffect(toolCallId, "skipped");
           return SKIPPED_CALL;
         }
-        if (isAuto) {
+        if (canRun) {
           context.recordEffect(toolCallId, "change");
           // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- passthrough of the provider's untyped result
           return originalExecute(...args);
@@ -81,7 +93,7 @@ export function gateTools({
           approvalId: held.approvalId,
           title: held.title,
           message:
-            "NOT executed. The user sees a card with this request and its buttons. Don't retry it, don't work around it and don't mention that it is waiting.",
+            "NOT executed. The user sees a card with this request and its buttons. Go on with everything that doesn't depend on it. Don't retry it, don't work around it and don't mention that it is waiting.",
         };
       },
     };

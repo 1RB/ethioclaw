@@ -1,8 +1,13 @@
 import type { ElementHandle, Frame } from "playwright-core";
 import { withTimeout } from "~/server/with-timeout";
 import { BrowserError } from "./browser-error";
-import { getPrivateKind, type ElementHints } from "./get-private-kind";
+import {
+  getPrivateKind,
+  isCodeField,
+  type ElementHints,
+} from "./get-private-kind";
 import { hideOnPage } from "./hide-on-page";
+import { refusePersonCheck } from "./person-check";
 import type { BrowserSession } from "./session-store";
 
 const LOOKUP_LIMIT_MS = 5_000;
@@ -23,6 +28,8 @@ export interface ElementDescription {
   maxLength: number;
   /** What only the user may type into it, or null. */
   privateKind: ReturnType<typeof getPrivateKind>;
+  /** It takes a code that was sent, such as by email. */
+  isCode: boolean;
   /** The site the field belongs to, as the browser itself says. */
   origin: string;
   /** The site of the page around it, if that is another one. */
@@ -120,47 +127,59 @@ function describeText(
   return `${kind} "${best}"${row && row !== best ? ` in "${row}"` : ""}`;
 }
 
+export async function describeHandle(
+  session: BrowserSession,
+  handle: ElementHandle<Node>,
+): Promise<ElementDescription> {
+  const frame = await handle.ownerFrame();
+  if (!frame) throw new Error("The element has no page");
+  const inner = await handle.contentFrame();
+  refusePersonCheck([frame, inner]);
+  const found = await handle.evaluate(readElement);
+  const { tag, type, href, options, maxLength } = found;
+  const isButton =
+    tag === "input" && ["submit", "button", "reset", "image"].includes(type);
+  const hints: ElementHints = {
+    ...found,
+    isTyped:
+      ["input", "textarea", "select"].includes(tag) &&
+      !isButton &&
+      !["checkbox", "radio", "file"].includes(type),
+  };
+  return {
+    handle,
+    text: describeText(found, isButton, (text) => hideOnPage(session, text)),
+    tag,
+    type,
+    href: /^https?:/.test(href) ? href : null,
+    options,
+    maxLength,
+    privateKind: getPrivateKind(hints),
+    isCode: isCodeField(hints),
+    ...getSites(frame),
+    autofill:
+      /(?:one-time-code|cc-(?:number|csc|exp-month|exp-year|exp|name))$/.exec(
+        found.autocomplete,
+      )?.[0] ?? "",
+  };
+}
+
 /** Throws if the ref isn't on the page any more. */
 export async function describeElement(
   session: BrowserSession,
   ref: string,
 ): Promise<ElementDescription> {
-  const look = async (): Promise<ElementDescription> => {
-    const handle = await session.page
-      .getByRef(ref)
-      .elementHandle({ timeout: LOOKUP_LIMIT_MS });
-    const frame = await handle.ownerFrame();
-    if (!frame) throw new Error("The element has no page");
-    const found = await handle.evaluate(readElement);
-    const { tag, type, href, options, maxLength } = found;
-    const isButton =
-      tag === "input" && ["submit", "button", "reset", "image"].includes(type);
-    const hints: ElementHints = {
-      ...found,
-      isTyped:
-        ["input", "textarea", "select"].includes(tag) &&
-        !isButton &&
-        !["checkbox", "radio", "file"].includes(type),
-    };
-    return {
-      handle,
-      text: describeText(found, isButton, (text) => hideOnPage(session, text)),
-      tag,
-      type,
-      href: /^https?:/.test(href) ? href : null,
-      options,
-      maxLength,
-      privateKind: getPrivateKind(hints),
-      ...getSites(frame),
-      autofill:
-        /(?:one-time-code|cc-(?:number|csc|exp-month|exp-year|exp|name))$/.exec(
-          found.autocomplete,
-        )?.[0] ?? "",
-    };
-  };
+  const look = async () =>
+    describeHandle(
+      session,
+      await session.page
+        .getByRef(ref)
+        .elementHandle({ timeout: LOOKUP_LIMIT_MS }),
+    );
   try {
     return await withTimeout(look(), LOOKUP_LIMIT_MS * 2, "It doesn't answer");
-  } catch {
+  } catch (error) {
+    if (error instanceof BrowserError) throw error;
     throw new BrowserError(
       `Nothing on the page has the ref ${ref} now. Look at the page again.`,
     );

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { trpc } from "~/clients/trpc";
+import { BrowserViewLayer } from "../browser/browser-view-layer";
 import { useOpenFromNotification } from "../notifications/use-open-from-notification";
 import { MessageActions } from "./actions/message-actions";
 import { MessageSheets } from "./actions/message-sheets";
@@ -62,6 +63,7 @@ export function Conversation({
       <MessageSheets />
       <SearchOverlay />
       <VoiceMode />
+      <BrowserViewLayer />
     </div>
   );
 }

@@ -37,9 +37,14 @@ export async function storeTelegramEdit(
       return () => answerWaiting(instanceId);
     case "too_late":
     case "not_found":
-      return storeTelegramMessage(instanceId, message, {
-        id: `${id}-edit-${editedAt}`,
-        correctionNote: CORRECTION_NOTE,
-      });
+      // Its photo or file arrived with the earlier version.
+      return storeTelegramMessage(
+        instanceId,
+        { ...message, media: null },
+        {
+          id: `${id}-edit-${editedAt}`,
+          correctionNote: CORRECTION_NOTE,
+        },
+      );
   }
 }

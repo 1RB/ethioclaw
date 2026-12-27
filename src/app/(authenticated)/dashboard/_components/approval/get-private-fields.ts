@@ -18,6 +18,9 @@ export function getPrivateFields(
   if (toolName !== "browser_fill") return [];
   const fields = describedFill.safeParse(input).data?.fields ?? [];
   return fields.flatMap(({ field, private: asked }, index) =>
-    asked ? [{ ...asked, field: index, label: getFieldLabel(field) }] : [],
+    // One that is made up for them is nothing to type.
+    asked && !asked.made
+      ? [{ ...asked, field: index, label: getFieldLabel(field) }]
+      : [],
   );
 }

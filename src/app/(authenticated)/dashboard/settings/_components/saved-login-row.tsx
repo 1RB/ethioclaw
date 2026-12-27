@@ -5,13 +5,14 @@ import { trpc, type RouterOutputs } from "~/clients/trpc";
 import { Button } from "~/components/ui/button";
 import { lastingClient } from "../../_components/undo/lasting-client";
 import { removeWithUndo } from "../../_components/undo/remove-with-undo";
+import { CopyMadePassword } from "./copy-made-password";
 
 interface SavedLoginRowProps {
   login: RouterOutputs["assistant"]["listSavedLogins"][number];
 }
 
 export function SavedLoginRow({
-  login: { id, origin, username, isRejected },
+  login: { id, origin, username, isRejected, isMade },
 }: SavedLoginRowProps) {
   const utils = trpc.useUtils();
   const site = new URL(origin).host;
@@ -34,15 +35,18 @@ export function SavedLoginRow({
           </p>
         )}
       </div>
-      <Button
-        variant="ghost"
-        size="icon-touch"
-        className="text-muted-foreground -mr-2"
-        aria-label={`Delete the login for ${site}`}
-        onClick={handleDelete}
-      >
-        <Trash2 className="size-4.5" />
-      </Button>
+      <div className="-mr-2 flex shrink-0">
+        {isMade && <CopyMadePassword id={id} site={site} />}
+        <Button
+          variant="ghost"
+          size="icon-touch"
+          className="text-muted-foreground"
+          aria-label={`Delete the login for ${site}`}
+          onClick={handleDelete}
+        >
+          <Trash2 className="size-4.5" />
+        </Button>
+      </div>
     </li>
   );
 }

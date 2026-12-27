@@ -23,7 +23,7 @@ export function checkValue(
   value: string,
 ): void {
   if (type === "file") {
-    throw new BrowserError(`${text} takes a file, which you can't give it.`);
+    throw new BrowserError(`${text} takes a file. Use browser_upload for it.`);
   }
   if (tag === "select" && !options.includes(value)) {
     throw new BrowserError(

@@ -1,7 +1,7 @@
 import { findAddresses } from "./find-addresses";
+import { findCodes } from "./find-codes";
 
 const MAX_ADDRESSES = 5_000;
-
 const MAX_ROUNDS = 3;
 
 /** The same text, however it was encoded or written. */
@@ -24,12 +24,21 @@ function normalize(text: string): string {
   return current.toLowerCase();
 }
 
+/** Without the spaces and the "G-" that a site may leave out in its field. */
+const plain = (code: string) =>
+  code
+    .toUpperCase()
+    .replace(/^[A-Z]{1,3}-/, "")
+    .replace(/[ -]/g, "");
+
 /**
  * The addresses that apps returned in this run. One the model passed in itself,
  * to any of them, doesn't count when it comes back as an echo.
  */
 export class AddressBook {
   private readonly found = new Set<string>();
+  /** By code, who sent it. */
+  private readonly codes = new Map<string, Set<string>>();
   private readonly asked: string[] = [];
 
   noteAsked(input: unknown): void {
@@ -37,7 +46,17 @@ export class AddressBook {
   }
 
   noteReturned(output: unknown): void {
-    for (const address of findAddresses(JSON.stringify(output) ?? "")) {
+    const text = JSON.stringify(output) ?? "";
+    for (const { code, sender } of findCodes(output)) {
+      if (this.codes.size >= MAX_ADDRESSES) break;
+      const isAsked = this.asked.some((asked) =>
+        asked.includes(code.toLowerCase()),
+      );
+      if (isAsked || !sender) continue;
+      const senders = this.codes.get(plain(code)) ?? new Set();
+      this.codes.set(plain(code), senders.add(sender));
+    }
+    for (const address of findAddresses(text)) {
       if (this.found.size >= MAX_ADDRESSES) return;
       if (!this.isEcho(address)) this.found.add(address);
     }
@@ -45,6 +64,11 @@ export class AddressBook {
 
   has(address: string): boolean {
     return this.found.has(address);
+  }
+
+  /** Who sent the messages with this code that an app returned, such as emails. */
+  getSenders(code: string): string[] {
+    return [...(this.codes.get(plain(code)) ?? [])];
   }
 
   private isEcho(address: string): boolean {

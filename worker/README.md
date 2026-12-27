@@ -12,13 +12,13 @@ phone or Telegram -> Vercel: stores the message and claims the conversation
                      browser (Chromium, no keys) -> egress (public addresses only) -> websites
 ```
 
-If the worker doesn't answer within 5 seconds, Vercel does the run itself, with the old limit and without the browser. A message is never answered twice: whoever does the run needs the id that is stored in the database, and taking a run back changes it. That happens only if the worker hasn't begun.
+If the worker doesn't answer within 5 seconds, Vercel does the run itself, with the old limit and without the browser. A message is never answered twice: whoever does the run needs the id that is stored in the database, and taking a run back changes it. That happens only if the worker hasn't begun. A worker from before an update that changed how runs are handed over refuses them, so for a while after such a deploy there is no browser.
 
 | Service | What it does |
 |---|---|
-| `worker` | The app. It has no Claude key: its model calls and embeddings go through `/api/worker/claude` and `/api/worker/embed` on Vercel, which add it. nginx passes on three addresses only, and all of them ask for `CRON_SECRET` |
+| `worker` | The app. It has no Claude key: its model calls and embeddings go through `/api/worker/claude` and `/api/worker/embed` on Vercel, which add it. The keys for files (R2) and for Workers AI stay there too: `/api/worker/files` gives it an address for each file, listens to recordings and draws. nginx passes on three addresses only, and all of them ask for `CRON_SECRET` |
 | `tick` | Looks for due tasks every minute, so reminders come on time |
-| `browser` | Chromium in its sandbox. Each conversation or scheduled run gets a fresh profile that is thrown away after 20 minutes without use |
+| `browser` | Chromium in its sandbox. It also prints the PDFs that the assistant makes. Each conversation or scheduled run gets a profile of its own that is thrown away after 20 minutes without use. Its sign-ins are stored encrypted in the database and put into the next one. It may use 2 GB of memory, and downloads pass through 512 MB of that |
 | `egress` | The browser's only way out. It refuses private addresses and this server's own |
 
 ## Setting it up

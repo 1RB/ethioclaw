@@ -3,11 +3,11 @@ import type { CardState } from "~/server/api/routers/conversation/card-state";
 import type { EditOutput } from "~/server/api/routers/conversation/edit.schema";
 import type {
   MessageQuote,
-  OutgoingImage,
   SendAction,
 } from "~/server/api/routers/conversation/send-message.schema";
 import type {
   ReactionEmoji,
+  ThreadFilePart,
   ThreadMessage,
 } from "~/server/api/routers/conversation/thread-message";
 import type { UnsendOutput } from "~/server/api/routers/conversation/unsend.schema";
@@ -22,7 +22,8 @@ export interface OutgoingMessage {
    */
   id?: string;
   text: string;
-  images?: OutgoingImage[];
+  /** Uploaded already. */
+  files?: ThreadFilePart[];
   quote?: MessageQuote;
   action?: SendAction;
 }
@@ -33,6 +34,8 @@ export interface BubbleTarget {
   bubbleKey: string;
   /** Set for a card. A reply can show several, all with the key "". */
   approvalId?: string;
+  /** Set for files the assistant sent: the first of those shown together. */
+  fileId?: string;
 }
 
 export type Delivery =

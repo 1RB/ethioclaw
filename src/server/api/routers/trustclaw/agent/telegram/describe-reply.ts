@@ -10,6 +10,8 @@ interface ReplyToDescribe {
   record: ReplyRecord | null;
   /** Titles of what waits on a card. */
   waiting: string[];
+  /** Files or pictures are sent along with it. */
+  hasFiles: boolean;
   /** The assistant's reaction, if it answered with one. */
   reaction: string | null;
   /** It is on their message in Telegram, so it isn't said again. */
@@ -34,6 +36,7 @@ export function describeReply({
   parts,
   record,
   waiting,
+  hasFiles,
   reaction,
   isReactionShown,
 }: ReplyToDescribe): string {
@@ -43,7 +46,7 @@ export function describeReply({
   );
   const link = `${env.NEXT_PUBLIC_APP_URL}/dashboard?m=${encodeURIComponent(id)}`;
   const isBroken = status === "stopped" || status === "failed";
-  const isEmpty = texts.length === 0 && waiting.length === 0;
+  const isEmpty = texts.length === 0 && waiting.length === 0 && !hasFiles;
 
   return [
     ...texts,
@@ -59,7 +62,7 @@ export function describeReply({
       ? [
           [
             ...waiting.map((title) => `Waiting for you: ${title}`),
-            `Review it at ${link}`,
+            `Say yes here, or review it at ${link}`,
           ].join("\n"),
         ]
       : []),

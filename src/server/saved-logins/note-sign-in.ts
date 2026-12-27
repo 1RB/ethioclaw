@@ -30,6 +30,29 @@ function findPassword({ form: { fields } }: SignIn): number {
 }
 
 /**
+ * What a site said about the password that is saved for it. One that it refused
+ * gives way to the one before, if a made one took its place too early.
+ */
+async function settleSaved(
+  instanceId: string,
+  origin: string,
+  isAccepted: boolean,
+): Promise<void> {
+  const where = { instanceId_origin: { instanceId, origin } };
+  const saved = await db.savedLogin.findUnique({ where });
+  if (!saved) return;
+  const { previous } = saved;
+  await db.savedLogin.update({
+    where,
+    data: isAccepted
+      ? { previous: null }
+      : previous
+        ? { password: previous, previous: null, madeAt: null }
+        : { isRejected: true },
+  });
+}
+
+/**
  * Keeps a password once the site took it, and stops using a saved one that is
  * wrong by now, which would otherwise lock the account. Cards and codes are never
  * kept. Returns the output, with whether it was saved if they asked for that.
@@ -46,20 +69,23 @@ export async function noteSignIn(
   const accepted = signInResult.safeParse(output).data?.passwordAccepted;
   const password = typed.find(({ field }) => field === index)?.value;
   const canSave = !!password && shouldRemember && accepted === true;
-  const isOutdated =
-    kind === "new-password"
-      ? accepted === true
-      : !password && accepted === false;
+  const isSaved = !!asked.made || (kind === "password" && !password);
+  const isOutdated = kind === "new-password" && accepted === true;
   try {
     if (canSave) {
       const username = findUsername(form);
       await saveLogin({ instanceId, origin, username, password });
+    } else if (isSaved) {
+      if (accepted !== undefined) {
+        await settleSaved(instanceId, origin, accepted);
+      }
     } else if (isOutdated) {
       await db.savedLogin.updateMany({
         where: { instanceId, origin },
         data: { isRejected: true },
       });
     }
+    if (asked.made) return { ...output, passwordSaved: accepted !== false };
     return shouldRemember ? { ...output, passwordSaved: canSave } : output;
   } catch (error) {
     // The form itself went through.

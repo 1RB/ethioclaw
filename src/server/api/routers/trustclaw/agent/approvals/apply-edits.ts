@@ -61,7 +61,10 @@ function isOpenInBrowser(
   if (field?.private) return false;
   return toolName === "browser_open"
     ? key.join(".") === "url"
-    : toolName === "browser_fill" && /^fields\.\d+\.value$/.test(key.join("."));
+    : toolName === "browser_type"
+      ? key.join(".") === "text"
+      : toolName === "browser_fill" &&
+        /^fields\.\d+\.value$/.test(key.join("."));
 }
 
 /** Where an edit's path starts: inside the arguments of a batch's call. */

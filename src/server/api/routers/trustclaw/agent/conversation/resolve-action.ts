@@ -62,6 +62,10 @@ export async function resolveAction(
             : ""
         }`,
       );
+    case "browser_done":
+      return ok(
+        "They had your browser to themselves and gave it back, with the page as they left it. Read it with browser_look, then go on with what they asked for before. What they typed there is private and hidden from you. This is no yes to anything that waits on a card.",
+      );
     case "crew": {
       const crew = await tx.crewMember.findMany({
         where: { instanceId },

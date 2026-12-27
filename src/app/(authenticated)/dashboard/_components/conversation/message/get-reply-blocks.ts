@@ -6,9 +6,16 @@ import {
 } from "~/server/api/routers/trustclaw/agent/tools/brief-publish.schema";
 import { suggestActionSchema } from "~/server/api/routers/trustclaw/agent/tools/suggest-action.schema";
 import { splitBubbles } from "~/server/api/routers/conversation/split-bubbles";
-import type { ThreadToolPart } from "~/server/api/routers/conversation/thread-message";
+import type {
+  ThreadFilePart,
+  ThreadToolPart,
+} from "~/server/api/routers/conversation/thread-message";
 import { getConnectionData } from "../../tool-results/connections/schema";
+import type { DoneStep } from "../../browser/done-list";
+import { getBrowserWork } from "../../browser/get-browser-work";
 import type { ThreadItem } from "../contract";
+import { getSentFile } from "../files/get-sent-file";
+import { groupSentFiles } from "../files/group-sent-files";
 import { toToolEntry } from "./to-tool-entry";
 
 /** One thing a reply shows, in order. `key` is unique within the reply. */
@@ -38,9 +45,13 @@ export type ReplyBlock = { key: string } & (
     }
   /** The app's own card. `connect` is for links the model asked for. */
   | { type: "connect_card"; toolkit: ConnectToolkit }
+  | { type: "files"; files: ThreadFilePart[] }
+  /** All that the reply does in the browser, whichever steps it takes. */
+  | { type: "browser"; done: DoneStep[] }
   | { type: "receipt"; text: string; isFailed: boolean }
 );
 
+const thought = z.object({ thought: z.string().min(1) });
 const held = z.object({ approvalId: z.string() });
 const crew = z.object({ waitingForApproval: z.array(held) });
 const savedPanel = z.object({
@@ -128,7 +139,29 @@ function createReplyBlocks({
     isFailed,
   });
 
-  const blocks = parts.flatMap((part, index): ReplyBlock[] => {
+  const work = getBrowserWork(parts);
+  const isInBrowser = ({ toolCallId }: { toolCallId: string }) =>
+    work?.callIds.includes(toolCallId) ?? false;
+  const browserBlock: ReplyBlock = {
+    key: "browser",
+    type: "browser",
+    done: receipts.filter(isInBrowser).map(({ toolCallId, text, isFailed }) => {
+      const input = parts.find(
+        (part) =>
+          part.type === "dynamic-tool" && part.toolCallId === toolCallId,
+      );
+      // What it was for says more than which button it was
+      const purpose =
+        input?.type === "dynamic-tool" && thought.safeParse(input.input).data;
+      return { text: purpose ? purpose.thought : text, isFailed };
+    }),
+  };
+
+  const files = groupSentFiles(parts);
+  const getPartBlocks = (
+    part: (typeof parts)[number],
+    index: number,
+  ): ReplyBlock[] => {
     if (part.type === "text") {
       return bubbles
         .filter(({ partIndex }) => partIndex === index)
@@ -145,6 +178,9 @@ function createReplyBlocks({
       return [{ key: `connect-${part.toolkit}-${index}`, ...part }];
     }
     if (part.type !== "dynamic-tool") return [];
+    const sent = files.get(index);
+    if (sent) return [{ key: part.toolCallId, type: "files", files: sent }];
+    if (getSentFile(part)) return [];
     const shown = getToolBlocks(part);
     // A card of its own says what was done. A crew member's cards are only part of it.
     if (shown.length > 0 && part.toolName !== "delegate") return shown;
@@ -152,9 +188,14 @@ function createReplyBlocks({
       ...shown,
       ...receipts
         .filter(({ toolCallId }) => toolCallId === part.toolCallId)
+        .filter((entry) => !isInBrowser(entry))
         .map(toReceipt),
     ];
-  });
+  };
+  const blocks = parts.flatMap((part, index) => [
+    ...(index === work?.index ? [browserBlock] : []),
+    ...getPartBlocks(part, index),
+  ]);
 
   const known = new Set(
     parts.flatMap((part) =>

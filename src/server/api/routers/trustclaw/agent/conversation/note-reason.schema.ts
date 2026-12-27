@@ -3,7 +3,7 @@ import { connectToolkit } from "~/lib/connect-app";
 
 /** Why the app asks for an answer. Stored as the `contextNote` of the note. */
 export const noteReason = z.discriminatedUnion("type", [
-  /** Every approval of a reply was decided. */
+  /** One or more approvals of a reply ran. `round` is how many have by now. */
   z.object({
     type: z.literal("approvals_decided"),
     replyId: z.string(),

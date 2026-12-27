@@ -7,7 +7,7 @@ const globalForShutdown = globalThis as typeof globalThis & {
 };
 
 /** Hears of an update of the worker. Next.js then waits for what is under way. */
-function listenForShutdown(): void {
+export function listenForShutdown(): void {
   if (globalForShutdown.shutdown || env.IS_WORKER !== "true") return;
   const shutdown = { hasBegun: false };
   globalForShutdown.shutdown = shutdown;
@@ -22,11 +22,14 @@ export function startDeadline(): Date {
   return moment().add(env.RUN_TIME_LIMIT_SECONDS, "seconds").toDate();
 }
 
+export function isShuttingDown(): boolean {
+  return globalForShutdown.shutdown?.hasBegun ?? false;
+}
+
 /**
  * Whether a run has to end after the step it is at: its time is up, or the
  * worker is being updated.
  */
 export function isRunOver(deadline: Date): boolean {
-  const isShuttingDown = globalForShutdown.shutdown?.hasBegun ?? false;
-  return isShuttingDown || moment().isSameOrAfter(deadline);
+  return isShuttingDown() || moment().isSameOrAfter(deadline);
 }

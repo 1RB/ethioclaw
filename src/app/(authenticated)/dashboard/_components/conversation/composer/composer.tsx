@@ -58,9 +58,14 @@ import { useCloseWatcher } from "../actions/use-close-watcher";
 import { useDailyLimit } from "../store/use-daily-limit";
 import { useFieldShape } from "./use-field-shape";
 import { useFileDrop } from "./use-file-drop";
-import { IMAGE_TYPES, useImageAttachments } from "./use-image-attachments";
+import type { Attachment } from "./attachment-uploads";
+import { getPastedFiles } from "./get-pasted-files";
+import { useAttachments } from "./use-attachments";
 import { usePastedTexts, type PastedText } from "./use-pasted-texts";
 import { useSavedReply } from "./use-saved-reply";
+
+/** iPhones turn their own format into one of these only if it isn't in the list. */
+const PHOTO_TYPES = "image/png,image/jpeg,image/webp,image/gif,video/*";
 
 /** Send takes the place of Save, so a second tap or Enter must not send. */
 const LATE_PRESS_MS = 400;
@@ -105,6 +110,7 @@ export function Composer({ userId, assistantName }: ComposerProps) {
   const openEditRef = useRef<OpenEdit | null>(null);
   const lastPastedRef = useRef<string | null>(null);
   const photosRef = useRef<HTMLInputElement>(null);
+  const filesRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const listId = useId();
   const barId = useId();
@@ -120,18 +126,19 @@ export function Composer({ userId, assistantName }: ComposerProps) {
   } = useDraft(instanceId);
   useFirstMessage(userId, appendToDraft);
   const [caret, setCaret] = useState(0);
-  const attachments = useImageAttachments();
-  const { images, pendingCount } = attachments;
+  const attachments = useAttachments(instanceId);
+  const { isUploading } = attachments;
   const pasted = usePastedTexts(instanceId);
   useSavedReply({
     instanceId,
     mode,
     draft,
-    hasContent: () => getDraft().trim() !== "" || pasted.hasAny(),
+    hasContent: () =>
+      getDraft().trim() !== "" || pasted.hasAny() || attachments.hasAny(),
   });
-  const stripCount = images.length + pendingCount + pasted.texts.length;
+  const stripCount = attachments.items.length + pasted.texts.length;
 
-  // The draft and its photos wait underneath while another message is edited.
+  // The draft and its files wait underneath while another message is edited.
   const [editedText, setEditedText] = useState("");
   const [openedId, setOpenedId] = useState<string | null>(null);
   const savedText = useConversation(({ messages }) => {
@@ -195,7 +202,9 @@ export function Composer({ userId, assistantName }: ComposerProps) {
     !isTooLong &&
     (isEditing
       ? outgoing !== "" && isChanged
-      : pendingCount === 0 && (outgoing !== "" || images.length > 0));
+      : !isUploading &&
+        !attachments.hasFailed &&
+        (outgoing !== "" || attachments.items.length > 0));
   const hasStrip = !isEditing && stripCount > 0;
   const state = getComposerState({
     isEditing,
@@ -212,8 +221,15 @@ export function Composer({ userId, assistantName }: ComposerProps) {
     ? `That's too long to send. Cut it to ${MAX_MESSAGE_CHARS} characters.`
     : (attachments.problem ?? dictation.problem);
 
-  const isDragging = useFileDrop((files) => {
-    if (!isEditing) void attachments.addFiles(files);
+  const isDragging = useFileDrop(({ files, hasFolder }) => {
+    if (isEditing || isClosed) return;
+    attachments.add(files, { isPhoto: false });
+    if (hasFolder) {
+      attachments.setProblem(
+        "A folder can't be added. Add its files, or a zip of it.",
+      );
+    }
+    letRoomGlide();
   });
 
   const above = `${isEditing} ${hasStrip}`;
@@ -416,17 +432,14 @@ export function Composer({ userId, assistantName }: ComposerProps) {
       flushSync(() => {
         id = send({
           text: outgoing,
-          images: images.map(({ data, width, height }) => ({
-            data,
-            width,
-            height,
-          })),
+          files: attachments.items.flatMap(({ file }) => (file ? [file] : [])),
           quote:
             current.type === "reply"
               ? {
                   id: current.target.messageId,
                   bubbleKey: current.target.bubbleKey,
                   approvalId: current.target.approvalId,
+                  fileId: current.target.fileId,
                 }
               : undefined,
         });
@@ -493,9 +506,14 @@ export function Composer({ userId, assistantName }: ComposerProps) {
 
   const handlePaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
     if (isEditing) return;
-    const files = [...event.clipboardData.files];
+    const files = getPastedFiles(event.clipboardData);
+    if (files.length > 0) {
+      event.preventDefault();
+      letRoomGlide();
+      attachments.add(files, { isPhoto: true });
+      return;
+    }
     const pastedText = event.clipboardData.getData("text/plain");
-    // Office apps put a picture of the text on the clipboard next to the text.
     if (pastedText) {
       const { selectionStart, selectionEnd, value } = event.currentTarget;
       const isBeside =
@@ -507,16 +525,16 @@ export function Composer({ userId, assistantName }: ComposerProps) {
       if (isListening) finishDictation();
       lastPastedRef.current = pasted.add(pastedText);
       composing();
-      return;
     }
-    if (files.length === 0) return;
-    event.preventDefault();
-    void attachments.addFiles(files);
   };
 
-  const handleFiles = (event: React.ChangeEvent<HTMLInputElement>) => {
-    void attachments.addFiles([...(event.target.files ?? [])]);
-    event.target.value = "";
+  const handleFiles = (
+    { target }: React.ChangeEvent<HTMLInputElement>,
+    isPhoto: boolean,
+  ) => {
+    letRoomGlide();
+    attachments.add([...(target.files ?? [])], { isPhoto });
+    target.value = "";
   };
 
   const handleMore = (action: MoreAction) => {
@@ -526,6 +544,9 @@ export function Composer({ userId, assistantName }: ComposerProps) {
         return;
       case "camera":
         cameraRef.current?.click();
+        return;
+      case "files":
+        filesRef.current?.click();
         return;
       case "talk":
         openVoice();
@@ -558,10 +579,13 @@ export function Composer({ userId, assistantName }: ComposerProps) {
     });
   };
 
-  const removeImage = (id: number) => {
+  const removeAttachment = ({ id, name }: Attachment) => {
+    const removed = attachments.remove(id);
+    if (!removed) return;
     showUndoToast({
-      message: "Photo removed",
-      onUndo: attachments.remove(id),
+      message: `${name} removed`,
+      onUndo: removed.undo,
+      onExpire: removed.forget,
       isAtTop: true,
     });
   };
@@ -594,11 +618,11 @@ export function Composer({ userId, assistantName }: ComposerProps) {
           {limit && (
             <LimitCard
               limit={limit}
-              hasDraft={draft.trim() !== "" || pasted.texts.length > 0}
-              hasPhotos={images.length > 0}
+              hasDraft={draft.trim() !== "" || stripCount > 0}
+              isUploading={isUploading}
             />
           )}
-          {/* It only steps aside, so that no word or photo in it gets lost */}
+          {/* It only steps aside, so that no word or file in it gets lost */}
           <div className={cn("relative", isClosed && "hidden")}>
             {mentions.isOpen && <MentionList id={listId} mentions={mentions} />}
             <div
@@ -634,12 +658,12 @@ export function Composer({ userId, assistantName }: ComposerProps) {
                 )}
                 {hasStrip && (
                   <ComposerStrip
-                    images={images}
-                    pendingCount={pendingCount}
+                    attachments={attachments.items}
                     pasted={pasted.texts}
-                    onRemoveImage={(id) => {
+                    onRetry={attachments.retry}
+                    onRemove={(attachment) => {
                       if (stripCount === 1) sinkAbove();
-                      removeImage(id);
+                      removeAttachment(attachment);
                     }}
                     onRemovePasted={(id) => {
                       if (stripCount === 1) sinkAbove();
@@ -680,7 +704,7 @@ export function Composer({ userId, assistantName }: ComposerProps) {
                   onPaste={handlePaste}
                   placeholder={
                     isDragging && !isEditing
-                      ? "Drop photos to add them"
+                      ? "Drop files to add them"
                       : isListening
                         ? "Listening…"
                         : hasStrip
@@ -723,8 +747,12 @@ export function Composer({ userId, assistantName }: ComposerProps) {
       </div>
       <ComposerStatus
         isListening={isListening}
-        imageCount={images.length}
-        pendingCount={pendingCount}
+        fileCount={attachments.items.filter(({ file }) => file !== null).length}
+        pendingCount={
+          attachments.items.filter(
+            ({ state }) => state === "preparing" || state === "uploading",
+          ).length
+        }
         pastedCount={pasted.texts.length}
         addedCount={pasted.addedCount}
       />
@@ -732,10 +760,17 @@ export function Composer({ userId, assistantName }: ComposerProps) {
       <input
         ref={photosRef}
         type="file"
-        accept={IMAGE_TYPES.join(",")}
+        accept={PHOTO_TYPES}
         multiple
         hidden
-        onChange={handleFiles}
+        onChange={(event) => handleFiles(event, true)}
+      />
+      <input
+        ref={filesRef}
+        type="file"
+        multiple
+        hidden
+        onChange={(event) => handleFiles(event, false)}
       />
       <input
         ref={cameraRef}
@@ -743,7 +778,7 @@ export function Composer({ userId, assistantName }: ComposerProps) {
         accept="image/*"
         capture="environment"
         hidden
-        onChange={handleFiles}
+        onChange={(event) => handleFiles(event, true)}
       />
     </div>
   );

@@ -25,6 +25,8 @@ interface HoverActionsProps {
   bubbleKey: string;
   /** The card this belongs to, if it is one. */
   approvalId?: string;
+  /** The first of the files it belongs to, if the assistant sent them. */
+  fileId?: string;
 }
 
 /**
@@ -36,12 +38,13 @@ export function HoverActions({
   message,
   bubbleKey,
   approvalId,
+  fileId,
 }: HoverActionsProps) {
   const [isReacting, setIsReacting] = useState(false);
   const isClosed = useDailyLimit() !== null;
   if (message.unsent) return null;
 
-  const target = { messageId: message.id, bubbleKey, approvalId };
+  const target = { messageId: message.id, bubbleKey, approvalId, fileId };
   const isMine = message.role === "user";
 
   return (

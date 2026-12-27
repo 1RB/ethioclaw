@@ -5,6 +5,7 @@ import { env } from "~/env";
 import { db } from "~/server/clients/db";
 import { handOver } from "~/server/api/routers/trustclaw/agent/conversation/hand-over";
 import { computeNextRunSafe } from "~/server/api/routers/trustclaw/agent/tools/cron-utils";
+import { purgeAbandoned } from "~/server/files/purge-abandoned";
 import { authorizeCron } from "./authorize";
 import { dispatchJobs } from "./dispatch-jobs";
 import { findUnanswered } from "./find-unanswered";
@@ -45,12 +46,21 @@ async function answerForgotten(): Promise<void> {
   }
 }
 
+async function tidyFiles(): Promise<void> {
+  try {
+    await purgeAbandoned();
+  } catch (error) {
+    console.error("[cron] removing left files failed:", error);
+  }
+}
+
 export async function GET(request: Request) {
   const refusal = authorizeCron(request);
   if (refusal) return refusal;
 
   // A slow answer to this must not delay the jobs.
   after(answerForgotten);
+  after(tidyFiles);
 
   const now = parseNowOverride(request);
   const invocationId = crypto.randomUUID();

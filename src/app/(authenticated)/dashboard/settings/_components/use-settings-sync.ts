@@ -8,7 +8,8 @@ import { useIsShown } from "../../_components/use-is-shown";
 
 /**
  * What it knows and can use also changes in the thread: it remembers something,
- * or an app gets connected there. The door stays mounted, so opening it counts.
+ * an app gets connected
+ * there, or its browser signs in to a site. The door stays mounted, so opening it counts.
  */
 export function useSettingsSync(): void {
   const utils = trpc.useUtils();
@@ -23,6 +24,7 @@ export function useSettingsSync(): void {
     if (!isDue || wasDue) return;
     void utils.trustclaw.getMemories.invalidate();
     void utils.assistant.listSavedLogins.invalidate();
+    void utils.browser.listSites.invalidate();
     void utils.toolkits.getToolkits.invalidate({ isConnected: true });
   }, [isDue, utils]);
 }
