@@ -80,6 +80,10 @@
   --text-section: 0.9375rem;
   --text-section--line-height: 1.25rem;
   --text-section--font-weight: 600;
+  --text-clock: 3rem;
+  --text-clock--line-height: 1;
+  --text-clock--letter-spacing: -0.035em;
+  --text-clock--font-weight: 400;
   --text-row: var(--size-row);
   --text-row--line-height: var(--leading-row);
   --text-card-title: 1rem;
@@ -543,6 +547,30 @@
       black calc(100% - var(--composer, 4rem)),
       transparent calc(100% - 2rem)
     );
+  }
+}
+
+@utility h-top-blur {
+  height: calc(4.75rem + env(safe-area-inset-top));
+}
+
+/* One layer of the blur under the header. It stands still, only what is behind
+   it moves. */
+@utility top-blur {
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(var(--blur));
+  mask-image: linear-gradient(
+    to bottom,
+    black var(--from),
+    transparent var(--to)
+  );
+  /* One blur at a time */
+  &:is([data-veiled] *) {
+    display: none;
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    display: none;
   }
 }
 

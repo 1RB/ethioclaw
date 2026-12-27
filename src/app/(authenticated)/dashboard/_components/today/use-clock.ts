@@ -3,22 +3,27 @@
 import { useEffect, useState } from "react";
 import moment from "moment-timezone";
 
-const TICK_MS = 60_000;
+const MINUTE_MS = 60_000;
 
 /**
  * Starts from the server's time so the first client render matches the HTML,
- * then keeps itself current.
+ * then changes with every minute, together with the clock of the device.
  */
 export function useClock(initialNow: number): number {
   const [now, setNow] = useState(initialNow);
 
   useEffect(() => {
-    const tick = () => setNow(moment().valueOf());
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const current = moment().valueOf();
+      setNow(current);
+      clearTimeout(timer);
+      timer = setTimeout(tick, MINUTE_MS - (current % MINUTE_MS));
+    };
     tick();
-    const interval = setInterval(tick, TICK_MS);
     document.addEventListener("visibilitychange", tick);
     return () => {
-      clearInterval(interval);
+      clearTimeout(timer);
       document.removeEventListener("visibilitychange", tick);
     };
   }, []);

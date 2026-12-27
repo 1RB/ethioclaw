@@ -28,8 +28,9 @@ interface MarginNotesProps {
 }
 
 /**
- * Beside the thread where there is room: the date and up to three things that
- * are true now. Each one opens Today at its row.
+ * Beside the thread where there is room: the day and the time, large and
+ * quiet, and up to three things that are true now. Each one opens Today at its
+ * row.
  */
 export function MarginNotes({ isHidden, dailyCheck }: MarginNotesProps) {
   const { openDoor } = useShell();
@@ -85,39 +86,46 @@ export function MarginNotes({ isHidden, dailyCheck }: MarginNotesProps) {
     });
   }
 
+  const local = moment.tz(now, timezone);
+
   return (
     <aside
       aria-label="Today at a glance"
       className={cn(
-        "pointer-events-none absolute top-0 left-0 z-10 hidden w-60 flex-col items-start pt-4 pl-4 transition-[opacity,visibility] duration-200 xl:flex",
+        "pointer-events-none absolute inset-y-0 left-0 z-10 hidden w-[calc(50%-23rem)] grid-rows-[1fr_auto_1fr] justify-items-start pl-5 transition-[opacity,visibility] duration-200 xl:grid min-[90rem]:pl-13",
         isHidden && "invisible opacity-0",
       )}
     >
       <button
         type="button"
         onClick={() => openDoor(TODAY_PATH)}
-        className="text-row focus-visible:ring-ring pointer-events-auto flex h-11 items-center rounded-full px-3 font-medium outline-none focus-visible:ring-2"
+        aria-label={`Open Today. It is ${local.format("dddd D MMMM, h:mm A")}`}
+        className="text-clock focus-visible:ring-ring rounded-control text-foreground/85 hover:text-foreground pointer-events-auto row-start-2 px-3 text-left whitespace-nowrap transition-colors outline-none focus-visible:ring-2"
       >
-        {moment.tz(now, timezone).format("dddd D MMMM")}
+        <span className="block">{local.format("ddd")}</span>
+        <span className="block">{local.format("MMM D")}</span>
+        <span className="block">{local.format("h:mm A")}</span>
       </button>
-      {notes.map(({ rowId, title, detail, isUrgent }) => (
-        <button
-          key={`${rowId} ${title}`}
-          type="button"
-          onClick={() => openDoor(TODAY_PATH, rowId)}
-          className="text-detail text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-control pointer-events-auto min-h-11 max-w-full px-3 py-1.5 text-left transition-colors outline-none focus-visible:ring-2"
-        >
-          <span className="line-clamp-2 break-words">{title}</span>
-          <span
-            className={cn(
-              "block truncate tabular-nums",
-              isUrgent && "text-signal",
-            )}
+      <div className="row-start-3 flex w-full max-w-64 min-w-0 flex-col items-start pt-4">
+        {notes.map(({ rowId, title, detail, isUrgent }) => (
+          <button
+            key={`${rowId} ${title}`}
+            type="button"
+            onClick={() => openDoor(TODAY_PATH, rowId)}
+            className="text-detail text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-control pointer-events-auto min-h-11 max-w-full px-3 py-1.5 text-left transition-colors outline-none focus-visible:ring-2"
           >
-            {detail}
-          </span>
-        </button>
-      ))}
+            <span className="line-clamp-2 break-words">{title}</span>
+            <span
+              className={cn(
+                "block truncate tabular-nums",
+                isUrgent && "text-signal",
+              )}
+            >
+              {detail}
+            </span>
+          </button>
+        ))}
+      </div>
     </aside>
   );
 }

@@ -15,6 +15,7 @@ import { JumpButton } from "./jump-button";
 import { ThreadFooter } from "./thread-footer";
 import { ThreadRow } from "./thread-row";
 import { getRow, useRowIds } from "./thread-rows";
+import { TopBlur } from "./top-blur";
 import { ThreadSkeleton } from "./thread.skeleton";
 import { useHiddenCards } from "./use-hidden-cards";
 import { TODAY_PATH } from "../../shell/screens";
@@ -215,6 +216,7 @@ export function Thread({ assistantName }: { assistantName: string }) {
             </div>
           </div>
         </div>
+        <TopBlur />
         {jumpButton && !hasBar && (
           <div
             className={cn(

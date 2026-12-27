@@ -1,5 +1,5 @@
-import { clsx, type ClassValue } from "clsx"
-import { extendTailwindMerge } from "tailwind-merge"
+import { clsx, type ClassValue } from "clsx";
+import { extendTailwindMerge } from "tailwind-merge";
 
 // Without these names, tailwind-merge takes `text-bubble` for a colour and drops
 // it next to `text-foreground`.
@@ -15,6 +15,7 @@ const twMerge = extendTailwindMerge({
         "card-title",
         "detail",
         "label",
+        "clock",
       ],
       radius: ["control", "bubble", "bubble-joined", "panel", "field"],
       ease: ["spring-ui", "spring-sheet", "spring-pop"],
@@ -30,8 +31,8 @@ const twMerge = extendTailwindMerge({
       ],
     },
   },
-})
+});
 
 export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
+  return twMerge(clsx(inputs));
 }
