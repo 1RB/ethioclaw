@@ -29,6 +29,7 @@ export const getInstance = protectedProcedure.query(async ({ ctx }) => {
         currentStep: true,
         name: true,
         writingStyle: true,
+        customStyle: true,
         personality: true,
         emoji: true,
         lore: true,

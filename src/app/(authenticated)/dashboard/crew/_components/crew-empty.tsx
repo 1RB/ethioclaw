@@ -13,7 +13,7 @@ export function CrewEmpty({ onPick }: CrewEmptyProps) {
       <p className="text-muted-foreground text-row mt-1">
         You can change anything before adding them.
       </p>
-      <ul className="divide-border border-border mt-4 divide-y border-y">
+      <ul className="border-border *:border-border mt-4 grid border-t *:border-b">
         {CREW_TEMPLATES.map((template) => (
           <li key={template.name}>
             <button

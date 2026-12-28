@@ -4,6 +4,7 @@ import {
   type ThreadToolPart,
 } from "~/server/api/routers/conversation/thread-message";
 import type { BubbleTarget, ComposerUi, ThreadItem } from "../contract";
+import { getTargetFiles } from "../files/get-target-files";
 import { canReplyTo } from "./can-respond";
 import { getBubbleText } from "./get-bubble-text";
 
@@ -12,6 +13,7 @@ export type MenuAction =
   | "resend"
   | "reply"
   | "copy"
+  | "download"
   | "edit"
   | "text"
   | "request"
@@ -25,7 +27,9 @@ export type MenuAction =
 /** They only steer the conversation, so they aren't something the assistant did. */
 const HIDDEN_TOOLS: ThreadToolPart["toolName"][] = [
   "acknowledge",
+  "react",
   "withdraw_request",
+  "approve_request",
 ];
 
 /** Text only, and never one that was already taken back. */
@@ -47,12 +51,16 @@ export function getMenuActions(
   target: BubbleTarget,
   input: NonNullable<ComposerUi["menu"]>["input"],
   now: Date,
+  /** The day's limit is reached, so nothing gets an answer. */
+  isClosed: boolean,
 ): MenuAction[] {
   if (message.unsent) return [];
 
   const isMine = message.role === "user";
   const hasText =
-    !target.approvalId && getBubbleText(message, target).trim() !== "";
+    !target.approvalId &&
+    !target.fileId &&
+    getBubbleText(message, target).trim() !== "";
   const { delivery } = message;
   const isUnsaved = delivery !== null && delivery !== "sent";
   const didWork = message.parts.some(
@@ -61,17 +69,22 @@ export function getMenuActions(
   );
 
   const offers: Array<[MenuAction, boolean]> = [
-    ["answer", message.unanswered],
-    ["resend", delivery === "failed" || delivery === "held_back"],
-    ["reply", canReplyTo(message)],
+    ["answer", !isClosed && message.unanswered],
+    [
+      "resend",
+      !isClosed && (delivery === "failed" || delivery === "held_back"),
+    ],
+    ["reply", !isClosed && canReplyTo(message)],
     ["copy", hasText],
-    ["edit", canEdit(message, now)],
+    // Several are saved one by one, from where they are shown large
+    ["download", getTargetFiles(message, target).length === 1],
+    ["edit", !isClosed && canEdit(message, now)],
     // A mouse selects text in place.
     ["text", hasText && input === "touch"],
     ["request", isMine && !!message.note],
     ["versions", isMine && message.edited],
     ["steps", !isMine && didWork],
-    ["retry", !isMine && message.retry !== null],
+    ["retry", !isClosed && !isMine && message.retry !== null],
     ["unsend", !isUnsaved && message.removal === "unsend"],
     ["delete", !isUnsaved && message.removal === "delete"],
     ["discard", isUnsaved && delivery !== "sending"],

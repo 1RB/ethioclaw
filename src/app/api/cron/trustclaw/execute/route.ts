@@ -13,8 +13,12 @@ import {
 } from "~/server/api/routers/trustclaw/agent/conversation/run-scheduled";
 import { deliverReply } from "~/server/api/routers/trustclaw/agent/telegram/deliver-reply";
 import { notifyInstance } from "~/server/push/notify-instance";
+import { countRun } from "~/server/worker/count-runs";
 import { authorizeCron } from "../authorize";
+import { createRunningLock } from "../running-lock";
 import { executeJobInput, cronJobRow, type CronJobRow } from "./route.schema";
+import { startLockHeartbeat } from "./start-lock-heartbeat";
+import { takeOverJobs } from "./take-over-jobs";
 
 const RELEASE_ATTEMPTS = 3;
 
@@ -111,17 +115,20 @@ function getError(
 /** Nothing here says anything about the jobs, which are released already. */
 async function followUp(
   { instanceId, telegramChatId }: CronJobRow,
-  { replyId, isQueued, contextTokens }: ScheduledOutcome,
+  { replyId, status, isQueued, contextTokens }: ScheduledOutcome,
 ) {
   try {
     // Linked chats get the reply itself, with a link to what waits.
     if (telegramChatId) await deliverReply({ instanceId, replyId });
-    else if (await hasPendingApproval(instanceId, replyId)) {
-      await notifyInstance({
-        instanceId,
-        reason: "approval",
-        messageId: replyId,
-      });
+    else {
+      const isHeld = await hasPendingApproval(instanceId, replyId);
+      if (isHeld || status === "complete") {
+        await notifyInstance({
+          instanceId,
+          reason: isHeld ? "approval" : "reply_finished",
+          messageId: replyId,
+        });
+      }
     }
   } catch (error) {
     console.error("[cron/execute] telling the user failed:", error);
@@ -147,7 +154,11 @@ async function executeJobs(
   nowOverride?: string,
 ) {
   const now = nowOverride ? new Date(nowOverride) : new Date();
-  const outcome = await runJobs(jobs);
+  const stopHeartbeat = startLockHeartbeat(
+    jobs.map(({ id }) => id),
+    invocationId,
+  );
+  const outcome = await runJobs(jobs).finally(stopHeartbeat);
   await releaseJobs(jobs, invocationId, now, outcome);
   if (outcome?.type === "skipped") {
     await deliverNote(jobs[0]!, outcome);
@@ -178,17 +189,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "No jobs found" }, { status: 404 });
   }
 
-  // Filter to jobs with valid fencing tokens
-  const validJobs = jobs.filter((job) => job.lockedBy === invocationId);
+  // Only one process gets them, also if this request was sent to two.
+  const ownId = createRunningLock();
+  const ownIds = await takeOverJobs(jobIds, { from: invocationId, to: ownId });
+  const validJobs = jobs.filter(({ id }) => ownIds.has(id));
 
   if (validJobs.length === 0) {
     return NextResponse.json(
-      { error: "Fencing token mismatch for all jobs" },
+      { error: "Another process has all of these jobs" },
       { status: 403 },
     );
   }
 
-  after(executeJobs(validJobs, invocationId, nowOverride));
+  after(countRun(executeJobs(validJobs, ownId, nowOverride)));
 
   return NextResponse.json(
     { status: "accepted", jobCount: validJobs.length },

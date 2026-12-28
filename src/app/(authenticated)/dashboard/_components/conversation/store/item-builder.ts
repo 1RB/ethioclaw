@@ -1,4 +1,3 @@
-import type { OutgoingImage } from "~/server/api/routers/conversation/send-message.schema";
 import type {
   ReactionEmoji,
   ThreadMessage,
@@ -23,11 +22,7 @@ export interface ItemSources {
   /** Messages that a reply has started on, which their rows may not say yet. */
   answeredBy: Map<string, string>;
   entries: OutboxEntry[];
-  /** Pictures sent from here, so they aren't loaded again under another address. */
-  localImages: Map<string, ThreadPart[]>;
   isOnline: boolean;
-  /** How many of its parts can be drawn now. The rest isn't shown yet. */
-  countReady: (parts: ThreadPart[], isRunning: boolean) => number;
   getReactions: (id: string) => Record<string, ReactionDelivery> | undefined;
 }
 
@@ -73,15 +68,6 @@ function toDelivery(entry: OutboxEntry, isOnline: boolean): Delivery {
     return isOnline ? "sending" : "offline";
   }
   return entry.state;
-}
-
-export function toImageParts(images: OutgoingImage[]): ThreadPart[] {
-  return images.map(({ data, width, height }) => ({
-    type: "image",
-    url: data,
-    width,
-    height,
-  }));
 }
 
 /**
@@ -160,41 +146,23 @@ export class ItemBuilder {
     const shown = sources.shownParts.get(id);
     const answeredById =
       message.answeredById ?? sources.answeredBy.get(id) ?? null;
-    const images = sources.localImages.get(id);
     const reactionDelivery = sources.getReactions(id) ?? NO_REACTIONS;
-
-    const isRunning = message.runStatus === "running";
-    const parts = live
-      ? getFurthest(live.parts, getFurthest(message.parts, shown))
-      : isRunning
-        ? getFurthest(message.parts, shown)
-        : message.parts;
-    const ready = sources.countReady(parts, isRunning || live !== null);
-    const isWhole = ready === parts.length;
 
     return this.remember(
       id,
-      [
-        row,
-        live,
-        patch,
-        shown,
-        answeredById,
-        images,
-        reactionDelivery,
-        isWhole || ready,
-      ],
+      [row, live, patch, shown, answeredById, reactionDelivery],
       cache,
       () => {
+        const isRunning = message.runStatus === "running";
+        const parts = live
+          ? getFurthest(live.parts, getFurthest(message.parts, shown))
+          : isRunning
+            ? getFurthest(message.parts, shown)
+            : message.parts;
         const waiting = message.waiting && answeredById === null;
         return {
           ...message,
-          parts:
-            images && !message.unsent
-              ? [...images, ...parts.filter(({ type }) => type !== "image")]
-              : parts.slice(0, ready),
-          // With something still to come, it isn't over for whoever reads it
-          runStatus: isWhole ? message.runStatus : "running",
+          parts,
           answeredById,
           waiting,
           ...(patch !== "hidden" && patch),
@@ -212,7 +180,7 @@ export class ItemBuilder {
     { isOnline, rows }: ItemSources,
     cache: typeof this.cache,
   ): ThreadItem {
-    const { id, text, quote, excerpt } = entry;
+    const { id, text, files, quote, excerpt } = entry;
     const delivery = toDelivery(entry, isOnline);
     // Only its place counts. A clock that runs behind must not put it higher up.
     const at = Math.max(entry.typedAt, earliest);
@@ -221,10 +189,7 @@ export class ItemBuilder {
       ...BLANK,
       id,
       role: "user",
-      parts: [
-        ...toImageParts(entry.images),
-        ...(text ? [{ type: "text" as const, text }] : []),
-      ],
+      parts: [...(text ? [{ type: "text" as const, text }] : []), ...files],
       createdAt: new Date(at),
       updatedAt: new Date(at),
       waiting: true,

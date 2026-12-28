@@ -1,9 +1,6 @@
 // Chrome cuts off utterances that run past about 15 seconds.
 const MAX_CHUNK = 200;
 
-/** Our name, but not where it is part of an address. */
-const NAME = /(?<![\p{L}\p{N}@./-])claw\.et(?![\p{L}\p{N}/-])/giu;
-
 export function stripMarkdown(markdown: string): string {
   return markdown
     .replace(/```[\s\S]*?(```|$)/g, "\n")
@@ -27,7 +24,6 @@ export function stripMarkdown(markdown: string): string {
 export function toSpeechChunks(markdown: string): string[] {
   const chunks: string[] = [];
   const pieces = stripMarkdown(markdown)
-    .replace(NAME, "claw it")
     .split(/(?<=[.!?。።])\s+|\n/u)
     .flatMap(
       (sentence) =>

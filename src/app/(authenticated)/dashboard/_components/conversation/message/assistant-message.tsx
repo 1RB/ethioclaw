@@ -54,9 +54,6 @@ export function AssistantMessage({
         const isBubble = block.type === "bubble";
         const joinsPrevious =
           isBubble && (above ? above.type === "bubble" : joinsAbove);
-        // Words below a request come in one piece, where the dots were meanwhile
-        const opens =
-          block.key === firstKey || (isNew && above?.type === "card");
         const isCrowned = isBubble && hasReaction(message, block.bubbleKey);
         return (
           <div
@@ -74,8 +71,8 @@ export function AssistantMessage({
                   text={block.text}
                   isWide={block.isWide}
                   isGrowing={isRunning && !below}
-                  isNew={isNew && !opens}
-                  opensFromDots={opens}
+                  isNew={isNew && block.key !== firstKey}
+                  opensFromDots={block.key === firstKey}
                   isLast={block === lastBubble}
                   joinsAbove={joinsPrevious}
                   joinsBelow={

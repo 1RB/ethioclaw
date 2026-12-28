@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   getDepth,
+  getDoor,
   getParentPath,
-  INFO_PATH,
+  THREAD_PATH,
+  type DoorPath,
   type ScreenDepth,
 } from "./screens";
 import {
@@ -39,16 +41,20 @@ export function useScreenStack() {
   const pathname = usePathname();
   const router = useRouter();
   const [origin, setOrigin] = useState<Origin>("app");
-  // The thread and Info are mounted already, so they show on the tap itself and
+  // The thread and the doors are mounted already, so they show on the tap itself and
   // the address follows. Null once it has.
   const [ahead, setAhead] = useState<string | null>(null);
+  // Where to end up while a step back is under way. Whatever is asked for until it
+  // has landed only changes this. Null while none is.
+  const [target, setTarget] = useState<string | null>(null);
   const [lastPathname, setLastPathname] = useState(pathname);
-  if (pathname !== lastPathname) {
+  const isFollowed = pathname !== lastPathname;
+  if (isFollowed) {
     setLastPathname(pathname);
-    setAhead(null);
+    setAhead(target);
   }
 
-  const path = pathname === lastPathname ? (ahead ?? pathname) : pathname;
+  const path = (isFollowed ? target : ahead) ?? pathname;
   const [shown, setShown] = useState<ShownStack>(() => {
     const depth = getDepth(path);
     return { path, depth, from: depth, isMoving: false };
@@ -59,12 +65,43 @@ export function useScreenStack() {
       path,
       depth,
       from: shown.depth,
-      isMoving: origin !== "browser" && depth !== shown.depth,
+      isMoving:
+        origin !== "browser" &&
+        (depth !== shown.depth || getDoor(path) !== getDoor(shown.path)),
     });
   }
 
   const recordedRef = useRef<string | null>(null);
-  const isReplacingRef = useRef(false);
+  /** Where the navigation leads that takes the place of the current screen. */
+  const replacingRef = useRef<string | null>(null);
+
+  /**
+   * A step back wherever the history has the way there, so Back never leads to
+   * what was closed. `from` is the real address, since a navigation that is still
+   * under way isn't in the history, and this one takes its place.
+   */
+  const travel = useCallback(
+    (from: string, to: string, isUp: boolean) => {
+      const previous = getPreviousPath();
+      const isOverDoor =
+        getDepth(from) === 2 && previous === getParentPath(from);
+      if (
+        getDepth(to) < getDepth(from) &&
+        (previous === to || (isOverDoor && getDepth(to) === 1))
+      ) {
+        setOrigin("arrow");
+        setTarget(to);
+        router.back();
+        return;
+      }
+      const isPush =
+        from !== to && (from === THREAD_PATH || (to === THREAD_PATH && !isUp));
+      replacingRef.current = isPush || from === to ? null : to;
+      if (isPush) router.push(to);
+      else router.replace(to);
+    },
+    [router],
+  );
 
   useEffect(() => {
     if (recordedRef.current === pathname) return;
@@ -74,13 +111,22 @@ export function useScreenStack() {
       startScreenHistory(pathname);
       return;
     }
+    const isReplaced = replacingRef.current === pathname;
+    replacingRef.current = null;
     recordScreen(
       pathname,
-      isReplacingRef.current ? "replace" : origin === "app" ? "push" : "pop",
+      isReplaced
+        ? "replace"
+        : target === null && origin === "app"
+          ? "push"
+          : "pop",
     );
-    isReplacingRef.current = false;
+    // One that was faster than the step back, which still comes
+    if (isReplaced && target !== null) return;
     setOrigin("app");
-  }, [pathname, origin]);
+    setTarget(null);
+    if (target !== null && target !== pathname) travel(pathname, target, false);
+  }, [pathname, origin, target, travel]);
 
   useEffect(() => {
     if (!shown.isMoving) return;
@@ -104,37 +150,32 @@ export function useScreenStack() {
     };
   }, []);
 
-  /** A second tap on the arrow, before the address followed the first. */
-  const isQueuedRef = useRef(false);
+  const goTo = useCallback(
+    (next: string, isUp: boolean) => {
+      if (path === next) return;
+      setAhead(next);
+      if (target === null) travel(pathname, next, isUp);
+      else setTarget(next);
+    },
+    [path, pathname, target, travel],
+  );
 
-  const openInfo = useCallback(() => {
-    if (path === INFO_PATH) return;
-    setAhead(INFO_PATH);
-    router.push(INFO_PATH);
-  }, [path, router]);
-
-  const goBack = useCallback(() => {
-    if (path !== pathname) {
-      isQueuedRef.current = true;
-      return;
-    }
-    const parent = getParentPath(pathname);
-    setOrigin("arrow");
-    setAhead(parent);
-    if (getPreviousPath() === parent) {
-      router.back();
-    } else {
-      isReplacingRef.current = true;
-      router.replace(parent);
-    }
-  }, [path, pathname, router]);
-
-  useEffect(() => {
-    if (!isQueuedRef.current || path !== pathname) return;
-    isQueuedRef.current = false;
-    if (getDepth(path) > 0) goBack();
-  }, [goBack, path, pathname]);
+  /** From one door to the other, or from a page, Back still leads to the thread. */
+  const openDoor = useCallback((door: DoorPath) => goTo(door, false), [goTo]);
+  const closeAll = useCallback(() => goTo(THREAD_PATH, false), [goTo]);
+  const goBack = useCallback(
+    () => goTo(getParentPath(path), true),
+    [goTo, path],
+  );
 
   const { depth, from, isMoving } = shown;
-  return { depth, from, isMoving, openInfo, goBack };
+  return {
+    depth,
+    from,
+    isMoving,
+    door: getDoor(shown.path),
+    openDoor,
+    goBack,
+    closeAll,
+  };
 }

@@ -1,31 +1,22 @@
 "use client";
 
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useRef } from "react";
 import { trpc } from "~/clients/trpc";
 import { Button } from "~/components/ui/button";
-import {
-  isNewCard,
-  noteKnownCards,
-} from "../conversation/store/thread-signals";
 import { useConversation } from "../conversation/store/use-conversation";
-import { noteCardOnScreen } from "../conversation/thread/cat-card";
+import { focusRegion } from "../shell/focus-region";
 import { ApprovalCardSkeleton } from "./approval-card.skeleton";
-import { ApprovalRequest } from "./approval-request";
+import { DecidedApproval } from "./decided-approval";
+import { PendingApproval } from "./pending-approval";
 import type { Decision } from "./use-decide-approval";
 
 interface ApprovalCardProps {
   id: string;
-  /** The cat sits on the newest request of the thread. */
-  hasCat?: boolean;
   onDecided?: (decision: Decision) => void;
 }
 
-/** A request by its id. In a running conversation it is loaded before it is shown. */
-export function ApprovalCard({
-  id,
-  hasCat = false,
-  onDecided,
-}: ApprovalCardProps) {
+/** A request, from waiting until it was sent, skipped or didn't work. */
+export function ApprovalCard({ id, onDecided }: ApprovalCardProps) {
   const { data, isLoading, refetch } = trpc.assistant.getApproval.useQuery(
     { id },
     {
@@ -41,16 +32,18 @@ export function ApprovalCard({
     if (status && liveStatus && liveStatus !== status) void refetch();
   }, [liveStatus, status, refetch]);
 
-  // From now on the cat is simply there, also if it comes back to this card
+  // Its buttons go once it is decided, and the focus with them
+  const cardRef = useRef<HTMLElement>(null);
+  const isDecidedHereRef = useRef(false);
+  const isPending = status === "pending";
   useEffect(() => {
-    if (status) noteKnownCards([id]);
-  }, [id, status]);
-  // Before the cat moves on to the next card, this one is drawn as decided
-  useLayoutEffect(() => {
-    if (status) noteCardOnScreen(id, status === "pending");
-  }, [id, status]);
+    if (isPending || !isDecidedHereRef.current) return;
+    isDecidedHereRef.current = false;
+    if (document.activeElement !== document.body) return;
+    focusRegion(cardRef.current);
+  }, [isPending]);
 
-  if (isLoading) return <ApprovalCardSkeleton hasCat={hasCat} />;
+  if (isLoading) return <ApprovalCardSkeleton />;
   if (!data) {
     return (
       <div className="border-border text-row rounded-panel flex w-full flex-wrap items-center justify-between gap-3 border p-4">
@@ -65,11 +58,22 @@ export function ApprovalCard({
   }
 
   return (
-    <ApprovalRequest
-      approval={data}
-      hasCat={hasCat}
-      isNew={isNewCard(id)}
-      onDecided={onDecided}
-    />
+    <article
+      ref={cardRef}
+      aria-label={data.title}
+      className="border-border bg-card rounded-panel focus-visible:ring-ring @container w-full min-w-0 border p-4 outline-none focus-visible:ring-2"
+    >
+      {data.status === "pending" ? (
+        <PendingApproval
+          approval={data}
+          onDecide={() => {
+            isDecidedHereRef.current = true;
+          }}
+          onDecided={onDecided}
+        />
+      ) : (
+        <DecidedApproval approval={data} />
+      )}
+    </article>
   );
 }

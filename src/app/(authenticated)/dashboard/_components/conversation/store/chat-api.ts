@@ -1,5 +1,6 @@
 import { INSTANCE_HEADER } from "~/server/api/instance-header";
 import {
+  CHAT_CLOSED_STATUS,
   chatAccepted,
   type ChatRequest,
 } from "~/server/api/routers/conversation/send-message.schema";
@@ -19,15 +20,18 @@ export type ChatAnswer =
   | { type: "queued"; message: ThreadMessage | null }
   | { type: "already_started" }
   | { type: "refused"; reason: string | null }
+  /** The day's limit is reached. */
+  | { type: "closed" }
   | { type: "lost"; reason: LostReason }
   | { type: "unreachable" };
 
 /** The message itself says that it wasn't sent. These say why. */
 const REFUSALS: Record<number, string> = {
+  400: "Something in that message is gone, such as a file or what it replies to.",
   413: "That message is too long.",
 };
 
-/** How long to wait for an answer to begin. Photos on slow mobile data need more. */
+/** How long to wait for an answer to begin. Long texts on slow mobile data need more. */
 const LIMIT_MS = 15_000;
 const UPLOAD_CHARS_PER_MS = 20;
 
@@ -35,8 +39,10 @@ const UPLOAD_CHARS_PER_MS = 20;
 export class ChatApi {
   constructor(private readonly instanceId: string) {}
 
-  send({ id, text, images, quote, action }: OutboxEntry): Promise<ChatAnswer> {
-    return this.post({ message: { id, text, images, quote, action } });
+  send(entry: OutboxEntry): Promise<ChatAnswer> {
+    const { id, text, quote, action } = entry;
+    const files = entry.files.map(({ fileId }) => fileId);
+    return this.post({ message: { id, text, files, quote, action } });
   }
 
   /** Asks for waiting messages to be answered. */
@@ -71,6 +77,7 @@ export class ChatApi {
       if (status >= 500 || status === 408 || status === 429) {
         return { type: "unreachable" };
       }
+      if (status === CHAT_CLOSED_STATUS) return { type: "closed" };
       const lost = getLostReason(status);
       if (lost) return { type: "lost", reason: lost };
       if (!response.ok) {

@@ -67,7 +67,7 @@ export function CrewClient() {
       ) : crew.length === 0 ? (
         <CrewEmpty onPick={edit} />
       ) : (
-        <ul className="divide-border border-border divide-y border-y">
+        <ul className="border-border *:border-border grid border-t *:border-b">
           {crew.map((member) => (
             <CrewRow
               key={member.id}

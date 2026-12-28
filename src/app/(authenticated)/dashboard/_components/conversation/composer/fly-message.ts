@@ -8,6 +8,8 @@ const FADE_MS = 50;
 const MAX_MS = 600;
 /** Part of the screen above which a copy would cover too much on its way. */
 const MAX_HEIGHT = 0.4;
+/** Not part of the quote above it. */
+const OWN = ":not([data-quote] *)";
 
 export interface Words {
   text: string;
@@ -44,7 +46,7 @@ export function measureWords(field: HTMLTextAreaElement): Words | null {
 
 /** The first letter of a bubble, halfway up its line. */
 function findFirstLetter(bubble: HTMLElement) {
-  const paragraph = bubble.querySelector("p");
+  const paragraph = bubble.querySelector(`p${OWN}`);
   if (!paragraph) return null;
   const range = document.createRange();
   range.selectNodeContents(paragraph);
@@ -67,8 +69,8 @@ export function flyMessage(
   const rows = bubble?.closest<HTMLElement>("[data-row]")?.parentElement;
   const scroller = bubble?.closest<HTMLElement>('[role="log"]');
   if (!bubble || !rows || !scroller) return;
-  // The simple rise is for those: a quote or photo, or a text cut short
-  if (bubble.querySelector("button, img")) return;
+  // The simple rise is for those: a photo, or a text cut short. A quote comes along
+  if (bubble.querySelector(`button${OWN}, img${OWN}`)) return;
 
   const { transform } = getComputedStyle(rows);
   const drift = transform === "none" ? 0 : new DOMMatrix(transform).m42;

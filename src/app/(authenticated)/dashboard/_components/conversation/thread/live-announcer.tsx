@@ -1,5 +1,7 @@
 "use client";
 
+import { describeFiles } from "../files/describe-files";
+import { getTargetFiles } from "../files/get-target-files";
 import { useConversation } from "../store/use-conversation";
 import { isFresh } from "../store/thread-signals";
 
@@ -16,9 +18,13 @@ export function LiveAnnouncer({ assistantName }: { assistantName: string }) {
     }
     if (last?.role !== "assistant" || last.runStatus === "running") return "";
     if (!isFresh(last.id)) return "";
-    return last.parts
-      .flatMap((part) => (part.type === "text" ? [part.text] : []))
-      .join("\n");
+    const files = describeFiles(getTargetFiles(last, { bubbleKey: "" }));
+    return [
+      ...last.parts.flatMap((part) =>
+        part.type === "text" ? [part.text] : [],
+      ),
+      ...(files ? [`Sent: ${files}`] : []),
+    ].join("\n");
   });
 
   return (

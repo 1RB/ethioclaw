@@ -1,6 +1,12 @@
 "use client";
 
+import { stripMarkdown } from "~/server/api/routers/conversation/strip-markdown";
 import type { ThreadQuote } from "~/server/api/routers/conversation/thread-message";
+import { cn } from "~/lib/utils";
+import { describeFiles } from "../files/describe-files";
+import { FileThumb } from "../files/file-thumb";
+import { getQuotedFiles } from "../files/get-quoted-files";
+import { useConversation } from "../store/use-conversation";
 import { useConversationActions } from "../store/use-conversation-actions";
 
 const BUBBLE =
@@ -12,10 +18,20 @@ const BUBBLE =
  */
 export function MessageQuote({ quote }: { quote: ThreadQuote }) {
   const { jumpTo } = useConversationActions();
-  const { id, bubbleKey, approvalId, excerpt, deleted } = quote;
+  const { id, bubbleKey, approvalId, role, excerpt, deleted } = quote;
+  const message = useConversation(({ messages }) =>
+    messages.find((item) => item.id === id),
+  );
+  const files = message ? getQuotedFiles(message, quote) : [];
+  const [file] = files;
+  const text = file
+    ? describeFiles(files)
+    : role === "assistant"
+      ? stripMarkdown(excerpt)
+      : excerpt;
 
   return (
-    <div className="relative mb-1 flex max-w-full pr-7">
+    <div data-quote className="relative mb-1 flex max-w-full pr-7">
       {deleted ? (
         <p className={`${BUBBLE} truncate italic`}>Message deleted</p>
       ) : (
@@ -26,13 +42,24 @@ export function MessageQuote({ quote }: { quote: ThreadQuote }) {
               messageId: id,
               bubbleKey,
               approvalId: approvalId ?? undefined,
+              fileId:
+                role === "assistant" && file?.type === "file"
+                  ? file.fileId
+                  : undefined,
             })
           }
-          className={`${BUBBLE} focus-visible:ring-ring relative outline-none after:absolute after:-inset-x-2 after:-inset-y-1.5 focus-visible:ring-2`}
+          className={cn(
+            BUBBLE,
+            "focus-visible:ring-ring relative outline-none after:absolute after:-inset-x-2 after:-inset-y-1.5 focus-visible:ring-2",
+            file && "flex items-center gap-2 pl-1.5",
+          )}
         >
           <span className="sr-only">In reply to: </span>
-          <span className="line-clamp-2 [overflow-wrap:anywhere]">
-            {excerpt || "Photo"}
+          {file && (
+            <FileThumb file={file} className="size-8 rounded-[0.6875rem]" />
+          )}
+          <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
+            {text || "Photo"}
           </span>
         </button>
       )}

@@ -4,9 +4,9 @@ import type { InferrableClientTypes } from "@trpc/server/unstable-core-do-not-im
 const CODE_DESCRIPTIONS: Record<string, string> = {
   UNAUTHORIZED: "Please log in again",
   FORBIDDEN: "You don't have permission to do this",
-  NOT_FOUND: "That isn't there anymore",
-  TOO_MANY_REQUESTS: "Too many tries. Wait a moment, then try again",
-  TIMEOUT: "That took too long. Try again",
+  NOT_FOUND: "The requested resource was not found",
+  TOO_MANY_REQUESTS: "Please wait a moment and try again",
+  TIMEOUT: "The request timed out - please try again",
   INTERNAL_SERVER_ERROR: "Something went wrong on our end",
 };
 
@@ -20,11 +20,6 @@ function getCode(error: TRPCClientError<InferrableClientTypes>) {
   return (error.data as { code?: string } | undefined)?.code;
 }
 
-/** Whether the server said so itself. If not, the request may still be on its way to it. */
-export function getHasAnswer(error: unknown): boolean {
-  return isTrpcError(error) && getCode(error) !== undefined;
-}
-
 /** Why the server refused. Every CONFLICT is thrown with a message written for the user. */
 export function getRefusal(error: unknown): string | null {
   return isTrpcError(error) && getCode(error) === "CONFLICT"
@@ -36,7 +31,8 @@ export function parseTrpcError(error: unknown): {
   title: string;
   description?: string;
 } {
-  const defaultMessage = "That didn't work. Try again";
+  const defaultMessage =
+    "Something went wrong. Our team has been notified and we are on it!";
 
   if (isTrpcError(error)) {
     const code = getCode(error);

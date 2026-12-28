@@ -27,7 +27,8 @@ export function describeRequestState(approval: RequestApproval): {
     case "pending":
       return {
         title,
-        status: "NOT done. It is waiting on its card for them to decide.",
+        status:
+          "NOT done. It is waiting for their yes. Nothing else has to wait for it.",
       };
     case "executing":
       return { title, status: "They approved it. It is running right now." };

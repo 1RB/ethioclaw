@@ -6,18 +6,21 @@ export interface BubbleAttributes {
   "data-message-id": string;
   "data-bubble-key": string;
   "data-approval-id": string | undefined;
+  "data-file-id": string | undefined;
 }
 
 export function getBubbleAttributes({
   messageId,
   bubbleKey,
   approvalId,
+  fileId,
 }: BubbleTarget): BubbleAttributes {
   return {
     "data-bubble": "",
     "data-message-id": messageId,
     "data-bubble-key": bubbleKey,
     "data-approval-id": approvalId,
+    "data-file-id": fileId,
   };
 }
 
@@ -35,12 +38,15 @@ export function findBubble({
   messageId,
   bubbleKey,
   approvalId,
+  fileId,
 }: BubbleTarget): HTMLElement | null {
   const bubbles = findBubbles(messageId);
   return (
     bubbles.find(
       ({ dataset }) =>
-        dataset.bubbleKey === bubbleKey && dataset.approvalId === approvalId,
+        dataset.bubbleKey === bubbleKey &&
+        dataset.approvalId === approvalId &&
+        dataset.fileId === fileId,
     ) ??
     bubbles.at(-1) ??
     null
@@ -54,6 +60,7 @@ export function getLastTarget(messageId: string): BubbleTarget {
     messageId,
     bubbleKey: last?.bubbleKey ?? "",
     approvalId: last?.approvalId,
+    fileId: last?.fileId,
   };
 }
 

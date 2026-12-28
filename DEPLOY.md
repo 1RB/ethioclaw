@@ -1,4 +1,4 @@
-# Deploy claw.et for Dad + Friends
+# Deploy EthioClaw for Dad + Friends
 
 Prepped and ready. When you get home, this is a 10-minute deploy.
 
@@ -51,7 +51,7 @@ After first deploy, go to your project in the Vercel dashboard → Settings → 
 - `BETTER_AUTH_SECRET`
 - `COMPOSIO_API_KEY`
 - `CRON_SECRET`
-- `NEXT_PUBLIC_APP_URL` (set to your deployed URL, e.g. `https://claw-xyz.vercel.app`)
+- `NEXT_PUBLIC_APP_URL` (set to your deployed URL, e.g. `https://ethioclaw-xyz.vercel.app`)
 - `ANTHROPIC_API_KEY`
 - `REDIS_URL` (recommended if strangers can sign up, see Limits)
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` (optional)
@@ -72,9 +72,9 @@ Done. Give your dad the URL, he types a first message, adds an email and passwor
 - Cron jobs: once per day max (already set to daily in `vercel.json`). The same cron answers messages whose run was killed. Until it comes, opening the app or sending a message does too
 - Reminders can't come at a set time with one check a day. The assistant says so and puts them on a list, unless the person agrees to the time of the check. A cron that runs every minute lifts this
 - Sign-in and sign-up attempts are limited per address. Without `REDIS_URL` each server process counts for itself, so the limit is looser than it looks
-- AI use has a daily limit, so that a stranger can't run up your bill: 1 US dollar for each person, 0.25 in an account's first 7 days, and 6 for everyone together, estimated from the tokens. Set `AI_DAILY_LIMIT_PER_USER_USD`, `AI_DAILY_LIMIT_NEW_USER_USD` and `AI_DAILY_LIMIT_TOTAL_USD` to change them. The count starts again at midnight UTC. At the limit the assistant says so and calls no model. A call that has begun is finished, so a day can end slightly above it. Set a spending limit in the Claude Console too
+- AI use has a daily limit, so that a stranger can't run up your bill: 1 US dollar for each person, 0.25 in an account's first 7 days, and 15 for everyone together, estimated from the tokens. Set `AI_DAILY_LIMIT_PER_USER_USD`, `AI_DAILY_LIMIT_NEW_USER_USD` and `AI_DAILY_LIMIT_TOTAL_USD` to change them. The count starts again at midnight UTC. At the limit the assistant says so and calls no model. A call that has begun is finished, so a day can end slightly above it. Set a spending limit in the Claude Console too
 - The prices behind that estimate are in `src/server/api/routers/trustclaw/ai-limit/model-prices.ts`. Compare them with [the Claude price list](https://platform.claude.com/docs/en/about-claude/pricing) now and then
-- Function timeout: 5 minutes per agent turn
+- Function timeout: 5 minutes, so an agent turn gets 4. A server of your own lifts this to an hour, adds a browser and checks for due tasks every minute: see [worker/README.md](worker/README.md)
 - If you need faster crons or longer timeouts later: Vercel Pro is $20/mo
 
 ## Paying for the AI
@@ -88,7 +88,7 @@ Replies are paid by the token through the Claude API. A Claude subscription does
 
 Leave auto-reload off if you only want to use the credits. Unused ones expire at the end of each billing cycle, and new ones stop when the plan ends. [The full rules](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers).
 
-- **How far it goes:** divide the credits by the days that are left, and set `AI_DAILY_LIMIT_TOTAL_USD` a little below that. The default of 6 fits $200 over a full month.
+- **How far it goes:** divide the credits by the days that are left, and set `AI_DAILY_LIMIT_TOTAL_USD` a little below that. The default of 15 fits $200 over 13 days. For a full month it is about 6.
 - **When credits run out, or without a key:** nobody loses anything. The assistant answers that it is paused, keeps the message, and works again once there is credit.
 - **To pause it yourself:** remove `ANTHROPIC_API_KEY` and redeploy.
 - **To move to another provider:** change the provider in `src/server/clients/ai-model.ts`, the names in `allowed-models.schema.ts`, `prisma/schema.prisma` and `model-settings.tsx`, the prices in `ai-limit/model-prices.ts`, and the check in `src/lib/system-status.ts`. Saved choices of a model that is gone switch to the default, unless `getUsedModel` names another.
@@ -121,6 +121,30 @@ node -e 'const j=require("crypto").generateKeyPairSync("ec",{namedCurve:"P-256"}
 
 Keep the same keys from then on. New ones end every existing subscription. On iPhone and iPad, notifications only work once the app is on the Home Screen.
 
+## If You Want Larger Files
+
+Without this, files are kept in the database: up to 4 MB each and 50 MB per person. With a Cloudflare R2 bucket it is 50 MB each and 2 GB per person. Files that are in the database already stay there and keep working.
+
+1. In the Cloudflare dashboard open R2 Object Storage, and create a bucket such as `ethioclaw-files`. Leave public access off.
+2. On the R2 page, under "Manage API tokens", create an API token with the permission "Object Read & Write", and apply it to this bucket only. Copy the Access Key ID and the Secret Access Key. They are shown once.
+3. In the bucket's Settings, under CORS policy, add this with the address of your app. Browsers send files straight to the bucket, and without the rule they can't:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://your-app.vercel.app"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["Content-Type"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+4. Add `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` to your environment variables on Vercel, and `R2_ACCOUNT_ID` if the bucket is in another account than `CLOUDFLARE_ACCOUNT_ID`. Then redeploy: which address a page may send files to is fixed when the app is built.
+
+The origin has to match exactly, without a slash at the end. Add one for each address people use. The keys never go on the worker, which asks the app for an address for each file. If you turn R2 off again, files in the bucket can't be opened until it is back.
+
 ## If You Want Password Resets
 
 Without these, "Forgot password?" is hidden, and someone who forgets theirs is locked out.
@@ -129,7 +153,7 @@ Without these, "Forgot password?" is hidden, and someone who forgets theirs is l
 2. Add the DNS records it shows where your domain is managed, then press Verify. It can take from a few minutes to a day. Without a verified domain, Resend only delivers to your own address.
 3. Leave click tracking and open tracking off for that domain. Click tracking rewrites the link in the email, and the link is as good as a password for an hour.
 4. Under API Keys, make a key with "Sending access" only.
-5. Add `RESEND_API_KEY` and `EMAIL_FROM`, such as `claw.et <hello@mail.example.com>`, to your environment variables, then redeploy.
+5. Add `RESEND_API_KEY` and `EMAIL_FROM`, such as `EthioClaw <hello@mail.example.com>`, to your environment variables, then redeploy.
 
 The link goes to `NEXT_PUBLIC_APP_URL`, so that has to be the address people use. It works once, for an hour, and signs out every other device. One person gets at most 3 of these emails an hour. If none arrive, look for `[email]` in the logs.
 

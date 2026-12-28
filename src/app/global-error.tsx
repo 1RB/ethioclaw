@@ -2,11 +2,11 @@
 
 import "~/styles/globals.css";
 
-import { Figtree } from "next/font/google";
+import { Geist } from "next/font/google";
 import Link from "next/link";
 import { Button } from "~/components/ui/button";
 
-const sans = Figtree({
+const sans = Geist({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",

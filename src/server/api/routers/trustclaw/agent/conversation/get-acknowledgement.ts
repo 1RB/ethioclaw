@@ -1,12 +1,11 @@
 import type { StepResult, ToolSet } from "ai";
 import type { StoredPart } from "../stored-content.schema";
-import {
-  acknowledgeSchema,
-  type AcknowledgeInput,
-} from "../tools/acknowledge.schema";
+import { acknowledgeSchema } from "../tools/acknowledge.schema";
+import { toEmoji } from "../tools/to-emoji";
+import { hasReacted } from "./has-reacted";
 import { getReplyRecord } from "./get-reply-record";
 
-export type Acknowledgement = { reaction: AcknowledgeInput["reaction"] | null };
+export type Acknowledgement = { reaction: string | null };
 
 /**
  * Whether the last step ends the turn without text, decided from what really
@@ -24,7 +23,9 @@ export function getAcknowledgement(
   const input = acknowledgeSchema.safeParse(call.input);
   if (!input.success) return null;
 
-  const { reaction } = input.data;
+  const wanted = input.data.reaction;
+  const reaction = wanted === undefined ? null : toEmoji(wanted);
+  if (wanted !== undefined && !reaction) return null;
   const record = getReplyRecord({ parts, crewParts: [], approvals: new Map() });
   const isClean =
     record.failed.length === 0 &&
@@ -43,7 +44,9 @@ export function getAcknowledgement(
 
   const hasChanged = record.done.length > 0 || hasApprovedChange;
   if (reaction === "✅" && !hasChanged) return null;
-  const hasText = parts.some((part) => part.type === "text" && part.text);
+  const hasSign =
+    hasReacted(parts) ||
+    parts.some((part) => part.type === "text" && part.text);
   // Without any sign the user couldn't tell that it was read.
-  return { reaction: reaction ?? (hasText ? null : "👍") };
+  return { reaction: reaction ?? (hasSign ? null : "👍") };
 }

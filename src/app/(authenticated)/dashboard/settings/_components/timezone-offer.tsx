@@ -39,7 +39,7 @@ export function TimezoneOffer({ savedTimezone }: { savedTimezone: string }) {
   };
 
   return (
-    <div className="border-border bg-card rounded-panel text-row border p-4">
+    <div className="raised rounded-panel text-row p-4">
       <p className="font-medium">Which time zone should your assistant use?</p>
       <p className="text-muted-foreground mt-1 max-w-prose">
         Your account is on UTC, but this device is on {place}. Tasks you already

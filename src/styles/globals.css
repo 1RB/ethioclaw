@@ -58,12 +58,7 @@
   --color-bubble-them-muted: var(--bubble-them-muted);
   --color-bubble-link: var(--bubble-link);
   --color-scrim: var(--scrim);
-  --color-focus: var(--focus);
-  --color-brand: var(--brand);
-  --color-brand-foreground: var(--brand-foreground);
-  --color-cat: var(--cat);
-  --color-ok: var(--ok);
-  --color-ok-foreground: var(--ok-foreground);
+  --color-sun: var(--sun);
 
   --radius-control: 12px;
   --radius-bubble: 20px;
@@ -85,6 +80,10 @@
   --text-section: 0.9375rem;
   --text-section--line-height: 1.25rem;
   --text-section--font-weight: 600;
+  --text-clock: 3rem;
+  --text-clock--line-height: 1;
+  --text-clock--letter-spacing: -0.035em;
+  --text-clock--font-weight: 400;
   --text-row: var(--size-row);
   --text-row--line-height: var(--leading-row);
   --text-card-title: 1rem;
@@ -103,13 +102,6 @@
   --animate-bubble-send: bubble-send 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-bubble-in: bubble-in 160ms var(--ease-out) both;
   --animate-reaction-in: reaction-in 440ms var(--spring-pop) both;
-  --animate-words-in: fade-in 140ms var(--ease-out) both;
-  --animate-words-out: fade-out 110ms var(--ease-out) both;
-  --animate-arrow-up: arrow-up 120ms var(--ease-out) both;
-  --animate-arrow-disc: fade-out 120ms var(--ease-out) both;
-  /* Not before the line they are in can be seen */
-  --animate-draw-tick: draw 200ms cubic-bezier(0.65, 0, 0.35, 1) 210ms backwards;
-  --animate-draw-dash: draw 120ms cubic-bezier(0.65, 0, 0.35, 1) 210ms backwards;
   --animate-screen-in: screen-in 350ms var(--spring-ui) both;
   --animate-screen-out: screen-out 350ms var(--spring-ui) both;
   --animate-pane-in: fade-in 120ms var(--ease-out) both;
@@ -119,57 +111,52 @@
 :root {
   --radius: 0.75rem;
   --background: #FFFFFF;
-  --foreground: #17110F;
+  --foreground: #0D0E10;
   --card: #FFFFFF;
-  --card-foreground: #17110F;
+  --card-foreground: #0D0E10;
   --popover: #FFFFFF;
-  --popover-foreground: #17110F;
-  --primary: #17110F;
+  --popover-foreground: #0D0E10;
+  --primary: #0D0E10;
   --primary-foreground: #FFFFFF;
-  --secondary: #F1EDEA;
-  --secondary-foreground: #17110F;
-  --muted: #F7F4F2;
-  --muted-foreground: #6E6562;
-  --accent: #F1EDEA;
-  --accent-foreground: #17110F;
-  --destructive: #A8123E;
-  --border: #E6E0DC;
-  --input: #D8D0CB;
-  --ring: #6E6562;
-  --chart-1: #17110F;
+  --secondary: #F3F4F5;
+  --secondary-foreground: #0D0E10;
+  --muted: #F6F6F7;
+  --muted-foreground: #62666D;
+  --accent: #F0F1F2;
+  --accent-foreground: #0D0E10;
+  --destructive: #C8281E;
+  --border: #E6E7E9;
+  --input: #D9DBDE;
+  --ring: #2563EB;
+  --chart-1: #2563EB;
   --chart-2: #15803D;
-  --chart-3: #6E6562;
+  --chart-3: #62666D;
   --chart-4: #A15C07;
-  --chart-5: #A8123E;
-  --sidebar: #FAF8F6;
-  --sidebar-foreground: #17110F;
-  --sidebar-primary: #17110F;
+  --chart-5: #C8281E;
+  --sidebar: #F9F9FA;
+  --sidebar-foreground: #0D0E10;
+  --sidebar-primary: #0D0E10;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #F1EDEA;
-  --sidebar-accent-foreground: #17110F;
-  --sidebar-border: #E6E0DC;
-  --sidebar-ring: #6E6562;
-  --signal: #17110F;
+  --sidebar-accent: #F0F1F2;
+  --sidebar-accent-foreground: #0D0E10;
+  --sidebar-border: #E6E7E9;
+  --sidebar-ring: #2563EB;
+  --signal: #1D4ED8;
   --signal-foreground: #FFFFFF;
-  --bubble-me: #E6DFDA;
-  --bubble-me-foreground: #17110F;
-  --bubble-them: #F4F1EF;
-  --bubble-them-foreground: #17110F;
-  --bubble-them-muted: #6E6562;
-  --bubble-link: #17110F;
-  --scrim: rgb(23 17 15 / 0.32);
-  /* Over everything but the one message being answered or held */
-  --focus: rgb(230 226 223 / 0.9);
-
-  /* The brand. Tomato is never text on white, and never means that something is wrong. */
-  --brand: #FF5A4D;
-  --brand-foreground: #17110F;
-  --cat: #17110F;
-  /* One pixel of its drawing. It grows with the size of text, up to where it still fits. */
-  --cat-px: min(0.0625rem, 1.5px, 0.41vw);
-  /* The one button that says yes */
-  --ok: #17110F;
-  --ok-foreground: #FFFFFF;
+  --bubble-me: #0D0E10;
+  --bubble-me-foreground: #FFFFFF;
+  --bubble-them: #F0F1F3;
+  --bubble-them-foreground: #0D0E10;
+  --bubble-them-muted: #5C6067;
+  --bubble-link: #1D4FD7;
+  --scrim: rgb(13 14 16 / 0.32);
+  --sun: #f2a33c;
+  --sky-base: #f5f7fb;
+  --sky-high: #ddebff;
+  --sky-low: #e3f4ef;
+  --air-edge: rgb(255 255 255 / 0.9);
+  --air-shadow: rgb(38 56 104 / 0.2);
+  --air-bubble: #ffffff;
 
   --size-row: 0.9375rem;
   --leading-row: 1.25rem;
@@ -188,76 +175,106 @@
 }
 
 .dark {
-  --background: #100C0B;
-  --foreground: #F3EDE9;
-  --card: #191413;
-  --card-foreground: #F3EDE9;
-  --popover: #201A18;
-  --popover-foreground: #F3EDE9;
-  --primary: #F3EDE9;
-  --primary-foreground: #17110F;
-  --secondary: #2A2321;
-  --secondary-foreground: #F3EDE9;
-  --muted: #1D1716;
-  --muted-foreground: #A79D98;
-  --accent: #2A2321;
-  --accent-foreground: #F3EDE9;
-  --destructive: #FF92AC;
-  --border: #322A27;
-  --input: #443A36;
-  --ring: #A79D98;
-  --chart-1: #F3EDE9;
+  --background: #0C0D0E;
+  --foreground: #EDEEF0;
+  --card: #141517;
+  --card-foreground: #EDEEF0;
+  --popover: #191A1D;
+  --popover-foreground: #EDEEF0;
+  --primary: #EDEEF0;
+  --primary-foreground: #0C0D0E;
+  --secondary: #1D1F22;
+  --secondary-foreground: #EDEEF0;
+  --muted: #18191C;
+  --muted-foreground: #9A9EA6;
+  --accent: #212327;
+  --accent-foreground: #EDEEF0;
+  --destructive: #F2766C;
+  --border: #26282C;
+  --input: #34373C;
+  --ring: #6B9BFF;
+  --chart-1: #6B9BFF;
   --chart-2: #5BC58A;
-  --chart-3: #A79D98;
+  --chart-3: #9A9EA6;
   --chart-4: #E0A44A;
-  --chart-5: #FF92AC;
-  --sidebar: #141010;
-  --sidebar-foreground: #F3EDE9;
-  --sidebar-primary: #F3EDE9;
-  --sidebar-primary-foreground: #17110F;
-  --sidebar-accent: #2A2321;
-  --sidebar-accent-foreground: #F3EDE9;
-  --sidebar-border: #322A27;
-  --sidebar-ring: #A79D98;
-  --signal: #F3EDE9;
-  --signal-foreground: #17110F;
-  --bubble-me: #403633;
-  --bubble-me-foreground: #F8F3F0;
-  --bubble-them: #221C1A;
-  --bubble-them-foreground: #F3EDE9;
-  --bubble-them-muted: #A79D98;
-  --bubble-link: #F3EDE9;
+  --chart-5: #F2766C;
+  --sidebar: #101113;
+  --sidebar-foreground: #EDEEF0;
+  --sidebar-primary: #EDEEF0;
+  --sidebar-primary-foreground: #0C0D0E;
+  --sidebar-accent: #212327;
+  --sidebar-accent-foreground: #EDEEF0;
+  --sidebar-border: #26282C;
+  --sidebar-ring: #6B9BFF;
+  --signal: #6B9BFF;
+  --signal-foreground: #0C0D0E;
+  --bubble-me: #3A3D44;
+  --bubble-me-foreground: #F4F5F7;
+  --bubble-them: #1E2023;
+  --bubble-them-foreground: #EDEEF0;
+  --bubble-them-muted: #9A9EA6;
+  --bubble-link: #6B9BFF;
   --scrim: rgb(0 0 0 / 0.56);
-  --focus: rgb(10 7 6 / 0.86);
-  --cat: #F3EDE9;
-  --ok: #FF5A4D;
-  --ok-foreground: #17110F;
+  --sun: #f0b45c;
+  --sky-base: #0b0d12;
+  --sky-high: #14233d;
+  --sky-low: #10262a;
+  --air-edge: rgb(255 255 255 / 0.06);
+  --air-shadow: rgb(0 0 0 / 0.6);
+  --air-bubble: #1e222b;
+}
+
+@property --sky-high {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --sky-low {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+[data-sky="dawn"] {
+  --sky-high: #ffe6d3;
+  --sky-low: #dfeaff;
+}
+
+[data-sky="dusk"] {
+  --sky-high: #e2defc;
+  --sky-low: #ffe0dc;
+}
+
+[data-sky="night"] {
+  --sky-high: #dadff5;
+  --sky-low: #e4e3f6;
+}
+
+.dark [data-sky="dawn"] {
+  --sky-high: #33241f;
+  --sky-low: #14233d;
+}
+
+.dark [data-sky="dusk"] {
+  --sky-high: #241f42;
+  --sky-low: #35201f;
+}
+
+.dark [data-sky="night"] {
+  --sky-high: #161b33;
+  --sky-low: #171a2b;
+}
+
+@keyframes agent-stroke {
+  0%, 60%, 100% { opacity: 1; }
+  30% { opacity: 0.2; }
 }
 
 @keyframes fade-in {
   from { opacity: 0; }
 }
 
-@keyframes fade-out {
-  to { opacity: 0; }
-}
-@keyframes arrow-up {
-  to {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-}
-/* For a path with a `pathLength` of 1 */
-@keyframes draw {
-  from {
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dasharray: 1;
-    stroke-dashoffset: 0;
-  }
-}
 @keyframes bubble-send {
   from {
     opacity: 0;
@@ -350,26 +367,20 @@
   }
 }
 
-/* The press state: scale .97 as the finger goes down. `bubble-press` is .98.
-   `bindPress` sets `data-pressed`. */
+/* The press state: scale .97 as the finger goes down. `bubble-press` is .98. */
 @utility press {
   transition-property: scale, color, background-color, border-color, box-shadow, opacity;
-  transition-duration: 160ms;
+  transition-duration: 120ms;
   transition-timing-function: var(--ease-out);
-
-  &[data-pressed] {
+  &:active:not(:disabled, [aria-disabled="true"]) {
     scale: var(--press-scale, 0.97);
-    transition-duration: 100ms;
-    transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
   }
 }
 
 @utility bubble-press {
-  transition: scale 160ms var(--ease-out);
-
+  transition: scale 120ms var(--ease-out);
   &[data-pressed] {
     scale: 0.98;
-    transition-duration: 100ms;
   }
 }
 
@@ -408,6 +419,11 @@
     color-mix(in oklab, var(--background) 72%, transparent) 55%,
     transparent
   );
+  @media (min-width: 64rem) {
+    &:is(.sky *) {
+      background: none;
+    }
+  }
 }
 
 /* The composer floats too. It says how high it is in `--composer`. */
@@ -431,6 +447,148 @@
   );
 }
 
+/* Lies over everything around the one message being held or answered. Only its
+   opacity may change: a blur that grows is drawn anew in every frame, and so is
+   one on the thread itself. */
+@utility focus-veil {
+  background: color-mix(in oklab, var(--background) 50%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  @media (min-width: 64rem) {
+    /* On the sky its sides would show */
+    &:is(.sky *) {
+      background: linear-gradient(
+        to right,
+        transparent,
+        color-mix(in oklab, var(--background) 50%, transparent) 6rem
+          calc(100% - 6rem),
+        transparent
+      );
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background: color-mix(in oklab, var(--background) 92%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Behind the veil nothing may keep moving, or all of it is blurred again. */
+[data-veiled] [role="log"] .animate-dot {
+  animation-play-state: paused;
+}
+
+/* For the lifted copy of a message, which can be held to select its words. */
+@utility selectable {
+  &,
+  & * {
+    -webkit-touch-callout: default;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
+/* Wide screens: the light the thread and the panels float in. `data-sky` says
+   what time of day it is there. */
+@utility sky {
+  @media (min-width: 64rem) {
+    --background: var(--sky-base);
+    --muted: color-mix(in oklab, var(--foreground) 6%, transparent);
+    background-color: var(--sky-base);
+    background-image:
+      radial-gradient(60rem 44rem at 8% -8%, var(--sky-high), transparent 72%),
+      radial-gradient(56rem 46rem at 96% 104%, var(--sky-low), transparent 72%);
+    transition:
+      --sky-high 1.6s var(--ease-out),
+      --sky-low 1.6s var(--ease-out);
+  }
+}
+
+/* The same light behind what covers the thread on a phone. */
+@utility sky-page {
+  --background: var(--sky-base);
+  --muted: color-mix(in oklab, var(--foreground) 6%, transparent);
+  background-color: var(--sky-base);
+  background-image:
+    radial-gradient(28rem 24rem at 0% -6%, var(--sky-high), transparent 76%),
+    radial-gradient(26rem 24rem at 100% 106%, var(--sky-low), transparent 76%);
+}
+
+/* What scrolls on it fades at its ends, since nothing covers the light. */
+@utility pane-fade {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black 0.75rem,
+    black calc(100% - 1.5rem),
+    transparent
+  );
+}
+
+/* Something on it that can be held: a tile, or a row that is open. */
+@utility raised {
+  background-color: var(--air-bubble);
+  box-shadow:
+    inset 0 0 0 1px var(--air-edge),
+    0 16px 32px -24px var(--air-shadow),
+    0 1px 4px -1px var(--air-shadow);
+  @media (forced-colors: active) {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Nothing covers the sky there, so the messages themselves fade at both ends. */
+@utility thread-fade {
+  @media (min-width: 64rem) {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black 5rem,
+      black calc(100% - var(--composer, 4rem)),
+      transparent calc(100% - 2rem)
+    );
+  }
+}
+
+@utility h-top-blur {
+  height: calc(4.75rem + env(safe-area-inset-top));
+}
+
+/* One layer of the blur under the header. It stands still, only what is behind
+   it moves. */
+@utility top-blur {
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(var(--blur));
+  mask-image: linear-gradient(
+    to bottom,
+    black var(--from),
+    transparent var(--to)
+  );
+  /* One blur at a time */
+  &:is([data-veiled] *) {
+    display: none;
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    display: none;
+  }
+}
+
+/* Higher, for the message being answered, which floats above the field. */
+@utility thread-fade-high {
+  --top: 0rem;
+  @media (min-width: 64rem) {
+    --top: 5rem;
+  }
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black var(--top),
+    black calc(100% - var(--composer, 4rem) - 4rem),
+    transparent calc(100% - var(--composer, 4rem) - 1.5rem)
+  );
+}
+
 /* Dense beside the field, where scraps of text would only distract. */
 @utility composer-fade {
   background: linear-gradient(
@@ -440,6 +598,11 @@
       calc(env(safe-area-inset-bottom) + 2.25rem),
     transparent calc(env(safe-area-inset-bottom) + 3.75rem)
   );
+  @media (min-width: 64rem) {
+    &:is(.sky *) {
+      background: none;
+    }
+  }
 }
 
 @utility glass-focus {
@@ -467,6 +630,11 @@
     0 4px 12px rgb(0 0 0 / 0.03),
     0 6px 20px -4px rgb(0 0 0 / 0.1);
   backdrop-filter: blur(20px) saturate(1.6);
+  /* One blur at a time */
+  &:is([data-veiled] *) {
+    background-color: var(--popover);
+    backdrop-filter: none;
+  }
   @media (prefers-reduced-transparency: reduce) {
     background-color: var(--popover);
     backdrop-filter: none;
@@ -568,11 +736,10 @@
     margin: 2.5rem 0;
   }
   .prose-custom blockquote {
-    border-left: 2px solid var(--primary);
-    padding-left: 1rem;
+    background: var(--muted);
+    border-radius: 12px;
+    padding: 0.75rem 1rem;
     margin: 1.5rem 0;
-    font-style: italic;
-    color: var(--muted-foreground);
   }
   .prose-custom code {
     font-family: var(--font-mono), ui-monospace, monospace;
@@ -636,7 +803,7 @@
     scroll-behavior: auto !important;
   }
 
-  .press[data-pressed],
+  .press:active,
   .bubble-press[data-pressed] {
     scale: none !important;
   }
@@ -653,9 +820,6 @@
   }
   @keyframes arrow-pop {
     from { opacity: 1; }
-  }
-  @keyframes arrow-up {
-    to { opacity: 0; }
   }
   @keyframes reaction-in {
     from { opacity: 0; }
@@ -675,9 +839,5 @@
   .animate-screen-in,
   .animate-screen-out {
     animation-duration: 120ms !important;
-  }
-  .animate-draw-tick,
-  .animate-draw-dash {
-    animation: none !important;
   }
 }

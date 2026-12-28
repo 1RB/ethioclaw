@@ -13,6 +13,8 @@ export function streamResponse(
   const withPings = stream.pipeThrough(
     new TransformStream<string, string>({
       start: (controller) => {
+        // The headers only go out with the first piece of the body.
+        controller.enqueue(PING);
         timer = setInterval(() => {
           try {
             controller.enqueue(PING);

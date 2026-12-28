@@ -10,6 +10,29 @@ const BUILT_IN: Record<string, string> = {
   panel_list: "Checking your panels",
   suggest_action: "Adding a to-do",
   brief_publish: "Writing your brief",
+  read_file: "Reading a file",
+  list_files: "Looking through the files",
+  attach_file: "Getting a file ready",
+  create_file: "Making a file",
+  create_image: "Drawing a picture",
+  send_file: "Getting a file",
+  browser_open: "Opening a website",
+  browser_look: "Reading a website",
+  browser_follow: "Following a link",
+  browser_click: "Using a website",
+  browser_fill: "Filling in a form",
+  browser_click_at: "Using a website",
+  browser_drag: "Using a website",
+  browser_type: "Typing on a website",
+  browser_key: "Using a website",
+  browser_upload: "Uploading a file",
+  browser_history: "Going to another page",
+  browser_tabs: "Switching tabs",
+  browser_screenshot: "Looking at a website",
+  browser_scroll: "Scrolling a website",
+  browser_hover: "Looking at a website",
+  browser_hand_over: "Asking you to take over",
+  approve_request: "Doing what you approved",
   COMPOSIO_SEARCH_TOOLS: "Looking for the right tool",
   COMPOSIO_GET_TOOL_SCHEMAS: "Reading how a tool works",
   COMPOSIO_MANAGE_CONNECTIONS: "Setting up a connection",
@@ -17,7 +40,7 @@ const BUILT_IN: Record<string, string> = {
 };
 
 /** The app's own tools that the user never hears of. */
-const SILENT = new Set(["acknowledge", "withdraw_request"]);
+const SILENT = new Set(["acknowledge", "react", "withdraw_request"]);
 
 /** What a call that is running does, such as "Checking Gmail". */
 export function getLiveLabel(

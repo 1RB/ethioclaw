@@ -17,7 +17,7 @@ export const deleteCronJob = protectedProcedure
       if (!instance) {
         throw new TRPCError({
           code: "NOT_FOUND",
-          message: "Your assistant wasn't found",
+          message: "EthioClaw instance not found",
         });
       }
 

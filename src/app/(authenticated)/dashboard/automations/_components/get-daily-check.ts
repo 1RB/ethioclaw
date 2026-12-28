@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { env } from "~/env";
 import vercelConfig from "../../../../../../vercel.json";
 
 const hostSchedule = z.object({
@@ -11,7 +12,8 @@ const hostSchedule = z.object({
  * due work. Null if it checks more often, or if something else does the checking.
  */
 export function getDailyCheck(): string | null {
-  if (!process.env.VERCEL) return null;
+  // The worker looks every minute.
+  if (!process.env.VERCEL || env.WORKER_URL) return null;
   const { crons } = hostSchedule.parse(vercelConfig);
   const schedule = crons.find(({ path }) => path === "/api/cron/trustclaw");
   const [, minute, hour] =

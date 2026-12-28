@@ -1,7 +1,29 @@
+// Files are sent to the bucket and played from it. Read here, since `env` isn't
+// available yet, and as in src/env.ts.
+const r2AccountId =
+  process.env.R2_ACCOUNT_ID?.trim() ||
+  process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+const bucket =
+  r2AccountId && process.env.R2_BUCKET
+    ? ` https://${r2AccountId}.r2.cloudflarestorage.com`
+    : "";
+
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
   skipTrailingSlashRedirect: true,
+
+  // Pages that are now a part of Today. The browser keeps a #panel-… by itself.
+  async redirects() {
+    return [
+      { source: "/dashboard/info", destination: "/dashboard/today" },
+      { source: "/dashboard/info/panels", destination: "/dashboard/today" },
+      {
+        source: "/dashboard/automations",
+        destination: "/dashboard/today#later",
+      },
+    ].map((redirect) => ({ ...redirect, permanent: false }));
+  },
 
   async headers() {
     return [
@@ -43,7 +65,8 @@ const config = {
           },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(self), geolocation=(), interest-cohort=()",
+            value:
+              "camera=(), microphone=(self), geolocation=(), interest-cohort=()",
           },
           ...(process.env.NODE_ENV === "production"
             ? [
@@ -56,9 +79,10 @@ const config = {
                     // but our prior attempt broke hydration; revisit later.
                     "script-src 'self' 'unsafe-inline'",
                     "style-src 'self' 'unsafe-inline'",
-                    "img-src 'self' data: https:",
+                    "img-src 'self' data: blob: https:",
                     "font-src 'self' data:",
-                    "connect-src 'self' *.composio.dev",
+                    `connect-src 'self' *.composio.dev${bucket}`,
+                    `media-src 'self' blob:${bucket}`,
                     "frame-ancestors 'none'",
                     "object-src 'none'",
                     "base-uri 'self'",
@@ -76,16 +100,16 @@ const config = {
         source: "/reset-password",
         headers: [{ key: "Referrer-Policy", value: "same-origin" }],
       },
-      {
-        // Files from users. The last match wins, and a route can't override these.
-        source: "/api/chat/image/:path*",
+      // Files from users. The last match wins, and a route can't override these.
+      ...["/api/chat/image/:path*", "/api/files/:path*"].map((source) => ({
+        source,
         headers: [
           {
             key: "Content-Security-Policy",
             value: "default-src 'none'; frame-ancestors 'none'; sandbox",
           },
         ],
-      },
+      })),
     ];
   },
 
@@ -97,6 +121,18 @@ const config = {
       },
     ],
   },
+
+  // It loads its own files while running, which bundling would break.
+  serverExternalPackages: ["playwright-core"],
+
+  // For the worker's image, see worker/Dockerfile.
+  ...(process.env.BUILD_FOR_WORKER && {
+    output: "standalone",
+    outputFileTracingRoot: import.meta.dirname,
+    outputFileTracingIncludes: {
+      "/api/**": ["./node_modules/playwright-core/**/*"],
+    },
+  }),
 
   // Transpile packages if needed
   transpilePackages: [],

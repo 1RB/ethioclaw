@@ -21,13 +21,19 @@ function isKnownTimezone(timezone: string | null): timezone is string {
 
 /** What someone chose who left the setup screens of an earlier version half-way. */
 function getSavedPrompts(
-  saved: { name: string; writingStyle: string | null } | null,
+  saved: {
+    name: string;
+    writingStyle: string | null;
+    customStyle: string | null;
+  } | null,
 ) {
   const name = saved?.name.trim();
   const style = writingStyle.safeParse(saved?.writingStyle);
   return {
     identityPrompt: name ? createIdentityPrompt(name) : null,
-    userPrompt: style.success ? applyWritingStyle(null, style.data) : null,
+    userPrompt: style.success
+      ? applyWritingStyle(null, style.data, saved?.customStyle ?? null)
+      : null,
   };
 }
 
@@ -50,7 +56,9 @@ export async function ensureInstance(
     where: { id: userId },
     select: {
       assistantDeletedAt: true,
-      onboardingState: { select: { name: true, writingStyle: true } },
+      onboardingState: {
+        select: { name: true, writingStyle: true, customStyle: true },
+      },
     },
   });
   if (!user || user.assistantDeletedAt) return null;

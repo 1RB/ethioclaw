@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { cn } from "~/lib/utils";
 import type { ThreadItem } from "../contract";
 import { useComposerUi } from "../store/use-composer-ui";
-import { useConversation } from "../store/use-conversation";
+import { useDailyLimit } from "../store/use-daily-limit";
 import { useConversationActions } from "../store/use-conversation-actions";
 
 /** What goes well is over before this, and says nothing. */
@@ -25,7 +24,7 @@ interface MessageStatusProps {
 export function MessageStatus({ message, isLast }: MessageStatusProps) {
   const { id, delivery, unanswered, edited } = message;
   const { resend, answer } = useConversationActions();
-  const isWorking = useConversation(({ run }) => run !== null);
+  const isClosed = useDailyLimit() !== null;
 
   const isUnderWay = delivery === "sending" || delivery === "sent";
   const [isSlow, setIsSlow] = useState(false);
@@ -38,6 +37,13 @@ export function MessageStatus({ message, isLast }: MessageStatusProps) {
     };
   }, [isUnderWay]);
 
+  if (isClosed && (delivery === "failed" || delivery === "held_back")) {
+    return (
+      <p className={LINE} role="status">
+        Not sent
+      </p>
+    );
+  }
   if (delivery === "failed" || delivery === "held_back") {
     return (
       <p className={LINE} role="status">
@@ -57,37 +63,31 @@ export function MessageStatus({ message, isLast }: MessageStatusProps) {
     return (
       <p className={LINE}>
         Stopped.
-        <button
-          type="button"
-          onClick={() => void answer(id)}
-          className={`${BUTTON} text-foreground underline underline-offset-2`}
-        >
-          Answer this
-        </button>
+        {!isClosed && (
+          <button
+            type="button"
+            onClick={() => void answer(id)}
+            className={`${BUTTON} text-foreground underline underline-offset-2`}
+          >
+            Answer this
+          </button>
+        )}
       </p>
     );
   }
 
-  const progress =
-    !isLast || isWorking
-      ? null
-      : delivery === "offline"
-        ? "Sends when you're online"
-        : isSlow && isUnderWay
-          ? delivery === "sent"
-            ? "Sent"
-            : "Sending…"
-          : null;
+  const progress = !isLast
+    ? null
+    : delivery === "offline"
+      ? "Waiting for connection"
+      : isSlow && isUnderWay
+        ? delivery === "sent"
+          ? "Sent"
+          : "Sending…"
+        : null;
   if (!edited && !progress) return null;
-  // It lies beside the place of the dots, so nothing makes way for it
-  const isBeside = !edited && isUnderWay;
   return (
-    <p
-      className={cn(
-        LINE,
-        isBeside && "animate-pane-in absolute top-full right-0",
-      )}
-    >
+    <p className={LINE}>
       {edited && (
         <button
           type="button"

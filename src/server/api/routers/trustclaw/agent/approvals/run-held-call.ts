@@ -1,3 +1,8 @@
+import {
+  browserCall,
+  type TypedSecret,
+} from "~/server/browser/browser-call.schema";
+import { runApprovedBrowserCall } from "~/server/browser/run-browser-call";
 import { createComposioClient } from "~/server/clients/composio";
 import { isRefusal } from "../is-refusal";
 import { deepSanitize, toPlainRecordSafe } from "../context/build-context";
@@ -8,6 +13,10 @@ interface HeldCall {
   input: Record<string, unknown>;
   slugs: string[];
   composioSessionId: string;
+  /** The reply that asked for it. */
+  messageId: string | null;
+  /** For the browser. They are in no stored input. */
+  secrets?: TypedSecret[];
 }
 
 export interface HeldCallRun {
@@ -22,7 +31,18 @@ export async function runHeldCall({
   input,
   slugs,
   composioSessionId,
+  messageId,
+  secrets,
 }: HeldCall): Promise<HeldCallRun> {
+  const forBrowser = browserCall.safeParse({ toolName, input });
+  if (forBrowser.success) {
+    const { output, isUncertain } = await runApprovedBrowserCall(
+      composioSessionId,
+      forBrowser.data,
+      { secrets, messageId },
+    );
+    return { output: toPlainRecordSafe(deepSanitize(output)), isUncertain };
+  }
   let hasStarted = false;
   try {
     const composio = createComposioClient();

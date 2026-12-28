@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { trpc } from "~/clients/trpc";
 import { getRefusal } from "~/clients/trpc/errors";
 import {
   showActionToast,
@@ -10,6 +11,7 @@ import {
 import { useMediaQuery } from "~/components/core/use-media-query";
 import { cn } from "~/lib/utils";
 import { MAX_MESSAGE_CHARS } from "~/server/api/routers/conversation/send-message.schema";
+import { useShell } from "../../shell/shell-context";
 import { getBubbleText } from "../actions/get-bubble-text";
 import { useFirstMessage } from "../thread/use-first-message";
 import {
@@ -21,10 +23,16 @@ import { useComposerUi } from "../store/use-composer-ui";
 import { getIsWaiting } from "../store/get-is-waiting";
 import { useConversation } from "../store/use-conversation";
 import { useConversationActions } from "../store/use-conversation-actions";
-import { unlockSpeech } from "../voice/unlock-speech";
+import { openVoice } from "../voice/open-voice";
 import { useSpeechSupport } from "../voice/use-speech-support";
 import { EditBar } from "./edit-bar";
-import { focusComposer, setComposerField, startEdit } from "./composer-focus";
+import {
+  endReply,
+  focusComposer,
+  setComposerPrefill,
+  setComposerField,
+  startEdit,
+} from "./composer-focus";
 import { ComposerStatus } from "./composer-status";
 import { ComposerStrip } from "./composer-strip";
 import { FeedbackChips } from "./feedback-chips";
@@ -44,17 +52,23 @@ import { useDictation } from "./use-dictation";
 import { useDraft } from "./use-draft";
 import { useEditLast } from "./use-edit-last";
 import { useFieldLift } from "./use-field-lift";
-import { ReplyBackdrop } from "./reply-backdrop";
-import { ReplyPreview } from "./reply-preview";
+import { LimitCard } from "./limit-card";
+import { ReplyBubble } from "./reply-bubble";
+import { useCloseWatcher } from "../actions/use-close-watcher";
+import { useDailyLimit } from "../store/use-daily-limit";
 import { useFieldShape } from "./use-field-shape";
 import { useFileDrop } from "./use-file-drop";
-import { IMAGE_TYPES, useImageAttachments } from "./use-image-attachments";
+import type { Attachment } from "./attachment-uploads";
+import { getPastedFiles } from "./get-pasted-files";
+import { useAttachments } from "./use-attachments";
 import { usePastedTexts, type PastedText } from "./use-pasted-texts";
 import { useSavedReply } from "./use-saved-reply";
 
+/** iPhones turn their own format into one of these only if it isn't in the list. */
+const PHOTO_TYPES = "image/png,image/jpeg,image/webp,image/gif,video/*";
+
 /** Send takes the place of Save, so a second tap or Enter must not send. */
 const LATE_PRESS_MS = 400;
-const UNDIM_MS = 150;
 
 interface OpenEdit {
   id: string;
@@ -62,10 +76,15 @@ interface OpenEdit {
   isChanged: boolean;
 }
 
+interface ComposerProps {
+  userId: string;
+  assistantName: string;
+}
+
 const endMode = () => useComposerUi.setState({ mode: { type: "new" } });
 
 /** Floats over the messages. What is answered, edited or attached opens inside of its field. */
-export function Composer({ userId }: { userId: string }) {
+export function Composer({ userId, assistantName }: ComposerProps) {
   const { send, edit, stop, composing } = useConversationActions();
   const instanceId = useConversation((state) => state.instanceId);
   const mode = useComposerUi((state) => state.mode);
@@ -79,7 +98,6 @@ export function Composer({ userId }: { userId: string }) {
         : null;
 
   const replyTarget = mode.type === "reply" ? mode.target : null;
-  const liftedFrom = mode.type === "reply" ? (mode.from ?? null) : null;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -92,38 +110,35 @@ export function Composer({ userId }: { userId: string }) {
   const openEditRef = useRef<OpenEdit | null>(null);
   const lastPastedRef = useRef<string | null>(null);
   const photosRef = useRef<HTMLInputElement>(null);
+  const filesRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const listId = useId();
   const barId = useId();
   const isTouch = useMediaQuery("(pointer: coarse)");
   useComposerHeight(rootRef);
 
-  // The menu dimmed the field too, and only that part of it ends here
-  useLayoutEffect(() => {
-    if (!liftedFrom) return;
-    boxRef.current?.animate({ opacity: [0.1, 1] }, UNDIM_MS);
-  }, [liftedFrom]);
-
   const {
     text: draft,
     change: setDraft,
     append: appendToDraft,
+    prefill: prefillDraft,
     getLatest: getDraft,
   } = useDraft(instanceId);
   useFirstMessage(userId, appendToDraft);
   const [caret, setCaret] = useState(0);
-  const attachments = useImageAttachments();
-  const { images, pendingCount } = attachments;
+  const attachments = useAttachments(instanceId);
+  const { isUploading } = attachments;
   const pasted = usePastedTexts(instanceId);
   useSavedReply({
     instanceId,
     mode,
     draft,
-    hasContent: () => getDraft().trim() !== "" || pasted.hasAny(),
+    hasContent: () =>
+      getDraft().trim() !== "" || pasted.hasAny() || attachments.hasAny(),
   });
-  const stripCount = images.length + pendingCount + pasted.texts.length;
+  const stripCount = attachments.items.length + pasted.texts.length;
 
-  // The draft and its photos wait underneath while another message is edited.
+  // The draft and its files wait underneath while another message is edited.
   const [editedText, setEditedText] = useState("");
   const [openedId, setOpenedId] = useState<string | null>(null);
   const savedText = useConversation(({ messages }) => {
@@ -140,9 +155,7 @@ export function Composer({ userId }: { userId: string }) {
     return message?.unsent !== null;
   });
   const isRunning = useConversation(({ run }) => run !== null);
-  const isWaiting = useConversation(
-    (now) => getIsWaiting(now) && now.stopping === null,
-  );
+  const isWaiting = useConversation(getIsWaiting);
   const canUseSpeech = useSpeechSupport();
   const [startedEmpty, setStartedEmpty] = useState(false);
   const dictation = useDictation(appendToDraft, ringRef);
@@ -189,7 +202,9 @@ export function Composer({ userId }: { userId: string }) {
     !isTooLong &&
     (isEditing
       ? outgoing !== "" && isChanged
-      : pendingCount === 0 && (outgoing !== "" || images.length > 0));
+      : !isUploading &&
+        !attachments.hasFailed &&
+        (outgoing !== "" || attachments.items.length > 0));
   const hasStrip = !isEditing && stripCount > 0;
   const state = getComposerState({
     isEditing,
@@ -206,8 +221,15 @@ export function Composer({ userId }: { userId: string }) {
     ? `That's too long to send. Cut it to ${MAX_MESSAGE_CHARS} characters.`
     : (attachments.problem ?? dictation.problem);
 
-  const isDragging = useFileDrop((files) => {
-    if (!isEditing) void attachments.addFiles(files);
+  const isDragging = useFileDrop(({ files, hasFolder }) => {
+    if (isEditing || isClosed) return;
+    attachments.add(files, { isPhoto: false });
+    if (hasFolder) {
+      attachments.setProblem(
+        "A folder can't be added. Add its files, or a zip of it.",
+      );
+    }
+    letRoomGlide();
   });
 
   const above = `${isEditing} ${hasStrip}`;
@@ -234,10 +256,44 @@ export function Composer({ userId }: { userId: string }) {
     return () => setComposerField(null);
   }, []);
 
-  // From wherever the focus is, unless something else is open
-  const isReplying = replyTarget !== null;
+  // A run can use up the rest of the day, which only the server knows
+  const utils = trpc.useUtils();
+  const wasRunningRef = useRef(false);
   useEffect(() => {
-    if (!isReplying) return;
+    if (wasRunningRef.current && !isRunning) {
+      void utils.trustclaw.getTodayUsage.invalidate();
+    }
+    wasRunningRef.current = isRunning;
+  }, [isRunning, utils]);
+
+  // What is under way ends first, and can still be stopped
+  const reachedLimit = useDailyLimit();
+  const limit = isRunning || isWaiting ? null : reachedLimit;
+  const isClosed = limit !== null;
+  useEffect(() => {
+    if (isClosed) finishDictation();
+  }, [isClosed, finishDictation]);
+
+  // The thread may have something new by the time it shows again. An unfinished
+  // reply or edit waits for the field to come back.
+  const { isThreadCovered } = useShell();
+  const isVoiceOpen = useComposerUi((state) => state.isVoiceOpen);
+  const isAway = isThreadCovered || isVoiceOpen || isClosed;
+  useEffect(() => {
+    const { mode: current } = useComposerUi.getState();
+    if (!isAway || current.type !== "reply") return;
+    useComposerUi.setState({ mode: { ...current, isPeeking: true } });
+  }, [isAway]);
+
+  useEffect(() => {
+    setComposerPrefill(prefillDraft);
+    return () => setComposerPrefill(null);
+  }, [prefillDraft]);
+
+  // From wherever the focus is, unless something else is open
+  const canEndReply = replyTarget !== null && !isAway;
+  useEffect(() => {
+    if (!canEndReply) return;
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       const { activeElement, body } = document;
@@ -245,12 +301,21 @@ export function Composer({ userId }: { userId: string }) {
         activeElement === body ||
         rootRef.current?.parentElement?.contains(activeElement);
       if (!isHere) return;
-      endMode();
-      focusComposer();
+      // Or a door beside it would close as well
+      event.preventDefault();
+      endReply();
     };
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
-  }, [isReplying]);
+  }, [canEndReply]);
+
+  // Android's Back. Escape is taken care of above
+  useCloseWatcher(canEndReply && isTouch, endReply);
+
+  // Both would listen to the same microphone
+  useEffect(() => {
+    if (isVoiceOpen) finishDictation();
+  }, [isVoiceOpen, finishDictation]);
 
   useEffect(() => {
     if (!editedId) return;
@@ -354,7 +419,10 @@ export function Composer({ userId }: { userId: string }) {
       if (performance.now() - editEndedAtRef.current < LATE_PRESS_MS) return;
       const { mode: current } = useComposerUi.getState();
       const isOnlyWords =
-        !isListening && !hasStrip && current.type === "new" && fieldRef.current;
+        !isListening &&
+        !hasStrip &&
+        current.type !== "edit" &&
+        fieldRef.current;
       const words = isOnlyWords ? measureWords(isOnlyWords) : null;
       sinkAbove();
       cancelDictation();
@@ -364,17 +432,14 @@ export function Composer({ userId }: { userId: string }) {
       flushSync(() => {
         id = send({
           text: outgoing,
-          images: images.map(({ data, width, height }) => ({
-            data,
-            width,
-            height,
-          })),
+          files: attachments.items.flatMap(({ file }) => (file ? [file] : [])),
           quote:
             current.type === "reply"
               ? {
                   id: current.target.messageId,
                   bubbleKey: current.target.bubbleKey,
                   approvalId: current.target.approvalId,
+                  fileId: current.target.fileId,
                 }
               : undefined,
         });
@@ -441,9 +506,14 @@ export function Composer({ userId }: { userId: string }) {
 
   const handlePaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
     if (isEditing) return;
-    const files = [...event.clipboardData.files];
+    const files = getPastedFiles(event.clipboardData);
+    if (files.length > 0) {
+      event.preventDefault();
+      letRoomGlide();
+      attachments.add(files, { isPhoto: true });
+      return;
+    }
     const pastedText = event.clipboardData.getData("text/plain");
-    // Office apps put a picture of the text on the clipboard next to the text.
     if (pastedText) {
       const { selectionStart, selectionEnd, value } = event.currentTarget;
       const isBeside =
@@ -455,16 +525,16 @@ export function Composer({ userId }: { userId: string }) {
       if (isListening) finishDictation();
       lastPastedRef.current = pasted.add(pastedText);
       composing();
-      return;
     }
-    if (files.length === 0) return;
-    event.preventDefault();
-    void attachments.addFiles(files);
   };
 
-  const handleFiles = (event: React.ChangeEvent<HTMLInputElement>) => {
-    void attachments.addFiles([...(event.target.files ?? [])]);
-    event.target.value = "";
+  const handleFiles = (
+    { target }: React.ChangeEvent<HTMLInputElement>,
+    isPhoto: boolean,
+  ) => {
+    letRoomGlide();
+    attachments.add([...(target.files ?? [])], { isPhoto });
+    target.value = "";
   };
 
   const handleMore = (action: MoreAction) => {
@@ -475,10 +545,11 @@ export function Composer({ userId }: { userId: string }) {
       case "camera":
         cameraRef.current?.click();
         return;
+      case "files":
+        filesRef.current?.click();
+        return;
       case "talk":
-        finishDictation();
-        unlockSpeech();
-        useComposerUi.setState({ isVoiceOpen: true });
+        openVoice();
         return;
       case "mention": {
         const next = joinText(shown, "@");
@@ -508,191 +579,207 @@ export function Composer({ userId }: { userId: string }) {
     });
   };
 
-  const removeImage = (id: number) => {
+  const removeAttachment = ({ id, name }: Attachment) => {
+    const removed = attachments.remove(id);
+    if (!removed) return;
     showUndoToast({
-      message: "Photo removed",
-      onUndo: attachments.remove(id),
+      message: `${name} removed`,
+      onUndo: removed.undo,
+      onExpire: removed.forget,
       isAtTop: true,
     });
   };
 
   return (
-    <>
-      <ReplyBackdrop
-        isOpen={replyTarget !== null}
-        isInstant={liftedFrom !== null}
-        onClose={() => {
-          endMode();
-          focusComposer();
-        }}
-      />
-      <div
-        ref={rootRef}
-        data-composer
-        role="group"
-        aria-label="New message"
-        className="composer-fade pointer-events-none absolute inset-x-0 bottom-0 z-20 group-data-[focus=reply]/focus:bg-none"
-      >
-        <div className="mx-auto w-full max-w-[46rem] px-3 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] group-data-[keyboard=open]/shell:pb-2 md:px-4 md:pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <div className="relative">
-            <ReplyPreview target={replyTarget} from={liftedFrom} id={barId} />
-            {problem && (
-              <p className="glass text-destructive text-detail rounded-field pointer-events-auto mb-2 w-fit px-4 py-2">
-                <span role="alert">{problem}</span>
-                {/* Outside, or a screen reader would start over with every key */}
-                {isTooLong && ` It has ${outgoing.length} now.`}
-              </p>
-            )}
-            {!isEditing && !replyTarget && <FeedbackChips />}
-            <div className="relative">
-              {mentions.isOpen && (
-                <MentionList id={listId} mentions={mentions} />
+    <div
+      ref={rootRef}
+      role="group"
+      aria-label="New message"
+      className="composer-fade pointer-events-none absolute inset-x-0 bottom-0 z-20"
+    >
+      <div className="mx-auto w-full max-w-[46rem] px-3 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] group-data-[keyboard=open]/shell:pb-2 md:px-4 md:pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="relative">
+          {mode.type === "reply" && !isClosed && (
+            <ReplyBubble
+              target={mode.target}
+              isPeeking={mode.isPeeking}
+              assistantName={assistantName}
+              id={barId}
+            />
+          )}
+          {problem && !isClosed && (
+            <p className="glass text-destructive text-detail rounded-field pointer-events-auto mb-2 w-fit px-4 py-2">
+              <span role="alert">{problem}</span>
+              {/* Outside, or a screen reader would start over with every key */}
+              {isTooLong && ` It has ${outgoing.length} now.`}
+            </p>
+          )}
+          {!isEditing && !replyTarget && !isClosed && <FeedbackChips />}
+          {limit && (
+            <LimitCard
+              limit={limit}
+              hasDraft={draft.trim() !== "" || stripCount > 0}
+              isUploading={isUploading}
+            />
+          )}
+          {/* It only steps aside, so that no word or file in it gets lost */}
+          <div className={cn("relative", isClosed && "hidden")}>
+            {mentions.isOpen && <MentionList id={listId} mentions={mentions} />}
+            <div
+              ref={boxRef}
+              data-listening={isListening || undefined}
+              className={cn(
+                "group/field glass rounded-field glass-focus @container pointer-events-auto relative overflow-hidden",
+                isDragging && !isEditing && "ring-signal ring-2",
               )}
+            >
+              {/* The upper edge, for as long as it is on its way */}
+              <span
+                ref={lidRef}
+                aria-hidden
+                className="rounded-t-field pointer-events-none absolute inset-x-0 top-0 z-10 h-5.5 border border-b-0 opacity-0"
+              />
+              {/* Sideways above a keyboard there is only so much room */}
               <div
-                ref={boxRef}
-                data-listening={isListening || undefined}
-                className={cn(
-                  "group/field glass rounded-field glass-focus @container pointer-events-auto relative overflow-hidden",
-                  isDragging && !isEditing && "ring-signal ring-2",
-                )}
+                ref={aboveRef}
+                className="max-h-[calc(var(--shell-height,100dvh)-4rem)] overflow-x-hidden overflow-y-auto overscroll-contain"
               >
-                {/* The upper edge, for as long as it is on its way */}
-                <span
-                  ref={lidRef}
-                  aria-hidden
-                  className="rounded-t-field pointer-events-none absolute inset-x-0 top-0 z-10 h-5.5 border border-b-0 opacity-0"
-                />
-                {/* Sideways above a keyboard there is only so much room */}
-                <div
-                  ref={aboveRef}
-                  className="max-h-[calc(var(--shell-height,100dvh)-4rem)] overflow-x-hidden overflow-y-auto overscroll-contain"
-                >
-                  {editedId && (
-                    <EditBar
-                      key={editedId}
-                      messageId={editedId}
-                      id={barId}
-                      onClose={() => {
-                        if (!hasStrip) sinkAbove();
-                        endMode();
-                        focusComposer();
-                      }}
-                    />
-                  )}
-                  {hasStrip && (
-                    <ComposerStrip
-                      images={images}
-                      pendingCount={pendingCount}
-                      pasted={pasted.texts}
-                      onRemoveImage={(id) => {
-                        if (stripCount === 1) sinkAbove();
-                        removeImage(id);
-                      }}
-                      onRemovePasted={(id) => {
-                        if (stripCount === 1) sinkAbove();
-                        removePasted(id);
-                      }}
-                      onEditPasted={editPasted}
-                    />
-                  )}
-                </div>
-                <div
-                  ref={rowRef}
-                  // The empty part belongs to the words, too
-                  onMouseDown={(event) => {
-                    if (event.target === event.currentTarget) {
-                      event.preventDefault();
-                    }
-                  }}
-                  onClick={(event) => {
-                    if (event.target === event.currentTarget) focusComposer();
-                  }}
-                  className="grid cursor-text grid-cols-[auto_minmax(0,1fr)_auto] items-end"
-                >
-                  <MoreControl
-                    isDisabled={!state.canAdd}
-                    canTalk={canUseSpeech}
-                    onPick={handleMore}
-                  />
-                  <textarea
-                    ref={fieldRef}
-                    value={shown}
-                    onChange={({ target }) =>
-                      change(target.value, target.selectionStart)
-                    }
-                    onSelect={({ currentTarget }) =>
-                      setCaret(currentTarget.selectionStart)
-                    }
-                    onKeyDown={handleKeyDown}
-                    onPaste={handlePaste}
-                    placeholder={
-                      isDragging && !isEditing
-                        ? "Drop photos to add them"
-                        : isListening
-                          ? "Listening…"
-                          : hasStrip
-                            ? "Add a message"
-                            : isPastingEmail && !isEditing
-                              ? "Paste an email here"
-                              : replyTarget
-                                ? "Reply to message"
-                                : "Message"
-                    }
-                    aria-label={isEditing ? "Edit message" : "Message"}
-                    aria-describedby={state.bar ? barId : undefined}
-                    aria-autocomplete="list"
-                    aria-controls={mentions.isOpen ? listId : undefined}
-                    aria-activedescendant={
-                      mentions.isOpen && mentions.matches.length > 0
-                        ? `${listId}-${mentions.activeIndex}`
-                        : undefined
-                    }
-                    autoCapitalize="sentences"
-                    rows={1}
-                    className="text-bubble placeholder:text-muted-foreground col-start-2 row-start-1 block max-h-[clamp(2.75rem,calc(var(--shell-height,100dvh)*0.34-var(--above,0px)/2),12.25rem)] min-w-0 resize-none overscroll-contain bg-transparent mask-[linear-gradient(transparent,black_0.625rem)] py-3 pr-2 pl-1.5 outline-none group-data-long/field:col-span-3 group-data-long/field:col-start-1 group-data-long/field:px-4 group-data-long/field:pt-3.5 group-data-long/field:pb-1 placeholder:whitespace-nowrap placeholder:transition-colors placeholder:duration-120 group-data-leaving/field:placeholder:text-transparent group-data-leaving/field:placeholder:transition-none"
-                  />
-                  <FieldControls
-                    state={state}
-                    canSubmit={canSubmit}
-                    ringRef={ringRef}
-                    onMic={() => {
-                      if (isListening) return dictation.stop();
-                      setStartedEmpty(state.end === "mic");
-                      dictation.start();
+                {editedId && (
+                  <EditBar
+                    key={editedId}
+                    messageId={editedId}
+                    id={barId}
+                    onClose={() => {
+                      if (!hasStrip) sinkAbove();
+                      endMode();
+                      focusComposer();
                     }}
-                    onStop={() => void stop()}
-                    onSubmit={submit}
                   />
-                </div>
+                )}
+                {hasStrip && (
+                  <ComposerStrip
+                    attachments={attachments.items}
+                    pasted={pasted.texts}
+                    onRetry={attachments.retry}
+                    onRemove={(attachment) => {
+                      if (stripCount === 1) sinkAbove();
+                      removeAttachment(attachment);
+                    }}
+                    onRemovePasted={(id) => {
+                      if (stripCount === 1) sinkAbove();
+                      removePasted(id);
+                    }}
+                    onEditPasted={editPasted}
+                  />
+                )}
+              </div>
+              <div
+                ref={rowRef}
+                // The empty part belongs to the words, too
+                onMouseDown={(event) => {
+                  if (event.target === event.currentTarget) {
+                    event.preventDefault();
+                  }
+                }}
+                onClick={(event) => {
+                  if (event.target === event.currentTarget) focusComposer();
+                }}
+                className="grid cursor-text grid-cols-[auto_minmax(0,1fr)_auto] items-end"
+              >
+                <MoreControl
+                  isDisabled={!state.canAdd}
+                  canTalk={canUseSpeech}
+                  onPick={handleMore}
+                />
+                <textarea
+                  ref={fieldRef}
+                  value={shown}
+                  onChange={({ target }) =>
+                    change(target.value, target.selectionStart)
+                  }
+                  onSelect={({ currentTarget }) =>
+                    setCaret(currentTarget.selectionStart)
+                  }
+                  onKeyDown={handleKeyDown}
+                  onPaste={handlePaste}
+                  placeholder={
+                    isDragging && !isEditing
+                      ? "Drop files to add them"
+                      : isListening
+                        ? "Listening…"
+                        : hasStrip
+                          ? "Add a message"
+                          : isPastingEmail && !isEditing
+                            ? "Paste an email here"
+                            : replyTarget
+                              ? "Reply to message"
+                              : "Message"
+                  }
+                  aria-label={isEditing ? "Edit message" : "Message"}
+                  aria-describedby={state.bar ? barId : undefined}
+                  aria-autocomplete="list"
+                  aria-controls={mentions.isOpen ? listId : undefined}
+                  aria-activedescendant={
+                    mentions.isOpen && mentions.matches.length > 0
+                      ? `${listId}-${mentions.activeIndex}`
+                      : undefined
+                  }
+                  autoCapitalize="sentences"
+                  rows={1}
+                  className="text-bubble placeholder:text-muted-foreground col-start-2 row-start-1 block max-h-[clamp(2.75rem,calc(var(--shell-height,100dvh)*0.34-var(--above,0px)/2),12.25rem)] min-w-0 resize-none overscroll-contain bg-transparent mask-[linear-gradient(transparent,black_0.625rem)] py-3 pr-2 pl-1.5 outline-none group-data-long/field:col-span-3 group-data-long/field:col-start-1 group-data-long/field:px-4 group-data-long/field:pt-3.5 group-data-long/field:pb-1 placeholder:whitespace-nowrap placeholder:transition-colors placeholder:duration-120 group-data-leaving/field:placeholder:text-transparent group-data-leaving/field:placeholder:transition-none"
+                />
+                <FieldControls
+                  state={state}
+                  canSubmit={canSubmit}
+                  ringRef={ringRef}
+                  onMic={() => {
+                    if (isListening) return dictation.stop();
+                    setStartedEmpty(state.end === "mic");
+                    dictation.start();
+                  }}
+                  onStop={() => void stop()}
+                  onSubmit={submit}
+                />
               </div>
             </div>
           </div>
         </div>
-        <ComposerStatus
-          isListening={isListening}
-          imageCount={images.length}
-          pendingCount={pendingCount}
-          pastedCount={pasted.texts.length}
-          addedCount={pasted.addedCount}
-        />
-
-        <input
-          ref={photosRef}
-          type="file"
-          accept={IMAGE_TYPES.join(",")}
-          multiple
-          hidden
-          onChange={handleFiles}
-        />
-        <input
-          ref={cameraRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          hidden
-          onChange={handleFiles}
-        />
       </div>
-    </>
+      <ComposerStatus
+        isListening={isListening}
+        fileCount={attachments.items.filter(({ file }) => file !== null).length}
+        pendingCount={
+          attachments.items.filter(
+            ({ state }) => state === "preparing" || state === "uploading",
+          ).length
+        }
+        pastedCount={pasted.texts.length}
+        addedCount={pasted.addedCount}
+      />
+
+      <input
+        ref={photosRef}
+        type="file"
+        accept={PHOTO_TYPES}
+        multiple
+        hidden
+        onChange={(event) => handleFiles(event, true)}
+      />
+      <input
+        ref={filesRef}
+        type="file"
+        multiple
+        hidden
+        onChange={(event) => handleFiles(event, false)}
+      />
+      <input
+        ref={cameraRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        onChange={(event) => handleFiles(event, true)}
+      />
+    </div>
   );
 }

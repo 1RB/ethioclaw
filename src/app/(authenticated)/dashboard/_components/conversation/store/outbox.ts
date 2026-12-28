@@ -6,7 +6,13 @@ import { storedEntry, toStored, type OutboxEntry } from "./outbox-entry";
 export const MAX_AGE_MS = 10 * 60_000;
 export const RETRY_DELAYS_MS = [1_000, 3_000];
 
-export type PostResult = "accepted" | "refused" | "unreachable" | "dropped";
+export type PostResult =
+  | "accepted"
+  | "refused"
+  /** Not now. It goes out once the user taps it. */
+  | "held_back"
+  | "unreachable"
+  | "dropped";
 
 interface OutboxOptions {
   instanceId: string;
@@ -36,7 +42,6 @@ export class Outbox {
       .map(
         ({ isFailed, ...entry }): OutboxEntry => ({
           ...entry,
-          images: [],
           hasLeft: true,
           needsEdit: false,
           state: isFailed ? "failed" : "queued",
@@ -55,7 +60,7 @@ export class Outbox {
     const entry: OutboxEntry = {
       id,
       text: message.text,
-      images: message.images ?? [],
+      files: message.files ?? [],
       quote: message.quote,
       excerpt,
       action: message.action,
@@ -137,20 +142,12 @@ export class Outbox {
     void this.pump();
   }
 
-  /** Whether closing the page would lose something. */
-  hasUnsavedImages(): boolean {
-    return this.entries.some(
-      ({ images, state }) => images.length > 0 && state !== "accepted",
-    );
-  }
-
   private key(id: string): string {
     return `outbox:${this.options.instanceId}:${id}`;
   }
 
   private save(entry: OutboxEntry): void {
-    if (entry.images.length === 0)
-      writeLocal(this.key(entry.id), toStored(entry));
+    writeLocal(this.key(entry.id), toStored(entry));
   }
 
   private update(id: string, change: Partial<OutboxEntry>): void {
@@ -196,6 +193,7 @@ export class Outbox {
         return;
       }
       if (result === "dropped") return this.remove(id);
+      if (result === "held_back") return this.update(id, { state: result });
 
       const delay = RETRY_DELAYS_MS[attempt];
       if (result === "refused" || delay === undefined) {

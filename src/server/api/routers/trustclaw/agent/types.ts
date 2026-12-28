@@ -17,10 +17,17 @@ export type ToolResultOutput =
 /** User content as the model gets it. */
 export type UserContentPart =
   | { type: "text"; text: string }
-  | { type: "image"; image: string };
+  /** A data URL, or an address that stands for a stored file. */
+  | { type: "image"; image: string; mediaType?: string }
+  /** `data` is always such an address, see `files/file-reference.ts`. */
+  | { type: "file"; data: string; mediaType: string };
 
 export type ReconstructedMessage =
-  | { role: "user"; content: string | UserContentPart[]; providerOptions?: ProviderOptions }
+  | {
+      role: "user";
+      content: string | UserContentPart[];
+      providerOptions?: ProviderOptions;
+    }
   | {
       role: "assistant";
       content:

@@ -207,7 +207,7 @@ function unsend(state: ChatState, id: number): ChatState {
   if (target?.kind !== "me") return state;
   const { line, leadsTo: kind } = target;
   const card = kind && getCard(state.items, kind);
-  const isDone = !!card && ["working", "done"].includes(card.status);
+  const isDone = card?.status === "done" || card?.status === "working";
 
   return {
     ...state,
@@ -259,12 +259,6 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     case "answer":
       return answer(state);
     case "decide":
-      // It may have been withdrawn while the answer was on its way
-      if (
-        getCard(items, "email")?.id !== action.id &&
-        getCard(items, "event")?.id !== action.id
-      )
-        return state;
       return {
         ...state,
         items: items.map((item) =>

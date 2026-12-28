@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
+import { AgentMark } from "~/components/core/agent-mark";
 import { showTrpcErrorToast } from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
 import {
@@ -17,6 +18,7 @@ import { focusRegion } from "../../shell/focus-region";
 import { useCloseWatcher } from "../actions/use-close-watcher";
 import { useConversation } from "../store/use-conversation";
 import { useConversationActions } from "../store/use-conversation-actions";
+import { useDailyLimit } from "../store/use-daily-limit";
 import { getVoiceTurn } from "./get-voice-turn";
 import { useVoiceSession } from "./use-voice-session";
 
@@ -47,6 +49,13 @@ export function VoiceScreen({ onClose }: VoiceScreenProps) {
   const tapRef = useRef<HTMLButtonElement>(null);
   const { title, hint } = LABELS[phase];
   useCloseWatcher(true, onClose);
+
+  // The last reply is spoken to its end first
+  const isClosed = useDailyLimit() !== null;
+  const isOver = isClosed && (phase === "listening" || phase === "paused");
+  useEffect(() => {
+    if (isOver) onClose();
+  }, [isOver, onClose]);
 
   const review = () => {
     onClose();
@@ -91,16 +100,21 @@ export function VoiceScreen({ onClose }: VoiceScreenProps) {
           ref={tapRef}
           type="button"
           onClick={handleTap}
-          className="group mx-auto flex min-h-0 w-full max-w-[34rem] flex-1 flex-col items-center justify-center outline-none"
+          className="focus-visible:ring-ring rounded-panel mx-auto flex min-h-0 w-full max-w-[34rem] flex-1 flex-col items-center justify-center outline-none focus-visible:ring-2"
         >
-          <DialogTitle asChild aria-live="polite" className="text-3xl">
+          <AgentMark
+            size={96}
+            working={phase === "thinking"}
+            className={cn(
+              "transition-colors duration-200",
+              phase === "listening" && "text-signal",
+              phase === "paused" && "text-muted-foreground",
+            )}
+          />
+          <DialogTitle asChild aria-live="polite" className="mt-8 text-xl">
             <span>{title}</span>
           </DialogTitle>
-          {/* It has the focus from the start. A ring would frame the whole screen */}
-          <DialogDescription
-            asChild
-            className="mt-3 text-base underline-offset-4 group-focus-visible:underline"
-          >
+          <DialogDescription asChild className="mt-1.5 text-base">
             <span>{hint}</span>
           </DialogDescription>
         </button>

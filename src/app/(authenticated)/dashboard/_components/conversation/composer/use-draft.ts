@@ -90,7 +90,18 @@ export function useDraft(instanceId: string) {
     [change],
   );
 
+  /** Words to go on from, so the space after them stays. Twice is once. */
+  const prefill = useCallback(
+    (words: string) => {
+      const before = latestRef.current.trimEnd();
+      const space = words.endsWith(" ") ? " " : "";
+      const isThere = before.endsWith(words.trim());
+      change((isThere ? before : joinText(before, words)) + space);
+    },
+    [change],
+  );
+
   const getLatest = useCallback(() => latestRef.current, []);
 
-  return { text, change, append, getLatest };
+  return { text, change, append, prefill, getLatest };
 }

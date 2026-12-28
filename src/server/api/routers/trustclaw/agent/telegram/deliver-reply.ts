@@ -2,10 +2,14 @@ import { db } from "~/server/clients/db";
 import { isTelegramConfigured } from "~/server/clients/telegram";
 import { getApprovalState } from "../../../assistant/get-approval-state";
 import { stripLegacyTitle } from "../approvals/strip-legacy-title";
+import { hasReacted } from "../conversation/has-reacted";
 import { getTurnRecords } from "../conversation/get-turn-records";
 import { getRunStatus } from "../run-status";
 import { storedContent } from "../stored-content.schema";
 import { describeReply } from "./describe-reply";
+import { getSentFiles } from "./get-sent-files";
+import { mirrorReaction } from "./mirror-reaction";
+import { sendFiles } from "./send-files";
 import { sendToTelegram } from "./send-to-telegram";
 
 interface DeliverReplyParams {
@@ -47,20 +51,32 @@ async function describe({ instanceId, replyId }: DeliverReplyParams) {
       },
       orderBy: { createdAt: "desc" },
       select: {
+        id: true,
         reactions: { where: { actor: "assistant" }, select: { emoji: true } },
       },
     }),
   ]);
-  return describeReply({
+  const parts = storedContent.parse(reply.content);
+  const emoji = message?.reactions[0]?.emoji ?? null;
+  // Without one on this message, `react` put it on an earlier one.
+  const isShown =
+    message && emoji
+      ? await mirrorReaction({ instanceId, messageId: message.id, emoji })
+      : hasReacted(parts);
+  const files = getSentFiles(parts);
+  const text = describeReply({
     id: replyId,
+    hasFiles: files.length > 0,
     status: getRunStatus(reply),
-    parts: storedContent.parse(reply.content),
+    parts,
     record: turn?.replies[0]?.record ?? null,
     waiting: approvals
       .filter((approval) => getApprovalState(approval) === "pending")
       .map(({ title, slugs }) => stripLegacyTitle(title, slugs)),
-    reaction: message?.reactions[0]?.emoji ?? null,
+    reaction: emoji,
+    isReactionShown: isShown === true,
   });
+  return { text, files };
 }
 
 /**
@@ -83,7 +99,14 @@ export async function deliverReply(params: DeliverReplyParams): Promise<void> {
     });
     if (count === 0) return;
     try {
-      await sendToTelegram(telegramChatId, await describe(params));
+      const { text, files } = await describe(params);
+      await sendToTelegram(telegramChatId, text);
+      // What it asks for can be answered from now on.
+      await db.message.updateMany({
+        where: { id: replyId, instanceId },
+        data: { telegramDeliveredAt: new Date() },
+      });
+      await sendFiles(telegramChatId, instanceId, files);
     } catch (error) {
       await db.message.updateMany({
         where: { id: replyId, instanceId },

@@ -15,7 +15,6 @@ interface LogoImageProps {
   style?: React.CSSProperties;
   priority?: boolean;
   loading?: "eager" | "lazy";
-  decoding?: "sync" | "async";
 }
 
 /** An app's logo, or its first letter if there is no picture. */
@@ -28,7 +27,6 @@ export function LogoImage({
   style,
   priority,
   loading,
-  decoding,
 }: LogoImageProps) {
   const [failedSlug, setFailedSlug] = useState<string | null>(null);
 
@@ -59,7 +57,6 @@ export function LogoImage({
       style={style}
       priority={priority}
       loading={loading}
-      decoding={decoding}
       onError={() => setFailedSlug(slug)}
     />
   );

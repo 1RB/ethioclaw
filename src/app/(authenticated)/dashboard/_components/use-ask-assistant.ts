@@ -1,23 +1,27 @@
 "use client";
 
 import { useCallback } from "react";
-import { useRouter } from "next/navigation";
 import type { OutgoingMessage } from "./conversation/contract";
 import { useConversationActions } from "./conversation/store/use-conversation-actions";
-import { THREAD_PATH } from "./shell/screens";
 import { useShell } from "./shell/shell-context";
+import { useLimitNotice } from "./use-limit-notice";
 
-/** Sends a message from another screen and shows the conversation. */
-export function useAskAssistant(): (message: OutgoingMessage) => void {
-  const router = useRouter();
+/**
+ * Sends a message from another screen and shows the conversation. False if the
+ * day's limit is reached, so whatever asked has to stay as it is.
+ */
+export function useAskAssistant(): (message: OutgoingMessage) => boolean {
   const { send } = useConversationActions();
-  const { isThreadCovered } = useShell();
+  const { closeAll, isThreadCovered } = useShell();
+  const isClosed = useLimitNotice();
 
   return useCallback(
     (message: OutgoingMessage) => {
+      if (isClosed()) return false;
       send(message);
-      if (isThreadCovered) router.push(THREAD_PATH);
+      if (isThreadCovered) closeAll();
+      return true;
     },
-    [router, send, isThreadCovered],
+    [closeAll, isClosed, send, isThreadCovered],
   );
 }

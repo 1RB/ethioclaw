@@ -1,9 +1,13 @@
 "use client";
 
+import { ApprovalCard } from "../../approval/approval-card";
+import { BrowserCard } from "../../browser/browser-card";
 import { BriefCard } from "../../brief/brief-card";
 import { LivePanel } from "../../panel/live-panel";
+import { HoverActions } from "../actions/hover-actions";
+import { MessageGestures } from "../actions/message-gestures";
 import type { ThreadItem } from "../contract";
-import { CardBlock } from "./card-block";
+import { MessageFiles } from "../files/message-files";
 import { ConnectCard } from "./connect-card";
 import { ConnectionActions } from "./connection-actions";
 import type { ReplyBlock as Block } from "./get-reply-blocks";
@@ -19,7 +23,25 @@ interface ReplyBlockProps {
 export function ReplyBlock({ message, block }: ReplyBlockProps) {
   switch (block.type) {
     case "card":
-      return <CardBlock message={message} approvalId={block.approvalId} />;
+      return (
+        <div className="group/bubble relative max-w-[40rem]">
+          <MessageGestures
+            message={message}
+            bubbleKey=""
+            approvalId={block.approvalId}
+            className="rounded-panel w-full"
+          >
+            <ApprovalCard id={block.approvalId} />
+          </MessageGestures>
+          <div className="absolute top-2 right-2">
+            <HoverActions
+              message={message}
+              bubbleKey=""
+              approvalId={block.approvalId}
+            />
+          </div>
+        </div>
+      );
     case "panel":
       return (
         <div className="max-w-[40rem]">
@@ -41,10 +63,33 @@ export function ReplyBlock({ message, block }: ReplyBlockProps) {
           prompt={block.prompt}
         />
       );
+    case "browser":
+      return <BrowserCard messageId={message.id} done={block.done} />;
     case "connect":
       return <ConnectionActions connections={block.connections} />;
     case "connect_card":
       return <ConnectCard message={message} toolkit={block.toolkit} />;
+    case "files": {
+      const fileId = block.files[0]?.fileId;
+      return (
+        <div className="group/bubble flex items-center gap-1">
+          <MessageGestures
+            message={message}
+            bubbleKey=""
+            fileId={fileId}
+            className="rounded-bubble flex max-w-[min(80%,34rem)] origin-bottom-left flex-col items-start gap-0.5"
+          >
+            <MessageFiles
+              files={block.files}
+              side="them"
+              joinsAbove={false}
+              joinsBelow={false}
+            />
+          </MessageGestures>
+          <HoverActions message={message} bubbleKey="" fileId={fileId} />
+        </div>
+      );
+    }
     case "receipt":
       return <Receipt text={block.text} isFailed={block.isFailed} />;
   }

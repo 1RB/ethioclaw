@@ -6,16 +6,20 @@ import { cn } from "~/lib/utils";
 import { Spinner } from "~/components/ui/spinner";
 import { getEngine } from "../store/engine";
 import { isFresh } from "../store/thread-signals";
+import { useComposerUi } from "../store/use-composer-ui";
 import { useConversation } from "../store/use-conversation";
+import { useDailyLimit } from "../store/use-daily-limit";
 import { useConversationActions } from "../store/use-conversation-actions";
 import { EmptyThread } from "./empty-thread";
 import { JumpButton } from "./jump-button";
-import { LiveAnnouncer } from "./live-announcer";
 import { ThreadFooter } from "./thread-footer";
 import { ThreadRow } from "./thread-row";
 import { getRow, useRowIds } from "./thread-rows";
+import { TopBlur } from "./top-blur";
 import { ThreadSkeleton } from "./thread.skeleton";
 import { useHiddenCards } from "./use-hidden-cards";
+import { TODAY_PATH } from "../../shell/screens";
+import { useShell } from "../../shell/shell-context";
 import { useJumps } from "./use-jumps";
 import { useMarkRead } from "./use-mark-read";
 import { useScrollKeeper } from "./use-scroll-keeper";
@@ -35,7 +39,7 @@ export function Thread({ assistantName }: { assistantName: string }) {
   const checkRef = useRef<() => void>(null);
   const { scrollerRef, contentRef, rowsRef, keeperRef, isAtEnd, isNearTop } =
     useScrollKeeper(() => checkRef.current?.());
-  const { hidden, hasButtonsInCorner, check } = useHiddenCards(keeperRef);
+  const { hidden, check } = useHiddenCards(keeperRef);
 
   const lastId = ids[ids.length - 1];
   const isReady = !isLoading && !error;
@@ -128,7 +132,15 @@ export function Thread({ assistantName }: { assistantName: string }) {
   useMarkRead(isReady && isAtEnd);
   useJumps(keeperRef, isReady);
 
-  const hasBar = isReady && hidden.length > 0;
+  // What is replied to stands there while the thread shows
+  const isPeeking = useComposerUi(
+    ({ mode }) => mode.type === "reply" && mode.isPeeking,
+  );
+  const isClosed = useDailyLimit() !== null;
+  const { openedDoor } = useShell();
+  const isLifted = isPeeking && !isClosed;
+  // Today has them in full
+  const hasBar = isReady && hidden.length > 0 && openedDoor !== TODAY_PATH;
   const jumpButton = isReady && !isAtEnd && (
     <JumpButton
       newCount={newCount}
@@ -145,11 +157,14 @@ export function Thread({ assistantName }: { assistantName: string }) {
           aria-live="off"
           aria-label="Messages"
           tabIndex={0}
-          className="scroll-pt-chat-header scroll-pb-composer h-full overflow-x-hidden overflow-y-auto overscroll-contain outline-none [overflow-anchor:none]"
+          className={cn(
+            "scroll-pt-chat-header scroll-pb-composer h-full overflow-x-hidden overflow-y-auto overscroll-contain outline-none [overflow-anchor:none]",
+            isLifted ? "thread-fade-high" : "thread-fade",
+          )}
         >
           <div
             ref={contentRef}
-            className="[&_[data-highlighted]]:ring-ring/50 pt-chat-header pb-composer relative mx-auto flex min-h-full max-w-[46rem] flex-col justify-end overflow-clip px-3 md:px-4 [&_[data-bubble]]:transition-shadow [&_[data-bubble]]:duration-200 [&_[data-highlighted]:not([data-approval-id])]:ring-4"
+            className="[&_[data-highlighted]]:ring-ring/50 pt-chat-header pb-composer relative mx-auto flex min-h-full max-w-[46rem] flex-col justify-end overflow-clip px-3 md:px-4 [&_[data-bubble]]:transition-shadow [&_[data-bubble]]:duration-200 [&_[data-highlighted]]:ring-4"
           >
             {hasOlder && (
               <div className="flex h-14 items-center justify-center">
@@ -173,7 +188,7 @@ export function Thread({ assistantName }: { assistantName: string }) {
             {error && (
               <div>
                 <ErrorDisplay
-                  message="Your messages didn't load. You can still write and send."
+                  message="Your messages couldn't be loaded. You can still write, and it will be sent."
                   retryText="Try again"
                   onRetry={() => getEngine().retryHistory()}
                 />
@@ -186,7 +201,7 @@ export function Thread({ assistantName }: { assistantName: string }) {
               ref={rowsRef}
               className={cn(
                 "relative shrink-0",
-                hasFreeLine ? "pb-[2.125rem]" : "pb-3",
+                isLifted ? "pb-16" : hasFreeLine ? "pb-[2.125rem]" : "pb-3",
               )}
             >
               {ids.map((id) => (
@@ -197,25 +212,29 @@ export function Thread({ assistantName }: { assistantName: string }) {
                   startsNew={id === newId}
                 />
               ))}
-              <ThreadFooter hasFreeLine={hasFreeLine} />
+              <ThreadFooter />
             </div>
           </div>
         </div>
-        {jumpButton && !hasBar && !hasButtonsInCorner && (
+        <TopBlur />
+        {jumpButton && !hasBar && (
           <div
             className={cn(
-              "bottom-composer pointer-events-none absolute inset-x-0 z-20 mx-auto flex max-w-[46rem] justify-end px-2 md:px-4",
-              // Stop has the corner
-              isRunning ? "mb-16" : "mb-3",
+              "bottom-composer pointer-events-none absolute inset-x-0 z-20 mx-auto mb-3 flex max-w-[46rem] justify-end px-2 md:px-4",
+              isLifted && "-translate-y-12",
             )}
           >
             {jumpButton}
           </div>
         )}
-        <LiveAnnouncer assistantName={assistantName} />
       </div>
       {hasBar && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-(--composer) z-20 mx-auto flex w-full max-w-[46rem] items-center gap-2 px-2 md:px-4">
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-x-0 bottom-(--composer) z-20 mx-auto flex w-full max-w-[46rem] items-center gap-2 px-2 md:px-4",
+            isLifted && "-translate-y-12",
+          )}
+        >
           <WaitingBar cards={hidden} />
           {jumpButton}
         </div>

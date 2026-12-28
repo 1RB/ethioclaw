@@ -45,9 +45,7 @@ export function ReactionBadge({ message, bubbleKey }: ReactionBadgeProps) {
       key={emoji}
       className={cn(
         "bg-popover border-border flex h-6 min-w-8 items-center justify-center rounded-full border px-1.5 text-sm leading-none",
-        // Once the menu it was picked in is out of the way. The bubble is
-        // back in its place by then
-        isNew && "animate-reaction-in [animation-delay:160ms]",
+        isNew && "animate-reaction-in",
         mine?.retry && "opacity-50 grayscale",
       )}
     >
@@ -60,7 +58,7 @@ export function ReactionBadge({ message, bubbleKey }: ReactionBadgeProps) {
     return (
       <span
         role="img"
-        aria-label={`Assistant reacted: ${REACTION_NAMES[emoji]}`}
+        aria-label={`Assistant reacted: ${emoji}`}
         className={cn(place, "-top-4")}
       >
         {pill}
@@ -75,8 +73,8 @@ export function ReactionBadge({ message, bubbleKey }: ReactionBadgeProps) {
       type="button"
       aria-label={
         retry
-          ? `${REACTION_NAMES[emoji]}, not saved. Try again`
-          : `You reacted: ${REACTION_NAMES[emoji]}. Change`
+          ? `${REACTION_NAMES[mine.emoji]}, not saved. Try again`
+          : `You reacted: ${REACTION_NAMES[mine.emoji]}. Change`
       }
       onClick={({ currentTarget }) => {
         if (retry) {

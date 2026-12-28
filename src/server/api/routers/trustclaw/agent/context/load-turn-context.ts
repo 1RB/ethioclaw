@@ -4,8 +4,10 @@ import type { SeenReaction, TakenTurn } from "../conversation/take-turn";
 import { storedContent } from "../stored-content.schema";
 import type { ReconstructedMessage } from "../types";
 import { appNote } from "./app-note";
+import type { AiBudget } from "../../ai-limit/ai-budget";
 import { sanitizeString } from "./build-context";
 import { getBubbleText } from "./get-bubble-text";
+import { loadFileViews } from "./load-file-views";
 import { loadContextFacts } from "./load-context-facts";
 import {
   loadContextRows,
@@ -51,11 +53,16 @@ async function load(
   { instanceId, lastCompactionAt }: InstanceContext,
   reader: ContextReader,
   openIds: Set<string>,
+  budget: AiBudget,
 ) {
   const rows = parseRows(
     await loadContextRows({ instanceId, lastCompactionAt, reader }),
   );
-  return { rows, facts: await loadContextFacts(instanceId, rows, openIds) };
+  const files = await loadFileViews({ instanceId, rows, openIds, budget });
+  return {
+    rows,
+    facts: await loadContextFacts(instanceId, rows, openIds, files),
+  };
 }
 
 async function describeReactions(
@@ -85,6 +92,7 @@ async function describeReactions(
 export async function loadTurnContext(
   instance: InstanceContext,
   turn: TakenTurn,
+  budget: AiBudget,
 ): Promise<{
   messages: ReconstructedMessage[];
   /** What they wrote in this turn, to look up in memory. */
@@ -101,6 +109,7 @@ export async function loadTurnContext(
       messageIds: [...openIds],
     },
     openIds,
+    budget,
   );
 
   const lastReply = rows
@@ -167,11 +176,13 @@ export async function loadTurnContext(
 export async function loadScheduledContext(
   instance: InstanceContext,
   { replyId, prompt }: { replyId: string; prompt: string },
+  budget: AiBudget,
 ): Promise<ReconstructedMessage[]> {
   const { rows, facts } = await load(
     instance,
     { type: "scheduled", replyId },
     new Set(),
+    budget,
   );
   return [
     ...withSummary(

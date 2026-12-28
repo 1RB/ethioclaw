@@ -33,7 +33,7 @@ export const linkTelegram = protectedProcedure.mutation(async ({ ctx }) => {
     if (!instance) {
       throw new TRPCError({
         code: "NOT_FOUND",
-        message: "Your assistant wasn't found",
+        message: "No EthioClaw instance found. Create one first.",
       });
     }
 

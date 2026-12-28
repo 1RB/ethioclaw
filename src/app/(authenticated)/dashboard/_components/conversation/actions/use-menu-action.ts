@@ -8,6 +8,8 @@ import {
 } from "~/components/core/toast-notifications";
 import { startEdit, startReply } from "../composer/composer-focus";
 import type { BubbleTarget, ComposerUi, ThreadItem } from "../contract";
+import { getTargetFiles } from "../files/get-target-files";
+import { saveFile } from "../files/save-file";
 import { useComposerUi } from "../store/use-composer-ui";
 import { useConversationActions } from "../store/use-conversation-actions";
 import { getBubbleText } from "./get-bubble-text";
@@ -36,12 +38,7 @@ export function useMenuAction() {
   const removeMessage = useRemoveMessage();
 
   return useCallback(
-    (
-      action: MenuAction,
-      message: ThreadItem,
-      target: BubbleTarget,
-      lifted?: DOMRect,
-    ) => {
+    (action: MenuAction, message: ThreadItem, target: BubbleTarget) => {
       const { id } = message;
       switch (action) {
         case "answer":
@@ -57,13 +54,16 @@ export function useMenuAction() {
           discard(id);
           return;
         case "reply":
-          startReply(target, lifted);
+          startReply(target);
           return;
         case "edit":
           startEdit(id);
           return;
         case "copy":
           void copy(getBubbleText(message, target));
+          return;
+        case "download":
+          getTargetFiles(message, target).slice(0, 1).forEach(saveFile);
           return;
         case "text":
         case "request":

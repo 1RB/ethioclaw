@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cn } from "~/lib/utils";
-import { SiteBrand } from "./site-brand";
+import { EthioClawBrand } from "./ethioclaw-brand";
 
 const LINKS = [
   { href: "/privacy", label: "Privacy" },
@@ -22,7 +22,7 @@ export function SiteFooter({ isWide }: SiteFooterProps) {
           isWide ? "max-w-[112rem] md:px-10" : "max-w-6xl md:px-8",
         )}
       >
-        <SiteBrand size="sm" />
+        <EthioClawBrand size="sm" />
         <nav
           aria-label="Footer"
           className="text-muted-foreground -mx-3 flex flex-wrap text-sm"

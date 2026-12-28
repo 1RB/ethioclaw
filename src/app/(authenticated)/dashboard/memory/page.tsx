@@ -17,7 +17,7 @@ export default async function Page() {
     <HydrateClient>
       <PageFrame
         title="Memory"
-        description="Facts your assistant keeps between conversations, so you don't have to repeat yourself."
+        description="Facts your assistant keeps between conversations, so you don't have to repeat yourself. It also keeps a short summary of older conversation, which isn't listed here."
       >
         <ErrorBoundary>
           <div className="space-y-10">

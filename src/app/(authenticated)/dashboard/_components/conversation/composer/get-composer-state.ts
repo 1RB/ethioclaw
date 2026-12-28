@@ -47,10 +47,10 @@ export function getComposerState({
     // It stays under the finger that pressed it
     return { ...shared, mic: "on", end: startedEmpty ? "mic" : "send" };
   }
-  if (isEmpty && (isRunning || isWaiting)) {
+  if (isEmpty && isRunning) {
     return { ...shared, mic: "hidden", end: "stop" };
   }
-  if (isEmpty && canDictate) {
+  if (isEmpty && canDictate && !isWaiting) {
     return { ...shared, mic: "off", end: "mic" };
   }
   // The microphone makes room for it. Nobody should have to empty the field first

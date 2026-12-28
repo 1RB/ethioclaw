@@ -6,7 +6,6 @@ import {
   showInfoToast,
   showTrpcErrorToast,
 } from "~/components/core/toast-notifications";
-import type { ApprovalState } from "~/server/api/routers/assistant/approval-state.schema";
 import type { CardState } from "~/server/api/routers/conversation/card-state";
 import type { EditOutput } from "~/server/api/routers/conversation/edit.schema";
 import { getLiveLabel } from "~/server/api/routers/conversation/get-live-label";
@@ -20,30 +19,19 @@ import type { UnsendOutput } from "~/server/api/routers/conversation/unsend.sche
 import type { WireEvent } from "~/server/api/routers/conversation/wire";
 import type { BubbleTarget, LiveRun, OutgoingMessage } from "../contract";
 import { applyChunk, type LiveReply } from "./apply-chunk";
-import { CardLoads } from "./card-loads";
 import { ChatApi, type ChatAnswer } from "./chat-api";
 import { conversationStore, EMPTY_CONVERSATION } from "./conversation-store";
-import { countWhole } from "./count-whole";
 import { getExcerpt } from "./get-excerpt";
-import {
-  getSavedReaction,
-  ItemBuilder,
-  toImageParts,
-  type Patch,
-} from "./item-builder";
+import { getSavedReaction, ItemBuilder, type Patch } from "./item-builder";
+import { isThreadVeiled } from "./is-thread-veiled";
+import { useComposerUi } from "./use-composer-ui";
 import { getLostReason, LOGGED_OUT_KEY, type LostReason } from "./lost-session";
 import { mergeRows, removeRows, type Rows } from "./merge-rows";
 import { Outbox, type PostResult } from "./outbox";
 import type { OutboxEntry } from "./outbox-entry";
 import { ReactionOutbox, type PendingReaction } from "./reaction-outbox";
-import {
-  markFresh,
-  noteKnownCards,
-  threadSignals,
-  whenStill,
-} from "./thread-signals";
+import { markFresh, threadSignals, whenStill } from "./thread-signals";
 import { withTimeLimit } from "./with-time-limit";
-import { setGoingOn } from "./work-signals";
 
 export type Utils = ReturnType<typeof trpc.useUtils>;
 
@@ -52,6 +40,8 @@ const RUNNING_POLL_MS = 1_300;
 const IDLE_POLL_MS = 7_300;
 /** Streamed text shows at most this often. */
 const FLUSH_MS = 50;
+/** Every change behind the veil has all of it blurred again. */
+const VEILED_FLUSH_MS = 250;
 const COMPOSING_MS = 2_000;
 /** A little after a reaction takes effect on the server. */
 const REACTION_POLL_MS = 1_700;
@@ -114,21 +104,12 @@ export class ConversationEngine {
   private readonly outbox: Outbox;
   private readonly reactions: ReactionOutbox;
   private readonly builder = new ItemBuilder();
-  private readonly cardLoads = new CardLoads(
-    () => this.utils,
-    () => this.publish(),
-  );
 
   private rows: Rows = new Map();
   private readonly patches = new Map<string, Patch>();
   private readonly shownParts = new Map<string, ThreadPart[]>();
   private readonly answeredBy = new Map<string, string>();
-  private readonly localImages = new Map<string, ThreadPart[]>();
   private cards: Record<string, CardState> = {};
-  /** Requests whose answer is on its way. Until it is there, they stay as shown. */
-  private readonly decidingIds = new Set<string>();
-  /** Decided here. An older answer of the server may still call them open. */
-  private readonly decidedIds = new Set<string>();
 
   private since: string | null = null;
   private olderCursor: string | null = null;
@@ -192,15 +173,11 @@ export class ConversationEngine {
     const handleStorage = ({ key }: StorageEvent) => {
       if (key === LOGGED_OUT_KEY) this.lose("logged_out");
     };
-    const handleUnload = (event: BeforeUnloadEvent) => {
-      if (this.outbox.hasUnsavedImages()) event.preventDefault();
-    };
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("focus", wake);
     window.addEventListener("online", wake);
     window.addEventListener("pageshow", wake);
     window.addEventListener("offline", handleOffline);
-    window.addEventListener("beforeunload", handleUnload);
     window.addEventListener("storage", handleStorage);
 
     this.outbox.load();
@@ -215,7 +192,6 @@ export class ConversationEngine {
       window.removeEventListener("online", wake);
       window.removeEventListener("pageshow", wake);
       window.removeEventListener("offline", handleOffline);
-      window.removeEventListener("beforeunload", handleUnload);
       window.removeEventListener("storage", handleStorage);
     };
   }
@@ -239,8 +215,6 @@ export class ConversationEngine {
     if (this.isDisposed) return;
     const state = conversationStore.getState();
     const isOnline = navigator.onLine && this.failedPolls < 2;
-    const isWaiting = (id: string) =>
-      (this.cards[id]?.status ?? "pending") === "pending";
     const messages = this.builder.build({
       rows: this.rows,
       patches: this.patches,
@@ -248,23 +222,14 @@ export class ConversationEngine {
       shownParts: this.shownParts,
       answeredBy: this.answeredBy,
       entries: this.outbox.entries,
-      localImages: this.localImages,
       isOnline: navigator.onLine,
-      countReady: (parts, isRunning) =>
-        Math.min(
-          this.cardLoads.countReady(parts),
-          isRunning ? countWhole(parts, isWaiting) : parts.length,
-        ),
       getReactions: (id) => this.reactions.getDelivery(id),
     });
     const stopped = this.stopping?.replyId;
     if (messages.some((m) => m.id === stopped && m.runStatus !== "running")) {
       this.stopping = null;
     }
-    // The dots stay until the rest of a reply can be drawn, also if it is over
-    const run =
-      this.getRun() ?? (this.cardLoads.isWaitedFor() ? state.run : null);
-    if (run) setGoingOn(false);
+    const run = this.getRun();
     const isSameRun =
       run?.runId === state.run?.runId &&
       run?.replyId === state.run?.replyId &&
@@ -368,15 +333,12 @@ export class ConversationEngine {
       this.take(changes.messages);
       this.rows = removeRows(this.rows, changes.removedIds);
       this.takeCards([...changes.cards, ...changes.pending]);
-      // A run that ended while this was on its way isn't running any more, and
-      // the dots would come back for a moment
-      const run = stream?.isIdle ? null : changes.run;
-      this.polledRun = run && {
-        ...run,
-        startedAt: Math.min(Date.now(), run.startedAt.getTime()),
+      this.polledRun = changes.run && {
+        ...changes.run,
+        startedAt: Math.min(Date.now(), changes.run.startedAt.getTime()),
       };
       conversationStore.setState({
-        pending: this.getStillPending(changes.pending),
+        pending: changes.pending,
         openSuggestionIds: changes.openSuggestionIds,
       });
       // The run ended without this browser hearing of it.
@@ -387,7 +349,7 @@ export class ConversationEngine {
       this.publish();
       if (changes.waiting) this.kickSoon();
       else this.kickPause = KICK_PAUSE_MS;
-      if (run) void this.resume(run.runId);
+      if (changes.run) void this.resume(changes.run.runId);
     } catch (error) {
       const lost = getLostReason(getStatus(error));
       if (lost) return this.lose(lost);
@@ -445,7 +407,6 @@ export class ConversationEngine {
   }
 
   private takePage({ messages, cards }: HistoryOutput): void {
-    noteKnownCards(cards.map(({ id }) => id));
     this.take(messages);
     this.takeCards(cards);
   }
@@ -489,50 +450,13 @@ export class ConversationEngine {
 
   private takeCards(cards: CardState[]): void {
     const changed = cards.filter(
-      (card) =>
-        !this.decidingIds.has(card.id) &&
-        !this.isOutdated(card) &&
-        JSON.stringify(card) !== JSON.stringify(this.cards[card.id]),
+      (card) => JSON.stringify(card) !== JSON.stringify(this.cards[card.id]),
     );
     if (changed.length === 0) return;
     this.cards = {
       ...this.cards,
       ...Object.fromEntries(changed.map((card) => [card.id, card])),
     };
-  }
-
-  /** Nothing goes back to open once it was decided. */
-  private isOutdated({ id, status }: CardState): boolean {
-    const isOpen = status === "pending" || status === "executing";
-    return isOpen && this.decidedIds.has(id);
-  }
-
-  private getStillPending(pending: CardState[]): CardState[] {
-    const { pending: shown } = conversationStore.getState();
-    return [
-      ...shown.filter(
-        ({ id }) =>
-          this.decidingIds.has(id) && !pending.some((card) => card.id === id),
-      ),
-      ...pending.filter((card) => !this.isOutdated(card)),
-    ];
-  }
-
-  startDeciding(id: string): void {
-    this.decidingIds.add(id);
-  }
-
-  /** `status` is what became of the request, or null if it is still open. */
-  endDeciding(id: string, status: ApprovalState | null): void {
-    this.decidingIds.delete(id);
-    if (!status || status === "pending") return;
-    if (status !== "executing") this.decidedIds.add(id);
-    const card = this.cards[id];
-    if (card) this.cards = { ...this.cards, [id]: { ...card, status } };
-    conversationStore.setState(({ pending }) => ({
-      pending: pending.filter((other) => other.id !== id),
-    }));
-    this.publish();
   }
 
   loadOlder(): Promise<void> {
@@ -610,9 +534,6 @@ export class ConversationEngine {
     if (this.outbox.get(id) || this.rows.has(id)) return id;
     // One with an id was written before, so it is simply there
     if (!message.id) markFresh(id);
-    if (message.images?.length) {
-      this.localImages.set(id, toImageParts(message.images));
-    }
     this.outbox.add(
       id,
       message,
@@ -624,7 +545,7 @@ export class ConversationEngine {
   private getQuoteExcerpt(quote: NonNullable<OutgoingMessage["quote"]>) {
     if (quote.approvalId) return this.cards[quote.approvalId]?.title;
     const message = this.rows.get(quote.id);
-    return message && getExcerpt(message, quote.bubbleKey);
+    return message && getExcerpt(message, quote);
   }
 
   /** An answer that comes after the end starts nothing any more. */
@@ -651,6 +572,10 @@ export class ConversationEngine {
       showInfoToast("That one is already under way.");
       return "dropped";
     }
+    if (answer.type === "closed") {
+      void this.utils.trustclaw.getTodayUsage.invalidate();
+      return "held_back";
+    }
     if (answer.type === "refused") {
       if (answer.reason) showErrorToast(answer.reason);
       return "refused";
@@ -667,14 +592,11 @@ export class ConversationEngine {
     this.outbox.discard(id);
   }
 
-  kick({ willGoOn = false } = {}): void {
+  kick(): void {
     this.kickedAt = Date.now();
-    if (willGoOn) setGoingOn(true);
     void this.hear(this.api.kick()).then((answer) => {
-      if (answer.type === "stream") return this.follow(answer);
-      this.schedulePoll(RUNNING_POLL_MS);
-      // Someone else carries it, or nothing comes. The next look tells
-      if (willGoOn) setTimeout(() => setGoingOn(false), 2 * RUNNING_POLL_MS);
+      if (answer.type === "stream") this.follow(answer);
+      else this.schedulePoll(RUNNING_POLL_MS);
     });
   }
 
@@ -718,6 +640,8 @@ export class ConversationEngine {
       isIdle: false,
       hasSettled: false,
     };
+    // Both would add their text to the same reply.
+    this.stream?.controller.abort();
     this.stream = stream;
     this.publish();
     void this.read(stream, events);
@@ -728,7 +652,10 @@ export class ConversationEngine {
     events: AsyncIterable<WireEvent>,
   ): Promise<void> {
     try {
-      for await (const event of events) this.handle(stream, event);
+      for await (const event of events) {
+        if (this.stream !== stream) return;
+        this.handle(stream, event);
+      }
     } catch {
       // A dropped connection is no failure: the run goes on without us.
     }
@@ -774,7 +701,10 @@ export class ConversationEngine {
         }
         this.openToDos(this.live.parts, next.parts);
         this.live = next;
-        this.flushTimer ??= setTimeout(() => this.publish(), FLUSH_MS);
+        this.flushTimer ??= setTimeout(
+          () => this.publish(),
+          isThreadVeiled(useComposerUi.getState()) ? VEILED_FLUSH_MS : FLUSH_MS,
+        );
         return;
       }
       case "dropped":
@@ -814,7 +744,6 @@ export class ConversationEngine {
 
   async stop(): Promise<void> {
     const replyId = this.getRun()?.replyId ?? null;
-    const newestId = replyId ? null : this.outbox.entries.at(-1)?.id;
     const stopping = { replyId };
     this.frozen = { replyId, at: Date.now() };
     this.stopping = stopping;
@@ -825,7 +754,6 @@ export class ConversationEngine {
       this.publish();
     };
     try {
-      if (newestId) await this.whenSent(newestId);
       await this.utils.client.conversation.stop.mutate({ replyId });
     } catch (error) {
       this.frozen = null;
@@ -953,7 +881,7 @@ export class ConversationEngine {
       );
       if (showCard) {
         showInfoToast(
-          "A reaction doesn't approve it. Use the button on the card.",
+          "A reaction doesn't approve it. Use the card, or write yes.",
           { isAtTop: true },
         );
         void this.jumpTo({

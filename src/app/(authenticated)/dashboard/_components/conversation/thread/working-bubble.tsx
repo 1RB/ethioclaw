@@ -1,14 +1,12 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useCanBeNotified } from "../../notifications/use-can-be-notified";
 import { NotifyPrompt } from "../../notifications/notify-prompt";
 import type { LiveRun } from "../contract";
-import { SwapText } from "~/components/core/swap-text";
-import { WorkingStatus } from "~/components/core/working-status";
-import { noteDots } from "../message/dots-size";
-import { workSignals } from "../store/work-signals";
-import { useOpenGlide } from "../use-open-glide";
+import { noteDots, noteDotsGone } from "../message/dots-size";
+import { useConversation } from "../store/use-conversation";
+import { isUsingBrowser } from "./is-using-browser";
 
 const LONG_MS = 20_000;
 const DOT_CYCLE_MS = 1_500;
@@ -16,6 +14,9 @@ const DOT_CYCLE_MS = 1_500;
 /** Three dots, and what is being done. It turns into the first bubble of the reply. */
 export function WorkingBubble({ run }: { run: LiveRun }) {
   const canBeNotified = useCanBeNotified();
+  // The card of the browser says it, and shows it
+  const isOnCard = useConversation(isUsingBrowser);
+  const label = isOnCard ? null : run.label;
   const [isLong, setIsLong] = useState(false);
 
   useEffect(() => {
@@ -25,45 +26,24 @@ export function WorkingBubble({ run }: { run: LiveRun }) {
     return () => clearTimeout(timer);
   }, [run.startedAt]);
 
-  const bubbleRef = useOpenGlide<HTMLDivElement>(run.label ?? "");
+  const bubbleRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const bubble = bubbleRef.current;
-    return () => {
-      // It is still on the page here
-      if (bubble) noteDots(bubble);
-    };
-  }, [bubbleRef]);
-
-  const hasLabel = Boolean(run.label);
-  // While it can be seen, the header doesn't say the same
-  useLayoutEffect(() => {
-    const bubble = bubbleRef.current;
-    if (!hasLabel || !bubble) return;
-    const setSeen = (isLabelInSight: boolean) =>
-      workSignals.setState({ isLabelInSight });
-    setSeen(true);
-    const observer = new IntersectionObserver(([entry]) =>
-      setSeen(entry?.isIntersecting ?? false),
-    );
-    observer.observe(bubble);
-    return () => {
-      observer.disconnect();
-      setSeen(false);
-    };
-  }, [bubbleRef, hasLabel]);
+    if (bubbleRef.current) noteDots(bubbleRef.current);
+    return noteDotsGone;
+  });
 
   // Going away and coming back doesn't start the dots over.
   const [phase] = useState(() => Date.now() % DOT_CYCLE_MS);
 
   return (
     <div>
-      <WorkingStatus label={run.label ?? "Working"} />
       <div
         ref={bubbleRef}
-        aria-hidden
-        className="bg-bubble-them text-bubble-them-muted rounded-bubble flex min-h-10 w-fit max-w-[min(100%-2.75rem,40rem)] items-center gap-2.5 overflow-hidden px-3.5 py-[9px]"
+        role="status"
+        className="bg-bubble-them text-bubble-them-muted rounded-bubble flex min-h-10 w-fit max-w-[min(100%-2.75rem,40rem)] items-center gap-2.5 px-3.5 py-[9px]"
       >
-        <span className="flex h-5 shrink-0 items-center gap-1">
+        <span className="sr-only">{run.label ?? "Working"}</span>
+        <span aria-hidden className="flex h-5 items-center gap-1">
           {[0, 1, 2].map((dot) => (
             <span
               key={dot}
@@ -72,11 +52,14 @@ export function WorkingBubble({ run }: { run: LiveRun }) {
             />
           ))}
         </span>
-        {run.label && (
-          <SwapText
-            text={run.label}
-            className="text-row transition-opacity duration-150 starting:opacity-0"
-          />
+        {label && (
+          <span
+            aria-hidden
+            key={label}
+            className="text-row min-w-0 truncate transition-opacity duration-150 starting:opacity-0"
+          >
+            {label}
+          </span>
         )}
       </div>
       {isLong && (

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "~/components/ui/button";
+import { useDailyLimit } from "../store/use-daily-limit";
 import { useConversation } from "../store/use-conversation";
 import { useConversationActions } from "../store/use-conversation-actions";
 import { Receipt } from "./receipt";
@@ -27,6 +28,7 @@ export function ToDoChip({
     ({ openSuggestionIds }) =>
       suggestionId !== null && openSuggestionIds.includes(suggestionId),
   );
+  const isClosed = useDailyLimit() !== null;
   const [wasTapped, setWasTapped] = useState(false);
   const isAsked = useConversation(({ messages }) =>
     messages.some(({ note }) => note === prompt),
@@ -41,6 +43,7 @@ export function ToDoChip({
           variant="secondary"
           size="touch"
           className="rounded-full"
+          disabled={isClosed}
           onClick={() => {
             setWasTapped(true);
             send({

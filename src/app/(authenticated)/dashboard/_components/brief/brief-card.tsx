@@ -1,4 +1,5 @@
 import type { BriefPublishInput } from "~/server/api/routers/trustclaw/agent/tools/brief-publish.schema";
+import { BriefSections } from "./brief-sections";
 
 interface BriefCardProps {
   headline: string;
@@ -7,28 +8,12 @@ interface BriefCardProps {
 
 export function BriefCard({ headline, sections }: BriefCardProps) {
   return (
-    <article className="border-border bg-card rounded-panel @container w-full border p-4">
+    <article className="border-border bg-card rounded-panel @container w-full border px-4 pt-4 pb-1">
       <h3 className="text-card-title tracking-normal text-pretty break-words">
         {headline}
       </h3>
-      <div className="divide-border border-border mt-3 divide-y border-t">
-        {sections.map(({ title, items }, i) => (
-          <section
-            key={`${i}-${title}`}
-            className="grid gap-x-6 gap-y-1 py-3 last:pb-0 @md:grid-cols-[7rem_1fr]"
-          >
-            <h4 className="text-muted-foreground text-detail font-normal tracking-normal break-words @md:pt-0.5">
-              {title}
-            </h4>
-            <ul className="text-row min-w-0 space-y-1.5">
-              {items.map((item, itemIndex) => (
-                <li key={itemIndex} className="break-words">
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+      <div className="border-border mt-3 border-t">
+        <BriefSections sections={sections} />
       </div>
     </article>
   );

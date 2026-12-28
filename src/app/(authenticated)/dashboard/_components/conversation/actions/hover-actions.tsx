@@ -11,6 +11,7 @@ import {
 import { cn } from "~/lib/utils";
 import { startReply } from "../composer/composer-focus";
 import type { ThreadItem } from "../contract";
+import { useDailyLimit } from "../store/use-daily-limit";
 import { canReactTo, canReplyTo } from "./can-respond";
 import { openMenu } from "./menu-origin";
 import { ReactionBar } from "./reaction-bar";
@@ -24,6 +25,8 @@ interface HoverActionsProps {
   bubbleKey: string;
   /** The card this belongs to, if it is one. */
   approvalId?: string;
+  /** The first of the files it belongs to, if the assistant sent them. */
+  fileId?: string;
 }
 
 /**
@@ -35,11 +38,13 @@ export function HoverActions({
   message,
   bubbleKey,
   approvalId,
+  fileId,
 }: HoverActionsProps) {
   const [isReacting, setIsReacting] = useState(false);
+  const isClosed = useDailyLimit() !== null;
   if (message.unsent) return null;
 
-  const target = { messageId: message.id, bubbleKey, approvalId };
+  const target = { messageId: message.id, bubbleKey, approvalId, fileId };
   const isMine = message.role === "user";
 
   return (
@@ -59,7 +64,7 @@ export function HoverActions({
             </Toolbar.Button>
           </PopoverTrigger>
         )}
-        {canReplyTo(message) && (
+        {!isClosed && canReplyTo(message) && (
           <Toolbar.Button
             aria-label="Reply"
             title="Reply"

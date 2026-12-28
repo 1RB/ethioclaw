@@ -22,9 +22,6 @@ const VERBS: Record<string, VerbForms> = {
 };
 const OTHER: VerbForms = { doing: "Working", done: "Done", base: "go through" };
 
-export const getVerbForms = (slugs: string[]): VerbForms =>
-  VERBS[describeAction(slugs).split(" ")[0] ?? ""] ?? OTHER;
-
 const PARTIAL = /^\d+ of \d+$/;
 
 export interface StateText {
@@ -37,7 +34,7 @@ export function describeState(
   { status, error, slugs, app, resultNote }: Approval,
   time: string | null,
 ): StateText | null {
-  const verb = getVerbForms(slugs);
+  const verb = VERBS[describeAction(slugs).split(" ")[0] ?? ""] ?? OTHER;
   const at = time ? `, ${time}` : "";
 
   if (error === INTERRUPTED_MESSAGE) {

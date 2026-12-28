@@ -1,17 +1,22 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { DoorPath } from "./screens";
 
 export interface Shell {
-  /** Info or a page is open. On phones it covers the thread. */
-  isPaneOpen: boolean;
-  /** The thread can't be seen, so nothing in it counts as read. */
+  /**
+   * A door or a page is over the thread, so nothing in it counts as read. Never
+   * on wide screens, where they open beside it.
+   */
   isThreadCovered: boolean;
+  /** The door that can be seen itself, with no page or search over it. */
+  openedDoor: DoorPath | null;
   /** See `getDailyCheck`. */
   dailyCheck: string | null;
-  openInfo: () => void;
-  /** Back to the thread alone. Wide screens remember it. */
-  closePane: () => void;
+  /** `rowId` is a row in it that opens too, see `useOpenRow`. */
+  openDoor: (door: DoorPath, rowId?: string) => void;
+  /** Back to the thread, from any page. */
+  closeAll: () => void;
   /** One screen up, as the back arrow does. */
   goBack: () => void;
 }

@@ -16,6 +16,7 @@ const hitRow = z.object({
   role: z.enum(["user", "assistant"]),
   createdAt: z.date(),
   text: z.string(),
+  fileType: z.string().nullable(),
 });
 
 export const search = protectedProcedure
@@ -29,14 +30,27 @@ export const search = protectedProcedure
     // Text that shows only while a request is undecided may be hidden by now.
     const rows = z.array(hitRow).parse(
       await db.$queryRaw`
-        SELECT m.id, m.role::text AS role, m."createdAt", hit.text
+        SELECT m.id, m.role::text AS role, m."createdAt", hit.text,
+          hit."fileType"
         FROM composio_claw_message m
         CROSS JOIN LATERAL (
-          SELECT part ->> 'text' AS text
+          SELECT shown.text, shown."fileType"
           FROM ${messageParts} AS part
-          WHERE part ->> 'type' = 'text'
-            AND NOT jsonb_exists(part, 'whilePending')
-            AND part ->> 'text' ILIKE ${pattern}
+          CROSS JOIN LATERAL (
+            SELECT CASE part ->> 'type'
+              WHEN 'text' THEN part ->> 'text'
+              WHEN 'file' THEN part ->> 'name'
+              WHEN 'dynamic-tool' THEN
+                CASE WHEN part -> 'output' ->> 'sent' = 'true'
+                  THEN part -> 'output' ->> 'name' END
+            END AS text,
+            CASE part ->> 'type'
+              WHEN 'file' THEN part ->> 'mediaType'
+              WHEN 'dynamic-tool' THEN part -> 'output' ->> 'mediaType'
+            END AS "fileType"
+          ) shown
+          WHERE NOT jsonb_exists(part, 'whilePending')
+            AND shown.text ILIKE ${pattern}
           LIMIT 1
         ) hit
         WHERE m."instanceId" = ${instanceId}
@@ -55,14 +69,15 @@ export const search = protectedProcedure
     const oldest = page.at(-1);
 
     return {
-      hits: page.map(({ id, role, createdAt, text }) => ({
+      hits: page.map(({ id, role, createdAt, text, fileType }) => ({
         messageId: id,
         role,
         // Their own messages are shown as they typed them.
         snippet: getSnippet(
-          role === "assistant" ? stripMarkdown(text) : text,
+          role === "assistant" && !fileType ? stripMarkdown(text) : text,
           input.query,
         ),
+        fileType,
         at: createdAt,
       })),
       nextCursor:

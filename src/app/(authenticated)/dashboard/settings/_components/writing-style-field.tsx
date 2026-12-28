@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { trpc } from "~/clients/trpc";
 import {
   showSuccessToast,
@@ -11,21 +12,28 @@ import {
   writingStyle,
   type WritingStyle,
 } from "~/server/api/routers/trustclaw/updateIdentity.schema";
+import { CustomStyleForm } from "./custom-style-form";
 import { WRITING_STYLES } from "./writing-styles";
 
 /** Radio buttons need a text for "no style of its own". */
 const STANDARD = "standard";
+const CUSTOM = "custom" satisfies WritingStyle;
 
 interface WritingStyleFieldProps {
   current: string | null;
+  /** Their own words for a style, also while another one is chosen. */
+  customStyle: string | null;
   /** An older assistant's own style stays below one chosen here. */
   hasOwnPersonality: boolean;
 }
 
 export function WritingStyleField({
   current,
+  customStyle,
   hasOwnPersonality,
 }: WritingStyleFieldProps) {
+  // Chosen, but there is nothing to save until it is described
+  const [isDescribing, setIsDescribing] = useState(false);
   const utils = trpc.useUtils();
   const updateIdentity = trpc.trustclaw.updateIdentity.useMutation({
     onError: trpcToastOnError,
@@ -35,9 +43,14 @@ export function WritingStyleField({
     ? updateIdentity.variables.writingStyle
     : undefined;
   const saved = writingStyle.nullable().catch(null).parse(current);
-  const selected = (pending === undefined ? saved : pending) ?? STANDARD;
+  const selected = isDescribing
+    ? CUSTOM
+    : ((pending === undefined ? saved : pending) ?? STANDARD);
 
   const handleChange = async (style: WritingStyle | null) => {
+    const needsWords = style === CUSTOM && !customStyle;
+    setIsDescribing(needsWords);
+    if (needsWords) return;
     try {
       await updateIdentity.mutateAsync({ writingStyle: style });
       showSuccessToast("Writing style updated");
@@ -59,6 +72,11 @@ export function WritingStyleField({
         ]
       : []),
     ...WRITING_STYLES,
+    {
+      value: CUSTOM,
+      label: "Your own",
+      example: "Describe it, or paste something written the way you like.",
+    },
   ];
 
   return (
@@ -90,6 +108,12 @@ export function WritingStyleField({
           </Label>
         ))}
       </RadioGroup>
+      {selected === CUSTOM && (
+        <CustomStyleForm
+          saved={customStyle ?? ""}
+          onSaved={() => setIsDescribing(false)}
+        />
+      )}
     </div>
   );
 }

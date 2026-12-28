@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Label } from "~/components/ui/label";
 import { Switch } from "~/components/ui/switch";
-import { SettingsSection } from "../../settings/_components/settings-section";
+import { SettingsRow } from "../../settings/_components/settings-row";
 import type { DevicePush } from "./read-device-push";
 import { useNotifications } from "./use-notifications";
 
@@ -13,7 +13,7 @@ const HINTS: Record<DevicePush, string | null> = {
   blocked:
     "Notifications are blocked. Allow them for this site in your browser's settings, then come back.",
   needs_install:
-    "Tap Share, then Add to Home Screen. Open claw.et from there and turn on notifications here.",
+    "Tap Share, then Add to Home Screen. Open EthioClaw from there and turn on notifications here.",
   unsupported: "This browser can't show notifications.",
 };
 
@@ -38,7 +38,9 @@ export function NotificationSettings() {
   };
 
   return (
-    <SettingsSection
+    <SettingsRow
+      id="notifications"
+      value={device === "on" ? "On" : "Off"}
       title="Notifications"
       description="When a reply is ready or something needs your approval, and the app is closed."
     >
@@ -60,6 +62,6 @@ export function NotificationSettings() {
           {hint}
         </p>
       )}
-    </SettingsSection>
+    </SettingsRow>
   );
 }

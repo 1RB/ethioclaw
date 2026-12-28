@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { describedFill } from "~/server/browser/browser-call.schema";
 import type { ApprovalEdit } from "../../../assistant/decideApproval.schema";
 import { sanitizeString } from "../context/build-context";
 
@@ -32,7 +33,9 @@ function refuse(): never {
 function getChild(parent: unknown, key: string): unknown {
   const parsed = container.safeParse(parent);
   if (!parsed.success || !Object.hasOwn(parsed.data, key)) return refuse();
-  return Array.isArray(parsed.data) ? parsed.data[Number(key)] : parsed.data[key];
+  return Array.isArray(parsed.data)
+    ? parsed.data[Number(key)]
+    : parsed.data[key];
 }
 
 function replaceAt(parent: unknown, path: string[], value: string): unknown {
@@ -47,12 +50,36 @@ function replaceAt(parent: unknown, path: string[], value: string): unknown {
   return { ...z.record(z.unknown()).parse(parent), [key]: child };
 }
 
+/** Of the browser's calls. The rest says which page and element is meant. */
+function isOpenInBrowser(
+  toolName: string,
+  input: Record<string, unknown>,
+  key: string[],
+): boolean {
+  const field = describedFill.safeParse(input).data?.fields[Number(key[1])];
+  // Typed privately. In here, it would be stored.
+  if (field?.private) return false;
+  return toolName === "browser_open"
+    ? key.join(".") === "url"
+    : toolName === "browser_type"
+      ? key.join(".") === "text"
+      : toolName === "browser_fill" &&
+        /^fields\.\d+\.value$/.test(key.join("."));
+}
+
 /** Where an edit's path starts: inside the arguments of a batch's call. */
 function getFullPath(
+  toolName: string,
   input: Record<string, unknown>,
   { call, key }: ApprovalEdit,
 ): string[] {
   if (key.some((step) => LOCKED_KEYS.has(step.toLowerCase()))) return refuse();
+  if (
+    toolName.startsWith("browser_") &&
+    !isOpenInBrowser(toolName, input, key)
+  ) {
+    return refuse();
+  }
   if (batchInput.safeParse(input).success) {
     return ["tools", String(call), "arguments", ...key];
   }
@@ -64,21 +91,20 @@ function getFullPath(
  * can change, so an edit can't add an argument or make it another call.
  */
 export function applyEdits(
+  toolName: string,
   input: Record<string, unknown>,
   edits: ApprovalEdit[],
 ): EditedInput {
   return edits.reduce<EditedInput>(
     (result, edit) => {
-      const path = getFullPath(result.input, edit);
+      const path = getFullPath(toolName, result.input, edit);
       const from = path.reduce<unknown>(getChild, result.input);
       if (typeof from !== "string") return refuse();
 
       const to = sanitizeString(edit.value);
       if (to === from) return result;
       return {
-        input: z
-          .record(z.unknown())
-          .parse(replaceAt(result.input, path, to)),
+        input: z.record(z.unknown()).parse(replaceAt(result.input, path, to)),
         changes: [
           ...result.changes,
           { field: edit.key.join(" ").replaceAll("_", " "), from, to },

@@ -42,9 +42,7 @@ export function startScreenHistory(path: string) {
     entry instanceof PerformanceNavigationTiming && entry.type === "reload";
   const saved = isReload ? readSaved() : null;
   save(
-    saved?.paths[saved.index] === path
-      ? saved
-      : { paths: [path], index: 0 },
+    saved?.paths[saved.index] === path ? saved : { paths: [path], index: 0 },
   );
 }
 

@@ -18,8 +18,8 @@ export class AiBudget {
   /** What couldn't be saved. The next write takes it along. */
   private unsavedMicros = 0;
   private readonly saving = new Set<Promise<void>>();
-  /** Without a key there is nobody to ask. */
-  private isPaused = !env.ANTHROPIC_API_KEY;
+  /** Without a key there is nobody to ask. The worker asks through the app. */
+  private isPaused = env.IS_WORKER !== "true" && !env.ANTHROPIC_API_KEY;
   private runningCalls = 0;
   /** Calls that wait for another one to end. */
   private readonly waiting: (() => void)[] = [];

@@ -73,6 +73,18 @@ enum ApprovalStatus {
   replaced
 }
 
+enum FileStatus {
+  // Named by the browser, and not checked yet that it arrived
+  pending
+  ready
+}
+
+enum FileOrigin {
+  user
+  assistant
+  browser
+}
+
 enum SuggestionStatus {
   open
   done
@@ -227,9 +239,13 @@ model ComposioClawInstance {
   suggestions Suggestion[]
   briefs      Brief[]
   crew        CrewMember[]
+  savedLogins SavedLogin[]
 
   reactions         MessageReaction[]
   pushSubscriptions PushSubscription[]
+  files             StoredFile[]
+  browserState      BrowserState?
+  browserStills     BrowserStill[]
 
   @@index([userId])
   @@map("composio_claw_instance")
@@ -257,6 +273,8 @@ model Approval {
   originalInput Json?
   // Who or what it went to, such as "sara@example.com"
   resultNote    String?
+  // The card it corrected and whose typed yes it used up
+  agreedCardId  String?
 
   instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
 
@@ -311,6 +329,97 @@ model Brief {
 
   @@index([instanceId, createdAt])
   @@map("composio_claw_brief")
+}
+
+// A password they chose to keep for the assistant's browser.
+model SavedLogin {
+  id         String   @id @default(cuid())
+  instanceId String
+  // The only site it is filled in on, such as "https://example.com"
+  origin     String
+  // Empty if the page asked for the password alone
+  username   String
+  // Encrypted, see src/server/saved-logins/seal.ts
+  password   String
+  // The site didn't take it, so it isn't tried again until they type a new one
+  isRejected Boolean  @default(false)
+  // When we made it up for a sign-up. Null if the user typed it
+  madeAt     DateTime?
+  // What it replaced before the site said that it took it. Tried next if not
+  previous   String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@unique([instanceId, origin])
+  @@map("composio_claw_saved_login")
+}
+
+// What keeps the assistant's browser signed in: cookies and storage of its sites.
+// Go through src/server/browser/signed-in.
+model BrowserState {
+  instanceId String   @id
+  // Encrypted, see src/server/saved-logins/seal.ts
+  sealed     String   @db.Text
+  updatedAt  DateTime @updatedAt
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@map("composio_claw_browser_state")
+}
+
+// The last page that a reply had open in the browser, for its card. Without what
+// was typed privately.
+model BrowserStill {
+  // Of the reply
+  messageId  String   @id
+  instanceId String
+  url        String   @db.Text
+  title      String   @db.Text
+  // A JPEG
+  image      Bytes
+  width      Int
+  height     Int
+  updatedAt  DateTime @updatedAt
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@index([instanceId, updatedAt])
+  @@map("composio_claw_browser_still")
+}
+
+// A file of the conversation. Go through src/server/files, and select columns: `data`
+// can hold megabytes.
+model StoredFile {
+  id         String     @id @default(cuid())
+  instanceId String
+  name       String
+  mediaType  String
+  size       Int
+  // Of images
+  width      Int?
+  height     Int?
+  // Of PDFs, once counted. 0 if it can't be read.
+  pages      Int?
+  // Where it is in the bucket. Without one the bytes are in `data`.
+  storageKey String?
+  data       Bytes?
+  status     FileStatus @default(pending)
+  origin     FileOrigin @default(user)
+  // Whether it belongs to a message. One that never does is removed after a while.
+  isAttached Boolean    @default(false)
+  // A picture that a model made, which has a daily limit
+  isDrawn    Boolean    @default(false)
+  // Its text, once something asked for it. Empty if it has none.
+  extracted  String?    @db.Text
+  createdAt  DateTime   @default(now())
+
+  instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@index([instanceId, createdAt])
+  @@index([isAttached, createdAt])
+  @@map("composio_claw_stored_file")
 }
 
 model CrewMember {
@@ -450,7 +559,8 @@ model Memory {
   id         String                      @id @default(cuid())
   instanceId String
   content    String
-  embedding  Unsupported("VECTOR(1024)")
+  // Missing until it could be made, see embed-missing.ts
+  embedding  Unsupported("VECTOR(1024)")?
   createdAt  DateTime                    @default(now())
 
   instance ComposioClawInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
@@ -486,6 +596,8 @@ model OnboardingState {
   currentStep    String
   name           String   @default("")
   writingStyle   String?
+  // Their own words for "custom". Kept while another one is chosen.
+  customStyle    String?  @db.Text
   personality    String?
   emoji          String?
   lore           String   @default("") @db.Text

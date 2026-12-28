@@ -10,6 +10,7 @@ const savedTarget = z.object({
   messageId: z.string(),
   bubbleKey: z.string(),
   approvalId: z.string().optional(),
+  fileId: z.string().optional(),
 });
 
 interface SavedReply {
@@ -46,7 +47,9 @@ export function useSavedReply({
         .getState()
         .messages.find(({ id }) => id === target.messageId);
       if (hasContentRef.current() && message && canReplyTo(message)) {
-        useComposerUi.setState({ mode: { type: "reply", target } });
+        useComposerUi.setState({
+          mode: { type: "reply", target, isPeeking: true },
+        });
       } else localStorage.removeItem(key);
     } catch {
       // Without storage, or with something else in it, it is a new message

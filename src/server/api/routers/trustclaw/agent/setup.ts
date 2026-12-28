@@ -3,8 +3,10 @@ import { env } from "~/env";
 import { resolveModel } from "~/server/clients/ai-model";
 import { createComposioClient } from "~/server/clients/composio";
 import { db } from "~/server/clients/db";
+import { getSessionKey, hasBrowser } from "~/server/browser/session-store";
 import { withTimeout } from "~/server/with-timeout";
 import type { AiBudget } from "../ai-limit/ai-budget";
+import type { WireEvent } from "../../conversation/wire";
 import type { GateContext } from "./approvals/gate-context";
 import { gateTools } from "./approvals/gate-tools";
 import { deepSanitize, sanitizeString } from "./context/build-context";
@@ -15,6 +17,10 @@ import { fitToApi } from "./context/fit-to-api";
 import type { RunRecorder } from "./run-recorder";
 import { buildSystemPrompt } from "./system-prompt";
 import { createCustomTools, searchMemoriesForContext } from "./tools";
+import { AddressBook } from "./tools/address-book";
+import { collectAddresses } from "./tools/collect-addresses";
+import { createBrowserTools } from "./tools/create-browser-tools";
+import { isFreeToOpen } from "./tools/is-free-to-open";
 import type { ReconstructedMessage } from "./types";
 
 export type MessageSource = "web" | "telegram" | "cron";
@@ -112,6 +118,8 @@ interface AgentSetupParams {
   /** What to look up in memory. */
   query: string;
   shouldPause: () => Promise<boolean>;
+  /** Reaches whoever watches the conversation. A scheduled run has nobody. */
+  emit?: (event: WireEvent) => void;
 }
 
 /** Everything the model needs for one reply. */
@@ -124,6 +132,7 @@ export async function setUpAgent({
   messages,
   query,
   shouldPause,
+  emit,
 }: AgentSetupParams) {
   const userTimezone = instance.user.timezone ?? "UTC";
   const model = resolveModel(instance.anthropicModel, budget);
@@ -138,24 +147,42 @@ export async function setUpAgent({
         source: context.source,
         crew: instance.crew,
         isGuarded: context.guard !== "none",
+        canHearYes: context.source !== "cron" && context.guard !== "strict",
+        actsWithoutAsking: instance.approvalMode === "auto",
         areAppsMissing: session === null,
+        hasBrowser: hasBrowser(),
       }),
     ),
     providerOptions: EPHEMERAL,
   };
 
-  const createAppTools = (recordEffect: GateContext["recordEffect"]) =>
-    session
-      ? sanitizeToolResults(
+  const book = new AddressBook();
+  // Each crew member works at the same time as the others, on pages of their own.
+  const createAppTools = (
+    recordEffect: GateContext["recordEffect"],
+    scope: string = crypto.randomUUID(),
+  ) =>
+    sanitizeToolResults({
+      ...(session &&
+        collectAddresses(
           gateTools({
             tools: session.tools,
             composioSessionId: session.sessionId,
             context: { ...context, recordEffect },
           }),
-        )
-      : {};
+          book,
+        )),
+      ...(hasBrowser() &&
+        createBrowserTools({
+          context: { ...context, recordEffect },
+          sessionKey: getSessionKey(instance.id, scope),
+          book,
+          budget,
+        })),
+    });
+  const scope = context.source === "cron" ? context.runId : "chat";
   const tools = recorder.recordTools({
-    ...createAppTools(context.recordEffect),
+    ...createAppTools(context.recordEffect, scope),
     ...sanitizeToolResults(
       createCustomTools({
         context,
@@ -165,6 +192,15 @@ export async function setUpAgent({
         budget,
         createAppTools,
         shouldPause,
+        canFetch: async (url) =>
+          (instance.approvalMode === "auto" && context.guard === "none") ||
+          isFreeToOpen(url, {
+            instanceId: instance.id,
+            sessionKey: getSessionKey(instance.id, scope),
+            guard: context.guard,
+            book,
+          }),
+        emit,
         hasCrew: instance.crew.length > 0,
       }),
     ),

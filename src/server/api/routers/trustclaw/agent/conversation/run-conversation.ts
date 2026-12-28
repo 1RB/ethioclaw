@@ -1,5 +1,5 @@
-import moment from "moment";
 import { db } from "~/server/clients/db";
+import { isRunOver, startDeadline } from "~/server/worker/run-deadline";
 import { notifyInstance } from "~/server/push/notify-instance";
 import { loadThreadMessages } from "../../../conversation/load-thread-messages";
 import type { WireEvent } from "../../../conversation/wire";
@@ -17,8 +17,6 @@ import { waitForQuiet } from "./wait-for-quiet";
 import { withInstanceLock } from "./with-instance-lock";
 
 const MAX_TURNS = 10;
-/** Leaves a minute of the hosts' `maxDuration` for calls that take long. */
-const TIME_LIMIT_SECONDS = 240;
 /** Someone is waiting. After this, the reply goes on without their apps. */
 const APPS_TIMEOUT_MS = 6_000;
 
@@ -77,7 +75,7 @@ export async function runConversation(
   params: RunConversationParams,
 ): Promise<void> {
   const { instanceId, runId, emit } = params;
-  const deadline = moment().add(TIME_LIMIT_SECONDS, "seconds").toDate();
+  const deadline = startDeadline();
   const stopHeartbeat = startRunHeartbeat(instanceId, runId);
   const openSession = () => {
     const opening = openAppSession(instanceId, APPS_TIMEOUT_MS);
@@ -119,7 +117,7 @@ export async function runConversation(
   try {
     await deliverMissedReplies(instanceId);
     for (let count = 0; ; count++) {
-      const canStart = count < MAX_TURNS && moment().isBefore(deadline);
+      const canStart = count < MAX_TURNS && !isRunOver(deadline);
       if (canStart) {
         // More can come in while the apps are being reached.
         await session.catch(() => undefined);

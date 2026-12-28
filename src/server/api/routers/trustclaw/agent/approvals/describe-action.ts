@@ -1,9 +1,19 @@
 import { splitSlug } from "./split-slug";
 
 /** Slugs that start with "sends" or "creates" describe rather than instruct. */
-const THIRD_PERSON = /^(send|create|add|update|delete|remove|invite|get|list|fetch|find|search|share|schedule|archive|post)s$/;
+const THIRD_PERSON =
+  /^(send|create|add|update|delete|remove|invite|get|list|fetch|find|search|share|schedule|archive|post)s$/;
+
+/** The tools for a place on the screen are named after how they find it. */
+const BROWSER_ACTIONS: Record<string, string> = {
+  browser_click_at: "click",
+  browser_fill: "fill in",
+  browser_key: "press",
+};
 
 function describeOne(slug: string): string {
+  const own = BROWSER_ACTIONS[slug.toLowerCase()];
+  if (own) return own;
   const { action, isCode } = splitSlug(slug);
   if (isCode) return "run code";
   const [verb = "", ...rest] = action;

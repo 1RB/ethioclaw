@@ -7,7 +7,7 @@ import {
 } from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
 import { CHOSEN_UTC } from "./account-timezone";
-import { SettingsSection } from "./settings-section";
+import { SettingsRow } from "./settings-row";
 import { TimezoneSelect } from "./timezone-select";
 import { useDeviceTimezone } from "./use-device-timezone";
 
@@ -43,7 +43,9 @@ export function TimezoneSettings({
   };
 
   return (
-    <SettingsSection
+    <SettingsRow
+      id="timezone"
+      value={selected.split("/").at(-1)?.replace(/_/g, " ")}
       title="Time zone"
       description="Used when you say things like “tomorrow at 9”. Tasks you've already scheduled keep the time zone they were created with."
     >
@@ -63,6 +65,6 @@ export function TimezoneSettings({
           Use this device&apos;s time zone
         </Button>
       )}
-    </SettingsSection>
+    </SettingsRow>
   );
 }

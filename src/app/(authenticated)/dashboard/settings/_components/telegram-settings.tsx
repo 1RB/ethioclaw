@@ -9,7 +9,7 @@ import {
 } from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
-import { SettingsSection } from "./settings-section";
+import { SettingsRow } from "./settings-row";
 import { TelegramLinkSteps } from "./telegram-link-steps";
 import { useTelegramLink } from "./use-telegram-link";
 
@@ -44,7 +44,9 @@ export function TelegramSettings() {
   };
 
   return (
-    <SettingsSection
+    <SettingsRow
+      id="telegram"
+      value={isLinked ? "Connected" : "Not connected"}
       title="Telegram"
       description="Message your assistant from Telegram. It's the same conversation as here."
     >
@@ -88,6 +90,6 @@ export function TelegramSettings() {
           </Button>
         </div>
       )}
-    </SettingsSection>
+    </SettingsRow>
   );
 }

@@ -40,7 +40,9 @@ Jobs use DB-level locking via atomic `UPDATE ... WHERE` to prevent duplicates:
 - **Release**: On success/error, clears lock and recomputes `nextRunAt`
 - **Order**: The lock goes as soon as the reply is stored. What comes after can take minutes, and a job still locked when the process is killed would run again
 - **Fencing**: Release queries include `WHERE lockedBy = invocationId` so a stale-reclaimed lock can't be overwritten by the original holder
-- **Stale recovery**: Jobs locked for >10 minutes are reclaimed (covers crashed functions)
+- **Take-over**: `/execute` swaps `lockedBy` for an id of its own (`execute/take-over-jobs.ts`), so the same jobs sent to the worker and to this app run once
+- **Stale recovery**: Jobs locked for >10 minutes are reclaimed (covers crashed functions). A running job renews its lock every minute (`execute/start-lock-heartbeat.ts`), since it may take an hour on the worker
+- **Never twice**: The lock of a job that has begun starts with `run:`. If its process dies, `release-broken-jobs.ts` lets it wait for its next time with an error, since it may have sent something already
 
 | Scenario | How it's handled |
 |---|---|
@@ -58,6 +60,7 @@ Jobs use DB-level locking via atomic `UPDATE ... WHERE` to prevent duplicates:
 |---|---|
 | `route.ts` | Cron handler - claims jobs, dispatches to execute |
 | `execute/route.ts` | Per-job executor - runs agent via `after()`, releases lock |
+| `dispatch-jobs.ts` | Sends jobs to the worker (`WORKER_URL`), or to this app if it doesn't answer |
 | `answer/route.ts` | Answers what waits for one instance in a fresh process |
 | `authorize.ts` | Checks `CRON_SECRET`, for all three routes |
 | `find-unanswered.ts` | Conversations that need a run although none is alive |

@@ -2,6 +2,7 @@ import moment from "moment";
 import { toPrismaJson } from "../context/build-context";
 import { withInstanceLock } from "../conversation/with-instance-lock";
 import { buildTitle } from "./build-title";
+import { canStillAct } from "./can-still-act";
 import type { GateContext } from "./gate-context";
 import { hashCall } from "./hash-call";
 import { stripLegacyTitle } from "./strip-legacy-title";
@@ -34,26 +35,13 @@ export async function createOrReuseApproval(
   const inputHash = hashCall(toolName, input);
 
   return withInstanceLock(instanceId, async (tx) => {
-    const reply = await tx.message.findFirst({
-      where: { id: replyId, instanceId, runId, replacedAt: null },
-      select: { id: true },
+    const canAct = await canStillAct(tx, {
+      instanceId,
+      replyId,
+      runId,
+      turnId,
     });
-    if (!reply) return { status: "skipped" };
-
-    // A scheduled run belongs to no turn and isn't meant by what they type.
-    const newer =
-      turnId === null
-        ? null
-        : await tx.message.findFirst({
-            where: {
-              instanceId,
-              role: "user",
-              messageType: "regular",
-              needsReply: true,
-            },
-            select: { id: true },
-          });
-    if (newer) return { status: "skipped" };
+    if (!canAct) return { status: "skipped" };
 
     const existing = await tx.approval.findFirst({
       where: {

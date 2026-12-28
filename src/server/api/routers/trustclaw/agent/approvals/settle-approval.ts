@@ -23,6 +23,8 @@ interface SettleApprovalParams {
   };
   run: HeldCallRun;
   changes: AppliedEdit[];
+  /** The running reply that goes on with it, if they approved it by typing. */
+  continuedBy?: string;
 }
 
 function shorten(text: string): string {
@@ -57,13 +59,14 @@ function describeResult(
 
 /**
  * Records what became of an approved call, for its card, for Activity and for
- * the model, and lets the assistant carry on if this was the last one.
+ * the model, and lets the assistant carry on unless another one still runs.
  */
 export function settleApproval({
   instanceId,
   approval,
   run: { output, isUncertain },
   changes,
+  continuedBy,
 }: SettleApprovalParams) {
   const outcome = describeOutcome(approval.slugs, approval.input, output);
   const { error, resultNote } = outcome;
@@ -115,6 +118,7 @@ export function settleApproval({
     const { queued } = await continueAfterApprovals(tx, {
       instanceId,
       target: messageId ? { replyId: messageId } : { approvalId: approval.id },
+      continuedBy,
     });
     return { error, messageId, queued, content };
   });

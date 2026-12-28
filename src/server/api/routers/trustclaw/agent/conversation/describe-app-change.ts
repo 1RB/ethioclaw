@@ -30,6 +30,18 @@ const PAST: Record<string, string> = {
   upload: "uploaded",
 };
 
+/** The page's own words aren't repeated here, since nobody can vouch for them. */
+const IN_BROWSER: Record<string, [done: string, base: string]> = {
+  browser_open: ["Opened a website", "open the website"],
+  browser_click: ["Clicked on a website", "click on the website"],
+  browser_click_at: ["Clicked on a website", "click on the website"],
+  browser_drag: ["Moved something on a website", "move it on the website"],
+  browser_fill: ["Filled in a form", "fill in the form"],
+  browser_type: ["Typed on a website", "type on the website"],
+  browser_key: ["Used a website", "use the website"],
+  browser_upload: ["Uploaded a file to a website", "upload the file"],
+};
+
 const RECIPIENT_VERBS = new Set(["send", "reply", "forward", "share"]);
 const RECIPIENT_KEYS = [
   "recipient_email",
@@ -80,6 +92,16 @@ export function describeAppChange(
       done: "Ran code",
       failed: "The code didn't finish",
       uncertain: "Code may have run",
+    };
+  }
+
+  const inBrowser = Object.hasOwn(IN_BROWSER, slug) && IN_BROWSER[slug];
+  if (inBrowser) {
+    const [done, base] = inBrowser;
+    return {
+      done,
+      failed: `Didn't ${base}`,
+      uncertain: `${done}, and that may have gone through. Check there`,
     };
   }
 

@@ -2,7 +2,7 @@ import Image from "next/image";
 import { LANDING_ASSETS } from "~/lib/landing-assets";
 
 export const metadata = {
-  title: "Asset Manager",
+  title: "Asset Manager — EthioClaw",
 };
 
 function AssetCard({

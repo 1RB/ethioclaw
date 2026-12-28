@@ -1,7 +1,9 @@
 import moment from "moment";
+import { after } from "next/server";
 import { protectedProcedure } from "~/server/api/trpc";
 import { db } from "~/server/clients/db";
 import { requireInstance } from "../assistant/require-instance";
+import { deleteObjects } from "~/server/files/delete-files";
 import { disconnectApps } from "../toolkits/connected-accounts";
 import { deleteInstanceOutput } from "./deleteInstance.schema";
 
@@ -17,6 +19,11 @@ export const deleteInstance = protectedProcedure
       timeoutMs: DISCONNECT_LIMIT_MS,
     });
 
+    const files = await db.storedFile.findMany({
+      where: { instanceId, storageKey: { not: null } },
+      select: { storageKey: true },
+    });
+
     await db.$transaction(async (tx) => {
       await tx.message.deleteMany({ where: { instanceId } });
       await tx.cronJob.deleteMany({ where: { instanceId } });
@@ -30,5 +37,7 @@ export const deleteInstance = protectedProcedure
         data: { assistantDeletedAt: moment().toDate() },
       });
     });
+    // Their rows are gone, and with them the only way to what is in the bucket.
+    after(deleteObjects(files.flatMap(({ storageKey }) => storageKey ?? [])));
     return { stillConnected };
   });

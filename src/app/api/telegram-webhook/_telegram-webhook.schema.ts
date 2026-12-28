@@ -19,12 +19,40 @@ const telegramChat = z.object({
   last_name: z.string().optional(),
 });
 
+const telegramFile = z.object({
+  file_id: z.string(),
+  file_size: z.number().optional(),
+  mime_type: z.string().optional(),
+  file_name: z.string().optional(),
+});
+export type TelegramFile = z.infer<typeof telegramFile>;
+
 const telegramMessage = z.object({
   message_id: z.number().int(),
   from: telegramUser.optional(),
   date: z.number().int(),
   chat: telegramChat,
   text: z.string().optional(),
+  /** What stands below a photo or file. */
+  caption: z.string().optional(),
+  /** The same picture in several sizes, the largest last. */
+  photo: z.array(telegramFile).optional(),
+  document: telegramFile.optional(),
+  voice: telegramFile.optional(),
+  audio: telegramFile.extend({ title: z.string().optional() }).optional(),
+  video: telegramFile.optional(),
+  video_note: telegramFile.optional(),
+  sticker: telegramFile
+    .extend({
+      is_animated: z.boolean(),
+      is_video: z.boolean(),
+      emoji: z.string().optional(),
+    })
+    .optional(),
+  /** Photos sent together arrive as a message each. */
+  media_group_id: z.string().optional(),
+  /** There if someone else wrote it and it was only passed on. */
+  forward_origin: z.object({ type: z.string() }).optional(),
   /** When it was last edited, in seconds. */
   edit_date: z.number().int().optional(),
 });

@@ -1,7 +1,7 @@
 import { type Metadata } from "next";
 import { LandingPage } from "./_components/landing-page";
 
-const TITLE = "claw.et: an assistant you text";
+const TITLE = "EthioClaw: an assistant you text";
 const DESCRIPTION =
   "Text it what you need. It works in the apps you already use and, by default, asks before it sends, changes or deletes anything.";
 
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     title: TITLE,
     description: DESCRIPTION,
     url: "https://claw.et",
-    siteName: "claw.et",
+    siteName: "EthioClaw",
     type: "website",
     locale: "en_US",
     images: [{ url: IMAGE, width: 1200, height: 630, alt: TITLE }],
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  name: "claw.et",
+  name: "EthioClaw",
   description: DESCRIPTION,
   applicationCategory: "Productivity",
   operatingSystem: "Web",
@@ -43,7 +43,7 @@ const jsonLd = {
   },
   creator: {
     "@type": "Organization",
-    name: "claw.et",
+    name: "EthioClaw",
     url: "https://claw.et",
   },
 };

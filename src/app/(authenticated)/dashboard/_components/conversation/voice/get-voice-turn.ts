@@ -1,5 +1,7 @@
 import { getBubbleText } from "../actions/get-bubble-text";
-import type { ConversationState } from "../contract";
+import type { ConversationState, ThreadItem } from "../contract";
+import { describeFiles } from "../files/describe-files";
+import { getTargetFiles } from "../files/get-target-files";
 
 export interface VoiceTurn {
   /** Something said is still being sent or answered. */
@@ -9,6 +11,13 @@ export interface VoiceTurn {
   problem: string | null;
   /** The newest request of that reply that waits for a tap. */
   approvalId: string | null;
+}
+
+/** Its words, or without any the files that are in the conversation now. */
+function getSpoken(message: ThreadItem): string {
+  const text = getBubbleText(message, { bubbleKey: "" });
+  const files = describeFiles(getTargetFiles(message, { bubbleKey: "" }));
+  return text || (files && `In our conversation: ${files}.`);
 }
 
 /** What a spoken conversation needs to know of the thread. */
@@ -32,7 +41,7 @@ export function getVoiceTurn({
     return {
       isBusy: false,
       reply: "",
-      problem: "Not sent. Close this to try again.",
+      problem: "That wasn't sent. Close this to try again.",
       approvalId,
     };
   }
@@ -48,14 +57,9 @@ export function getVoiceTurn({
 
   return {
     isBusy,
-    reply: isBusy
-      ? ""
-      : replies
-          .map((message) => getBubbleText(message, { bubbleKey: "" }))
-          .filter(Boolean)
-          .join("\n\n"),
+    reply: isBusy ? "" : replies.map(getSpoken).filter(Boolean).join("\n\n"),
     problem: !isOnline
-      ? "You're offline"
+      ? "Waiting for connection"
       : !isBusy && didFail
         ? "The reply didn't finish. Close this to try again."
         : null,

@@ -7,6 +7,8 @@ import { getLimitRise } from "./new-account";
  * is when the provider answers nobody, such as once the credits are used up.
  */
 export type AiLimit = "user" | "total" | "paused";
+/** Those that are known from the counts alone. */
+export type DailyLimit = Exclude<AiLimit, "paused">;
 
 const MICROS_PER_DOLLAR = 1_000_000;
 const USER_LIMIT = env.AI_DAILY_LIMIT_PER_USER_USD * MICROS_PER_DOLLAR;
@@ -18,7 +20,7 @@ function getUserLimit({ createdAt }: AiUsageRow): number {
 }
 
 /** Which limit this much use has reached. Null if there is room. */
-export function getReachedLimit(usage: AiUsageRow): AiLimit | null {
+export function getReachedLimit(usage: AiUsageRow): DailyLimit | null {
   if (usage.userMicros >= getUserLimit(usage)) return "user";
   return usage.totalMicros >= TOTAL_LIMIT ? "total" : null;
 }

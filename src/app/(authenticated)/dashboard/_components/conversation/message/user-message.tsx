@@ -7,9 +7,10 @@ import { MessageGestures } from "../actions/message-gestures";
 import { MoreButton } from "../actions/more-button";
 import { ReactionBadge } from "../actions/reaction-badge";
 import type { ThreadItem } from "../contract";
+import { getTargetFiles } from "../files/get-target-files";
+import { MessageFiles } from "../files/message-files";
 import { getBubbleClass } from "./bubble-shape";
 import { hasReaction } from "./has-reaction";
-import { MessageImages } from "./message-images";
 import { MessageQuote } from "./message-quote";
 import { MessageStatus } from "./message-status";
 import { UserText } from "./user-text";
@@ -45,7 +46,7 @@ export function UserMessage({
     );
   }
 
-  const images = parts.flatMap((part) => (part.type === "image" ? [part] : []));
+  const files = getTargetFiles(message, { bubbleKey: "" });
   const text = parts
     .flatMap((part) => (part.type === "text" ? [part.text] : []))
     .join("\n\n");
@@ -68,18 +69,27 @@ export function UserMessage({
           )}
         >
           {quote && <MessageQuote quote={quote} />}
-          {images.length > 0 && (
-            <MessageImages
-              images={images}
-              joinsBelow={hasBubble || joinsBelow}
-            />
+          {files.length > 0 && (
+            <div
+              className={cn(
+                "flex max-w-full flex-col items-end gap-0.5 transition-opacity duration-150",
+                isUnsent && "opacity-60",
+              )}
+            >
+              <MessageFiles
+                files={files}
+                side="me"
+                joinsAbove={joinsAbove && !quote}
+                joinsBelow={hasBubble || joinsBelow}
+              />
+            </div>
           )}
           {hasBubble && (
             <div
               className={cn(
                 getBubbleClass({
                   side: "me",
-                  joinsAbove: (joinsAbove && !quote) || images.length > 0,
+                  joinsAbove: (joinsAbove && !quote) || files.length > 0,
                   joinsBelow,
                 }),
                 "text-bubble max-w-full transition-opacity duration-150",
