@@ -10,7 +10,7 @@
   position: relative;
   isolation: isolate;
   overflow: clip;
-  min-height: max(100svh, calc(var(--horizon) + 17rem));
+  min-height: max(100svh + 6rem, calc(var(--horizon) + 24rem));
 }
 
 /* What floats in the sky is white at every hour, with ink on it. */
@@ -237,6 +237,8 @@
   height: var(--cloud-height);
   margin-left: calc(var(--cloud-shown) * -0.5);
   background: 50% 0 / 100% 100% no-repeat;
+  /* On a phone and a tall window the picture ends before the section does */
+  mask: linear-gradient(#000 62%, transparent 98%);
   transform-origin: 70% 33%;
   animation: drift 90s ease-in-out infinite alternate;
 }
@@ -249,15 +251,22 @@
   background-image: url("./sky/dusk-phone.webp");
 }
 
-/* Into the page's own background, where the next section begins */
+/*
+ * Into the surface of the next section, which has to be the same colour. It
+ * starts and ends slowly, so that neither end shows as a line.
+ */
 .melt {
   inset: auto 0 0;
-  height: min(13rem, 20svh);
+  height: 19rem;
   background: linear-gradient(
     in oklab,
     transparent,
-    color-mix(in oklab, var(--background) 58%, transparent) 48%,
-    var(--background) 96%
+    color-mix(in oklab, var(--muted) 6%, transparent) 14%,
+    color-mix(in oklab, var(--muted) 24%, transparent) 30%,
+    color-mix(in oklab, var(--muted) 52%, transparent) 47%,
+    color-mix(in oklab, var(--muted) 80%, transparent) 64%,
+    color-mix(in oklab, var(--muted) 95%, transparent) 80%,
+    var(--muted) 94%
   );
 }
 
@@ -282,7 +291,7 @@
 @media (min-width: 48rem) {
   .hero {
     --horizon: max(36rem, 70svh);
-    min-height: max(100svh, calc(var(--horizon) + 15rem));
+    min-height: max(100svh + 8rem, calc(var(--horizon) + 24rem));
   }
 
   .high {
@@ -305,6 +314,10 @@
   --horizon: max(29rem, 58svh);
   --cloud-width: max(116vw, 92rem, 170svh);
   min-height: max(100svh, calc(var(--horizon) + 19rem));
+}
+
+.end .clouds {
+  mask: none;
 }
 
 .end .melt {
