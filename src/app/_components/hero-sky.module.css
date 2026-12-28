@@ -1,0 +1,274 @@
+/*
+ * Two hours of one day: morning in the light theme, dusk in the dark one. Only
+ * the one that is needed is drawn, so only its pictures are loaded.
+ * Everything hangs on --horizon, where the sky ends and the clouds begin.
+ */
+.hero {
+  --horizon: max(41.5rem, 78svh);
+  --cloud-width: max(68rem, 124svh);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-height: max(100svh, 52rem);
+}
+
+/* What floats in the sky is white at every hour, with ink on it. */
+.paper {
+  --background: #ffffff;
+  --popover: #ffffff;
+  --foreground: #0d0e10;
+  --popover-foreground: #0d0e10;
+  --muted-foreground: #62666d;
+  --primary: #0d0e10;
+  --primary-foreground: #ffffff;
+  --border: rgb(20 40 80 / 0.06);
+  --ring: #2563eb;
+  color: var(--foreground);
+}
+
+.sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.sky > * {
+  position: absolute;
+}
+
+:global(.dark) .morning,
+:global(html:not(.dark)) .dusk {
+  display: none;
+}
+
+.air {
+  inset: 0 0 auto;
+  height: var(--horizon);
+}
+
+.below {
+  inset: calc(var(--horizon) - 1px) 0 0;
+}
+
+.morning .air {
+  background: linear-gradient(
+    in oklab,
+    #5f9fec,
+    #86baf5 26%,
+    #afd4fb 54%,
+    #d4e8fe 78%,
+    #eaf4fe 92%,
+    #f7f9fc
+  );
+}
+
+.morning .below {
+  background: linear-gradient(#f7f9fc, #e2effd 8rem);
+}
+
+.dusk .air {
+  background: linear-gradient(
+    in oklab,
+    #111a2f,
+    #1f2b4a 30%,
+    #3b4268 56%,
+    #474669 72%,
+    #5a4a70 83%,
+    #845873 90.5%,
+    #c67b77 96.5%,
+    #eaa27b
+  );
+}
+
+.dusk .below {
+  background: linear-gradient(
+    in oklab,
+    #eaa27b,
+    #e29a7a 1.5rem,
+    #a96b74 9rem,
+    #5a4660 20rem
+  );
+}
+
+.high {
+  left: -60%;
+  width: 240%;
+  top: 0;
+  height: calc(var(--horizon) * 0.92);
+  background: url("./sky/high.webp") 50% 50% / 100% 100%;
+  animation: high 150s ease-in-out infinite alternate;
+}
+
+.morning .high {
+  opacity: 0.6;
+}
+
+.dusk .high {
+  opacity: 0.09;
+}
+
+.sun,
+.glow {
+  top: var(--horizon);
+  width: 70rem;
+  margin-left: -35rem;
+}
+
+.sun {
+  left: 72%;
+  height: 52rem;
+  margin-top: -26rem;
+}
+
+.morning .sun {
+  background: radial-gradient(
+    closest-side,
+    rgb(255 236 214),
+    rgb(255 242 230 / 0.5) 34%,
+    rgb(255 250 248 / 0) 80%
+  );
+}
+
+.dusk .sun {
+  height: 26rem;
+  margin-top: -12.5rem;
+  background: radial-gradient(
+    closest-side,
+    rgb(255 208 152 / 0.85),
+    rgb(248 164 124 / 0.3) 32%,
+    rgb(214 112 116 / 0) 70%
+  );
+}
+
+/* It gets lighter over the clouds while someone writes. */
+.glow {
+  left: 50%;
+  height: 26rem;
+  margin-top: -7.5rem;
+  opacity: 0;
+  transition: opacity 1.6s ease-out;
+}
+
+.hero:has(textarea:focus) .glow {
+  opacity: 1;
+}
+
+.morning .glow {
+  background: radial-gradient(
+    closest-side,
+    rgb(255 226 186 / 0.95),
+    rgb(255 234 206 / 0.45) 45%,
+    rgb(255 244 230 / 0)
+  );
+}
+
+.dusk .glow {
+  background: radial-gradient(
+    closest-side,
+    rgb(255 202 140 / 0.9),
+    rgb(250 160 118 / 0.42) 40%,
+    rgb(220 116 112 / 0) 85%
+  );
+}
+
+.clouds {
+  --cloud-height: calc(var(--cloud-width) * 0.4222);
+  /* The phone's pictures are the middle three fifths */
+  --cloud-shown: calc(var(--cloud-width) * 0.6);
+  left: 50%;
+  top: calc(var(--horizon) - var(--cloud-height) * 0.335);
+  width: var(--cloud-shown);
+  height: var(--cloud-height);
+  margin-left: calc(var(--cloud-shown) * -0.5);
+  background: 50% 0 / 100% 100% no-repeat;
+  transform-origin: 70% 33%;
+  animation: drift 90s ease-in-out infinite alternate;
+}
+
+.morning .clouds {
+  background-image: url("./sky/morning-phone.webp");
+}
+
+.dusk .clouds {
+  background-image: url("./sky/dusk-phone.webp");
+}
+
+/* Into the page's own background, where the next section begins */
+.melt {
+  inset: auto 0 0;
+  height: min(13rem, 20svh);
+  background: linear-gradient(
+    in oklab,
+    transparent,
+    color-mix(in oklab, var(--background) 58%, transparent) 48%,
+    var(--background) 96%
+  );
+}
+
+@media (min-width: 40rem) {
+  .hero {
+    --cloud-width: max(116vw, 68rem, 124svh);
+  }
+
+  .clouds {
+    --cloud-shown: var(--cloud-width);
+  }
+
+  .morning .clouds {
+    background-image: url("./sky/morning.webp");
+  }
+
+  .dusk .clouds {
+    background-image: url("./sky/dusk.webp");
+  }
+}
+
+@media (min-width: 48rem) {
+  .hero {
+    min-height: max(100svh, 46rem);
+    --horizon: max(36rem, 70svh);
+  }
+
+  .high {
+    left: -12%;
+    width: 124%;
+  }
+
+  .sun,
+  .glow {
+    width: 120rem;
+    margin-left: -60rem;
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translate3d(-2.4%, 0, 0);
+  }
+  to {
+    transform: translate3d(2.4%, 0, 0) scale(1.05);
+  }
+}
+
+@keyframes high {
+  from {
+    transform: translate3d(-3%, 0, 0);
+  }
+  to {
+    transform: translate3d(4%, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clouds,
+  .high {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .sky {
+    display: none;
+  }
+}

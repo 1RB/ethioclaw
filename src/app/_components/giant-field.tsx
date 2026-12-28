@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FirstMessageField } from "~/components/account/first-message-field";
-import { FirstMessageStarters } from "~/components/account/first-message-starters";
 import { readFirstMessage } from "~/lib/first-message";
 import { cn } from "~/lib/utils";
 import { GiantFieldLink } from "./giant-field-link";
 import { GIANT_FIELD_SIZE, type GiantFieldPlace } from "./giant-field-shape";
+import styles from "./hero-sky.module.css";
 import { useIsSignedIn } from "./use-is-signed-in";
 
 const DISABLED_SEND =
@@ -16,11 +16,12 @@ const DISABLED_SEND =
 const PILL: Record<GiantFieldPlace, string> = {
   hero: cn(
     "flex flex-col",
-    "[&>div]:rounded-[1.75rem] [&>div]:text-left",
-    "[&_textarea]:text-[1em]! [&_textarea]:leading-[1.5] [&_textarea]:py-[0.78em] [&_textarea]:pl-6",
-    "[&_button]:my-[0.4375rem] [&_button]:size-11",
+    styles.paper,
+    "[&>div]:bg-popover [&>div]:rounded-[2rem] [&>div]:text-left [&>div]:shadow-[0_0_0_1px_var(--glass-line,var(--border)),0_14px_34px_-16px_rgb(24_64_130/0.3)] [&>div]:backdrop-filter-none",
+    "[&_textarea]:text-[1em]! [&_textarea]:leading-[1.5] [&_textarea]:py-[0.93em] [&_textarea]:pl-7",
+    "[&_button]:my-1.5 [&_button]:size-[3.25rem]",
     DISABLED_SEND,
-    "[&>p]:text-muted-foreground [&>p]:order-last [&>p]:px-0 [&>p]:pt-3.5 [&>p]:pb-0 [&>p]:text-sm",
+    "[&>p]:order-last [&>p]:px-0 [&>p]:pt-4 [&>p]:pb-0 [&>p]:text-sm [&>p]:text-[#1f2b3a] dark:[&>p]:text-[#f1f1f7] dark:[&>p]:[text-shadow:0_0_2px_rgb(50_25_50/0.9),0_0_6px_rgb(50_25_50/0.8),0_0_14px_rgb(50_25_50/0.7)]",
   ),
   end: cn(
     "[&>div]:border-foreground [&>div]:rounded-[1.08em] [&>div]:border-2",
@@ -36,7 +37,6 @@ const PILL: Record<GiantFieldPlace, string> = {
 
 interface GiantFieldProps {
   place: GiantFieldPlace;
-  hasStarters?: boolean;
   shouldFocus?: boolean;
   className?: string;
 }
@@ -44,7 +44,6 @@ interface GiantFieldProps {
 /** The page has two of these. What is typed in one is in the other when it comes into view. */
 export function GiantField({
   place,
-  hasStarters = false,
   shouldFocus = false,
   className,
 }: GiantFieldProps) {
@@ -97,12 +96,6 @@ export function GiantField({
           className={PILL[place]}
         />
       </div>
-      {hasStarters && (
-        <FirstMessageStarters
-          isSignedIn={isSignedIn}
-          className="[&_a]:bg-muted dark:[&_a]:bg-muted [&_a]:hover:bg-accent mt-6 justify-center [&_a]:border-transparent [&_a]:px-4 [&_a]:shadow-none dark:[&_a]:border-transparent"
-        />
-      )}
     </div>
   );
 }
