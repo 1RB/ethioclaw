@@ -11,7 +11,7 @@ import { SiteFooter } from "./site-footer";
 
 export function LandingPage() {
   return (
-    <div className="flex min-h-dvh flex-col overflow-x-clip">
+    <div className="relative flex min-h-dvh flex-col overflow-x-clip">
       <LandingNav />
       <main className="flex-1">
         <HeroSection />
@@ -23,7 +23,7 @@ export function LandingPage() {
         <QuestionsSection />
         <FinalCtaSection />
       </main>
-      <SiteFooter isWide />
+      <SiteFooter isInSky />
     </div>
   );
 }

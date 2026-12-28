@@ -9,23 +9,28 @@ const LINKS = [
 ] as const;
 
 interface SiteFooterProps {
-  /** Lines up with the landing page instead of the text pages. */
-  isWide?: boolean;
+  /** Lies in the sky where the landing page ends. */
+  isInSky?: boolean;
 }
 
-export function SiteFooter({ isWide }: SiteFooterProps) {
+export function SiteFooter({ isInSky }: SiteFooterProps) {
   return (
-    <footer className="border-border border-t">
+    <footer className={cn(isInSky && "absolute inset-x-0 bottom-0")}>
       <div
         className={cn(
           "mx-auto flex flex-col gap-2 px-5 py-6 sm:flex-row sm:items-center sm:justify-between",
-          isWide ? "max-w-[112rem] md:px-10" : "max-w-6xl md:px-8",
+          isInSky
+            ? "max-w-[112rem] px-[min(1.25rem,5.2vw)] pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-10"
+            : "max-w-6xl md:px-8",
         )}
       >
         <EthioClawBrand size="sm" />
         <nav
           aria-label="Footer"
-          className="text-muted-foreground -mx-3 flex flex-wrap text-sm"
+          className={cn(
+            "-mx-3 flex flex-wrap text-sm",
+            !isInSky && "text-muted-foreground",
+          )}
         >
           {LINKS.map(({ href, label }) => (
             <Link

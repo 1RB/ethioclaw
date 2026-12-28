@@ -21,6 +21,7 @@ export function BriefSection() {
   return (
     <section
       id="brief"
+      data-bar="dark"
       className="dark bg-background text-foreground [html.dark_&]:bg-muted scroll-mt-16 overflow-hidden pt-20 md:pt-32"
     >
       <WideContainer>

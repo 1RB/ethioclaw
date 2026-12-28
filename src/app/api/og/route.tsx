@@ -15,8 +15,10 @@ const NO_STORE = {
 const MARK_STROKES = ["M24 86 40 14", "M48 86 59 30", "M71 86 77 46"];
 
 const INK = "#0D0E10";
-const MUTED = "#62666D";
-const SURFACE = "#FFFFFF";
+const PAPER = "#FFFFFF";
+const SENT = "#FF5426";
+const SKY =
+  "linear-gradient(180deg, #5F9FEC, #86BAF5 28%, #AFD4FB 58%, #D4E8FE 82%, #F7F9FC)";
 
 export function GET(request: NextRequest) {
   const ua = request.headers.get("user-agent") ?? "";
@@ -29,91 +31,95 @@ export function GET(request: NextRequest) {
   const description = (searchParams.get("description") ?? "").slice(0, 160);
 
   return new ImageResponse(
-    (
+    <div
+      style={{
+        position: "relative",
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        padding: "60px 72px 72px",
+        backgroundImage: SKY,
+        color: INK,
+      }}
+    >
       <div
         style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          padding: "72px 80px",
-          backgroundColor: SURFACE,
-          color: INK,
+          position: "absolute",
+          right: "-60px",
+          bottom: "-420px",
+          width: "800px",
+          height: "800px",
+          backgroundImage:
+            "radial-gradient(circle at 50% 50%, rgba(255, 232, 206, 0.95), rgba(255, 240, 224, 0.5) 28%, rgba(255, 250, 248, 0) 62%)",
         }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-          <svg
-            width="48"
-            height="48"
-            viewBox="0 0 100 100"
-            fill="none"
-            stroke={INK}
-            strokeWidth={9}
-            strokeLinecap="round"
-          >
-            {MARK_STROKES.map((d) => (
-              <path key={d} d={d} />
-            ))}
-          </svg>
-          <div style={{ fontSize: "36px", letterSpacing: "-0.02em" }}>
-            EthioClaw
-          </div>
-        </div>
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          {title ? (
-            <div
-              style={{
-                fontSize: title.length > 60 ? "64px" : "80px",
-                lineHeight: 1.1,
-                letterSpacing: "-0.035em",
-                maxWidth: "860px",
-              }}
-            >
-              {title}
-            </div>
-          ) : (
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                fontSize: "160px",
-                lineHeight: 1,
-                letterSpacing: "-0.045em",
-              }}
-            >
-              <div>An assistant</div>
-              <div
-                style={{
-                  alignSelf: "flex-end",
-                  marginTop: "16px",
-                  marginRight: "-40px",
-                  padding: "26px 60px 42px",
-                  borderRadius: "999px",
-                  backgroundColor: INK,
-                  color: SURFACE,
-                }}
-              >
-                you text
-              </div>
-            </div>
-          )}
-          {description && (
-            <div
-              style={{
-                marginTop: "28px",
-                fontSize: "30px",
-                lineHeight: 1.4,
-                color: MUTED,
-                maxWidth: "900px",
-              }}
-            >
-              {description}
-            </div>
-          )}
+      />
+      <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+        <svg
+          width="48"
+          height="48"
+          viewBox="0 0 100 100"
+          fill="none"
+          stroke={INK}
+          strokeWidth={9}
+          strokeLinecap="round"
+        >
+          {MARK_STROKES.map((d) => (
+            <path key={d} d={d} />
+          ))}
+        </svg>
+        <div style={{ fontSize: "38px", letterSpacing: "-0.02em" }}>
+          EthioClaw
         </div>
       </div>
-    ),
+      <div
+        style={{ display: "flex", flexDirection: "column", maxWidth: "980px" }}
+      >
+        {title ? (
+          <div
+            style={{
+              fontSize: title.length > 60 ? "56px" : "72px",
+              lineHeight: 1.1,
+              letterSpacing: "-0.035em",
+            }}
+          >
+            {title}
+          </div>
+        ) : (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              fontSize: "152px",
+              lineHeight: 1,
+              letterSpacing: "-0.05em",
+            }}
+          >
+            <div>An assistant</div>
+            <div style={{ display: "flex", alignItems: "center", gap: "28px" }}>
+              <div>you</div>
+              <div
+                style={{
+                  marginTop: "18px",
+                  padding: "10px 50px 32px 44px",
+                  borderRadius: "66px 66px 18px 66px",
+                  backgroundColor: SENT,
+                  color: PAPER,
+                }}
+              >
+                text
+              </div>
+            </div>
+          </div>
+        )}
+        {description && (
+          <div style={{ marginTop: "24px", fontSize: "30px", lineHeight: 1.4 }}>
+            {description}
+          </div>
+        )}
+      </div>
+    </div>,
     { width: 1200, height: 630, headers: NO_STORE },
   );
 }

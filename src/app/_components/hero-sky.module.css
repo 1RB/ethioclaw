@@ -242,6 +242,22 @@
   }
 }
 
+/*
+ * Where the page ends it comes out of the section above, and the clouds go on
+ * to the edge of the window.
+ */
+.hero.end {
+  --horizon: max(29rem, 58svh);
+  --cloud-width: max(116vw, 92rem, 170svh);
+  min-height: max(100svh, calc(var(--horizon) + 19rem));
+}
+
+.end .melt {
+  inset: 0 0 auto;
+  height: 16rem;
+  background: linear-gradient(in oklab, var(--muted) 4%, transparent);
+}
+
 /* The examples lie in the clouds and drift along with them. */
 .asks {
   position: absolute;

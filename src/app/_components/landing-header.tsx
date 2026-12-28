@@ -4,29 +4,29 @@ import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 
 /**
- * The page melts away under it, without an edge. In the sky that is all. Past
- * it there is a little of the page's colour too, so the words can be read on
- * every section. Over a dark section the bar is dark as well.
+ * The page melts away under it, without an edge. Over a sky that is all.
+ * Elsewhere there is a little of the page's colour too, so the words can be read.
+ * A section says with `data-bar` what it needs: "clear", or "dark" where it is
+ * dark in both themes.
  */
 export function LandingHeader({ children }: { children: ReactNode }) {
-  const [isInSky, setIsInSky] = useState(true);
-  const [isOnDark, setIsOnDark] = useState(false);
+  const [bar, setBar] = useState("clear");
 
   useEffect(() => {
-    const hero = document.getElementById("message");
     // Only what lies at the top of the window counts
     const observer = new IntersectionObserver(
       (entries) => {
         for (const { target, isIntersecting } of entries) {
-          if (target === hero) setIsInSky(isIntersecting);
-          else setIsOnDark(isIntersecting);
+          const wanted = target.getAttribute("data-bar") ?? "";
+          if (isIntersecting) setBar(wanted);
+          else setBar((current) => (current === wanted ? "" : current));
         }
       },
       { rootMargin: "-4% 0px -95% 0px" },
     );
-    if (hero) observer.observe(hero);
-    const darkSection = document.querySelector("main > .dark");
-    if (darkSection) observer.observe(darkSection);
+    for (const section of document.querySelectorAll("[data-bar]")) {
+      observer.observe(section);
+    }
     return () => observer.disconnect();
   }, []);
 
@@ -34,7 +34,7 @@ export function LandingHeader({ children }: { children: ReactNode }) {
     <header
       className={cn(
         "text-foreground sticky top-0 z-50 [@media(scripting:none)]:static",
-        isOnDark && "dark",
+        bar === "dark" && "dark",
       )}
     >
       <div
@@ -47,7 +47,7 @@ export function LandingHeader({ children }: { children: ReactNode }) {
         <div
           className={cn(
             "from-background/80 via-background/65 absolute inset-0 bg-linear-to-b via-50% to-transparent transition-opacity duration-300",
-            isInSky && "opacity-0",
+            bar === "clear" && "opacity-0",
           )}
         />
       </div>

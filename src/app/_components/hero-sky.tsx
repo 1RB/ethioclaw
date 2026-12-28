@@ -14,10 +14,16 @@ const LAYERS = [
   styles.melt,
 ];
 
-/** The sky the page begins in: morning in the light theme, dusk in the dark one. */
-export function HeroSky({ children }: { children: ReactNode }) {
+interface HeroSkyProps {
+  /** Where the page begins, or where it ends and the footer lies in the clouds. */
+  place?: "start" | "end";
+  children: ReactNode;
+}
+
+/** The sky the page begins and ends in: morning in the light theme, dusk in the dark one. */
+export function HeroSky({ place = "start", children }: HeroSkyProps) {
   return (
-    <div className={styles.hero}>
+    <div className={cn(styles.hero, place === "end" && styles.end)}>
       {HOURS.map((hour) => (
         <div key={hour} aria-hidden className={cn(styles.sky, hour)}>
           {LAYERS.map((layer) => (
