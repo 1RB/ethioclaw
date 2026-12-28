@@ -1,8 +1,9 @@
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import { Switch } from "~/components/ui/switch";
 import { describeSite, getOnlySite } from "./describe-sites";
 import type { PrivateInput } from "./get-private-fields";
 import { PrivateField } from "./private-field";
+import { endPrivateTyping, usePrivateTyping } from "./use-private-typing";
 import type { PrivateValues } from "./use-private-values";
 
 interface PrivateFieldsProps {
@@ -23,19 +24,31 @@ export function PrivateFields({
     ({ kind, field, within }) => kind !== "other" && !within && !!typed[field],
   );
 
+  // Fields that go away or are turned off may never say that they lost the focus
+  useEffect(() => {
+    if (isDisabled) endPrivateTyping(id);
+    return () => endPrivateTyping(id);
+  }, [id, isDisabled]);
+
   return (
     <div className="space-y-3">
-      {inputs.map((input) => (
-        <PrivateField
-          key={input.field}
-          input={input}
-          site={isOneSite ? null : describeSite(input)}
-          value={typed[input.field] ?? ""}
-          isSaved={isSaved(input)}
-          isDisabled={isDisabled}
-          onChange={(value) => type(input.field, value)}
-        />
-      ))}
+      <div
+        className="space-y-3"
+        onFocus={() => usePrivateTyping.setState({ typingIn: id })}
+        onBlur={() => endPrivateTyping(id)}
+      >
+        {inputs.map((input) => (
+          <PrivateField
+            key={input.field}
+            input={input}
+            site={isOneSite ? null : describeSite(input)}
+            value={typed[input.field] ?? ""}
+            isSaved={isSaved(input)}
+            isDisabled={isDisabled}
+            onChange={(value) => type(input.field, value)}
+          />
+        ))}
+      </div>
       {canRemember && (
         <label
           htmlFor={id}

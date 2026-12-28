@@ -3,7 +3,8 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
-import { AssistantFace } from "~/components/core/assistant-face";
+import { ActingFace } from "~/components/core/cat/acting-face";
+import { loadSheet } from "~/components/core/cat/load-sheet";
 import { showTrpcErrorToast } from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
 import {
@@ -48,7 +49,18 @@ export function VoiceScreen({ onClose }: VoiceScreenProps) {
   });
   const tapRef = useRef<HTMLButtonElement>(null);
   const { title, hint } = LABELS[phase];
+  const step = useConversation(({ run }) => run?.act ?? null);
+  const act = problem
+    ? "problem"
+    : phase === "thinking"
+      ? (step ?? "working")
+      : phase === "listening"
+        ? "listening"
+        : null;
   useCloseWatcher(true, onClose);
+
+  // Once the connection is gone, the picture for it can't be fetched any more
+  useEffect(() => void loadSheet("problem", "large"), []);
 
   // The last reply is spoken to its end first
   const isClosed = useDailyLimit() !== null;
@@ -102,8 +114,9 @@ export function VoiceScreen({ onClose }: VoiceScreenProps) {
           onClick={handleTap}
           className="focus-visible:ring-ring rounded-panel mx-auto flex min-h-0 w-full max-w-[34rem] flex-1 flex-col items-center justify-center outline-none focus-visible:ring-2"
         >
-          <AssistantFace
+          <ActingFace
             size={128}
+            cue={{ act, afterMs: phase === "thinking" ? 350 : 0 }}
             isWorking={phase === "thinking"}
             className={cn(
               "ring-signal/0 ring-offset-background ring-4 ring-offset-4 transition-[opacity,box-shadow] duration-200",

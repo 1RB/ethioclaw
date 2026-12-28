@@ -3,6 +3,7 @@ import type { ComposioClawInstance } from "~/generated/prisma/client";
 import type { Tx } from "../trustclaw/agent/conversation/with-instance-lock";
 import { storedContent } from "../trustclaw/agent/stored-content.schema";
 import type { ChangesOutput } from "./changes.schema";
+import { getLiveAct } from "./get-live-act";
 import { getLiveLabel } from "./get-live-label";
 import { getLiveRunId } from "./get-live-run-id";
 
@@ -57,6 +58,10 @@ export async function loadRunState(
       label:
         step?.type === "dynamic-tool"
           ? getLiveLabel(step.toolName, step.input)
+          : null,
+      act:
+        step?.type === "dynamic-tool"
+          ? getLiveAct(step.toolName, step.input)
           : null,
       startedAt:
         reply?.createdAt ??

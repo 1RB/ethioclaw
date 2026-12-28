@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "~/lib/utils";
-import { AssistantFace } from "./assistant-face";
+import { ActingFace } from "./cat/acting-face";
+import type { CatCue } from "./cat/cat-act";
 
 /** The shapes that float over the messages. */
 export const HEADER_CAPSULE =
@@ -35,17 +36,25 @@ export function ChatHeader({ actions, className, children }: ChatHeaderProps) {
   );
 }
 
+const RESTING: CatCue = { act: null, afterMs: 0 };
+
 interface ChatIdentityProps {
   name: string;
   status: string;
   isWorking?: boolean;
+  cue?: CatCue;
 }
 
 /** Who this is and what it is doing. */
-export function ChatIdentity({ name, status, isWorking }: ChatIdentityProps) {
+export function ChatIdentity({
+  name,
+  status,
+  isWorking,
+  cue = RESTING,
+}: ChatIdentityProps) {
   return (
     <>
-      <AssistantFace isWorking={isWorking} />
+      <ActingFace cue={cue} isWorking={isWorking} />
       <span className="min-w-0">
         <span className="block truncate text-base/5 font-semibold">{name}</span>
         <span className="text-detail text-muted-foreground block truncate">
