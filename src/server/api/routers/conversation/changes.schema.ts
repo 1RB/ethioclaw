@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { cardState } from "./card-state";
+import { liveAct } from "./live-act";
 import { threadMessage } from "./thread-message";
 
 export const changesInput = z.object({
@@ -22,6 +23,7 @@ export const changesOutput = z.object({
       replyId: z.string().nullable(),
       /** The live step, such as "Checking Gmail". */
       label: z.string().nullable(),
+      act: liveAct.nullable(),
       startedAt: z.date(),
     })
     .nullable(),

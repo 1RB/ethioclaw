@@ -8,6 +8,7 @@ import {
 } from "~/components/core/toast-notifications";
 import type { CardState } from "~/server/api/routers/conversation/card-state";
 import type { EditOutput } from "~/server/api/routers/conversation/edit.schema";
+import { getLiveAct } from "~/server/api/routers/conversation/get-live-act";
 import { getLiveLabel } from "~/server/api/routers/conversation/get-live-label";
 import type { HistoryOutput } from "~/server/api/routers/conversation/history.schema";
 import type {
@@ -234,6 +235,7 @@ export class ConversationEngine {
       run?.runId === state.run?.runId &&
       run?.replyId === state.run?.replyId &&
       run?.label === state.run?.label &&
+      run?.act === state.run?.act &&
       run?.startedAt === state.run?.startedAt;
     conversationStore.setState({
       messages,
@@ -263,6 +265,7 @@ export class ConversationEngine {
         runId: this.polledRun?.runId ?? "",
         replyId: this.live?.id ?? null,
         label: isWorking ? getLiveLabel(step.toolName, step.input) : null,
+        act: isWorking ? getLiveAct(step.toolName, step.input) : null,
         startedAt: this.stream.startedAt,
       };
     }

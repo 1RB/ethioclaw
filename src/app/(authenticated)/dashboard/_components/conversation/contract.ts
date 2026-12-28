@@ -10,6 +10,7 @@ import type {
   ThreadFilePart,
   ThreadMessage,
 } from "~/server/api/routers/conversation/thread-message";
+import type { LiveAct } from "~/server/api/routers/conversation/live-act";
 import type { UnsendOutput } from "~/server/api/routers/conversation/unsend.schema";
 
 /** Every localStorage key of the conversation starts with this. */
@@ -72,6 +73,8 @@ export interface LiveRun {
   replyId: string | null;
   /** The live step, such as "Checking Gmail". */
   label: string | null;
+  /** What the cat does meanwhile. */
+  act: LiveAct | null;
   /** Epoch milliseconds. */
   startedAt: number;
 }

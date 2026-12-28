@@ -13,6 +13,7 @@ import { useShell } from "../shell/shell-context";
 import { useComposerUi } from "./store/use-composer-ui";
 import { useDailyLimit } from "./store/use-daily-limit";
 import { useConversation } from "./store/use-conversation";
+import { useCatCue } from "./use-cat-cue";
 import { useWidthGlide } from "./use-width-glide";
 import { openVoice } from "./voice/open-voice";
 import { useSpeechSupport } from "./voice/use-speech-support";
@@ -31,6 +32,7 @@ export function Header({ assistantName }: { assistantName: string }) {
   const label = useConversation(({ run }) => run?.label ?? null);
   const isRunning = useConversation(({ run }) => run !== null);
   const waiting = useConversation(({ pending }) => pending.length);
+  const cue = useCatCue();
   const isSearching = useComposerUi((state) => state.isSearchOpen);
 
   const status = !isOnline ? "Offline" : (label ?? "AI assistant");
@@ -109,6 +111,7 @@ export function Header({ assistantName }: { assistantName: string }) {
           name={assistantName}
           status={status}
           isWorking={isOnline && isRunning}
+          cue={cue}
         />
         <span className="sr-only">, settings</span>
         <ChevronDown
