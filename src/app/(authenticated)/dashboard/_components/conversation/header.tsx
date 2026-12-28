@@ -104,11 +104,7 @@ export function Header({ assistantName }: { assistantName: string }) {
           "press focus-visible:ring-ring overflow-hidden outline-none focus-visible:ring-2",
         )}
       >
-        <ChatIdentity
-          name={assistantName}
-          status={status}
-          isWorking={isOnline && label !== null}
-        />
+        <ChatIdentity name={assistantName} status={status} />
         <span className="sr-only">, settings</span>
         <ChevronDown
           aria-hidden

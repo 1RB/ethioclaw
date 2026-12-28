@@ -39,7 +39,7 @@ export const metadata: Metadata = {
   robots: "index, follow",
   icons: [
     { rel: "icon", url: "/icon.svg", type: "image/svg+xml" },
-    { rel: "apple-touch-icon", url: "/icon-192.png" },
+    { rel: "apple-touch-icon", url: "/apple-touch-icon.png" },
   ],
   appleWebApp: { capable: true, title: "EthioClaw", statusBarStyle: "default" },
   openGraph: {
