@@ -9,9 +9,9 @@ interface EthioClawBrandProps {
 }
 
 const SIZES = {
-  sm: { logo: 18, text: "text-base" },
-  md: { logo: 22, text: "text-lg" },
-  lg: { logo: 32, text: "text-2xl" },
+  sm: { logo: 22, text: "text-base" },
+  md: { logo: 27, text: "text-lg" },
+  lg: { logo: 40, text: "text-2xl" },
 } as const;
 
 export function EthioClawBrand({

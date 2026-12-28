@@ -1,6 +1,5 @@
+import { ETHIOCLAW_MARK } from "~/lib/ethioclaw-mark";
 import { cn } from "~/lib/utils";
-
-const STROKES = ["M24 86 40 14", "M48 86 59 30", "M71 86 77 46"];
 
 interface EthioClawLogoProps {
   size?: number;
@@ -14,16 +13,14 @@ export function EthioClawLogo({ size = 40, className }: EthioClawLogoProps) {
       viewBox="0 0 100 100"
       width={size}
       height={size}
-      fill="none"
+      fill="currentColor"
       stroke="currentColor"
-      strokeWidth={9}
-      strokeLinecap="round"
+      strokeWidth={4}
+      strokeLinejoin="round"
       aria-hidden
       className={cn("shrink-0", className)}
     >
-      {STROKES.map((d) => (
-        <path key={d} d={d} />
-      ))}
+      <path d={ETHIOCLAW_MARK} />
     </svg>
   );
 }

@@ -1,5 +1,6 @@
 import { ImageResponse } from "@vercel/og";
 import type { NextRequest } from "next/server";
+import { ETHIOCLAW_MARK } from "~/lib/ethioclaw-mark";
 
 export const runtime = "edge";
 
@@ -11,8 +12,6 @@ const NO_STORE = {
   "CDN-Cache-Control": "no-store",
   "Vercel-CDN-Cache-Control": "no-store",
 };
-
-const MARK_STROKES = ["M24 86 40 14", "M48 86 59 30", "M71 86 77 46"];
 
 const INK = "#0D0E10";
 const PAPER = "#FFFFFF";
@@ -57,17 +56,15 @@ export function GET(request: NextRequest) {
       />
       <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
         <svg
-          width="48"
-          height="48"
+          width="58"
+          height="58"
           viewBox="0 0 100 100"
-          fill="none"
+          fill={INK}
           stroke={INK}
-          strokeWidth={9}
-          strokeLinecap="round"
+          strokeWidth={4}
+          strokeLinejoin="round"
         >
-          {MARK_STROKES.map((d) => (
-            <path key={d} d={d} />
-          ))}
+          <path d={ETHIOCLAW_MARK} />
         </svg>
         <div style={{ fontSize: "38px", letterSpacing: "-0.02em" }}>
           EthioClaw
