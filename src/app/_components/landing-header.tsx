@@ -13,14 +13,15 @@ export function LandingHeader({ children }: { children: ReactNode }) {
   const [bar, setBar] = useState("clear");
 
   useEffect(() => {
+    let below: Element | null = null;
     // Only what lies at the top of the window counts
     const observer = new IntersectionObserver(
       (entries) => {
         for (const { target, isIntersecting } of entries) {
-          const wanted = target.getAttribute("data-bar") ?? "";
-          if (isIntersecting) setBar(wanted);
-          else setBar((current) => (current === wanted ? "" : current));
+          if (isIntersecting) below = target;
+          else if (below === target) below = null;
         }
+        setBar(below?.getAttribute("data-bar") ?? "");
       },
       { rootMargin: "-4% 0px -95% 0px" },
     );
