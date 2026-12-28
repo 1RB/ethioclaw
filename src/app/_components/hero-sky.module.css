@@ -388,7 +388,7 @@
 /* Tops of clouds in front of its lower edge, below the words */
 .puff {
   position: absolute;
-  inset: 0.5rem -2.75rem -2.5rem;
+  inset: 0.875rem -2.75rem -2.875rem;
   mask:
     linear-gradient(90deg, transparent, #000 17%, #000 83%, transparent),
     linear-gradient(#000 58%, transparent 97%);
