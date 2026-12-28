@@ -119,6 +119,7 @@
   left: 72%;
   height: 52rem;
   margin-top: -26rem;
+  animation: breathe 14s ease-in-out infinite alternate;
 }
 
 .morning .sun {
@@ -141,7 +142,55 @@
   );
 }
 
-/* It gets lighter over the clouds while someone writes. */
+/* Someone writes: warm light comes up behind the field and over the clouds. */
+.field {
+  position: relative;
+}
+
+.warmth,
+.halo {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.warmth {
+  inset: -8rem -7rem;
+  transform: scale(0.8);
+  background: radial-gradient(
+    closest-side,
+    rgb(255 247 232 / 0.95),
+    rgb(255 246 234 / 0.5) 45%,
+    rgb(255 248 240 / 0)
+  );
+  transition:
+    opacity 1.2s ease-out,
+    transform 1.8s var(--ease-out);
+}
+
+.halo {
+  inset: 0 0 auto;
+  height: 4rem;
+  border-radius: 2rem;
+  box-shadow:
+    0 -0.5rem 3.25rem -0.25rem rgb(255 180 130 / 0.6),
+    0 -0.125rem 0.875rem -0.125rem rgb(255 214 176 / 0.5);
+  transition: opacity 1.2s ease-out;
+}
+
+.field:has(textarea:focus) .warmth {
+  opacity: 1;
+  transform: none;
+}
+
+.field:has(textarea:focus) .halo {
+  opacity: 1;
+}
+
+:global(.dark) .warmth {
+  display: none;
+}
+
 .glow {
   left: 50%;
   height: 26rem;
@@ -276,7 +325,59 @@
   width: max-content;
   translate: -50% 0;
   scale: var(--size, 1);
+}
+
+/* It lies in the cloud, not on it: a slow rise and fall, each in its own time. */
+.bob {
+  animation: bob 7s ease-in-out var(--bob-delay) infinite alternate;
+}
+
+/* It holds still under a pointer. */
+.asks:hover .bob,
+.asks:focus-within .bob {
+  animation-play-state: paused;
+}
+
+/* What goes under the cloud is gone. The room around it is for the shadow. */
+.window {
+  margin: -2rem -2rem -1.5rem;
+  padding: 2rem 2rem 1.5rem;
+  mask: linear-gradient(
+    #000 calc(100% - 2.25rem),
+    transparent calc(100% - 0.5rem)
+  );
+}
+
+/* Only this can be tapped, not the room around it. */
+.pill {
   pointer-events: auto;
+  transition:
+    translate 1.7s cubic-bezier(0.16, 0.84, 0.3, 1),
+    opacity 0.7s ease-out;
+}
+
+@starting-style {
+  .pill {
+    opacity: 0;
+    translate: 0 4.75rem;
+  }
+}
+
+.sinking {
+  opacity: 0;
+  translate: 0 4.75rem;
+  pointer-events: none;
+  transition:
+    translate 1.3s cubic-bezier(0.55, 0, 0.7, 0.5),
+    opacity 0.5s ease-in 0.8s;
+}
+
+/* On its way to the message field, see fly-to-field.ts */
+.away {
+  opacity: 0;
+  translate: 0 4.75rem;
+  pointer-events: none;
+  transition: none;
 }
 
 /* Tops of clouds in front of its lower edge, below the words */
@@ -289,6 +390,24 @@
     linear-gradient(#000 58%, transparent 97%);
   mask-composite: intersect;
   pointer-events: none;
+  transition:
+    opacity 0.9s ease-out,
+    transform 2.2s ease-out;
+}
+
+@starting-style {
+  .puff {
+    opacity: 0;
+    transform: scaleY(0.7);
+  }
+}
+
+.closing {
+  opacity: 0;
+  transform: scaleY(0.8);
+  transition:
+    opacity 0.7s ease-in 0.6s,
+    transform 1.3s ease-in;
 }
 
 :global(html:not(.dark)) .puff {
@@ -297,6 +416,21 @@
 
 :global(.dark) .puff {
   background-image: url("./sky/dusk-puffs.webp");
+}
+
+@keyframes breathe {
+  from {
+    opacity: 0.72;
+  }
+}
+
+@keyframes bob {
+  from {
+    transform: translate3d(0, -0.2rem, 0);
+  }
+  to {
+    transform: translate3d(0, 0.25rem, 0);
+  }
 }
 
 @keyframes float {
@@ -328,9 +462,18 @@
 
 @media (prefers-reduced-motion: reduce) {
   .asks,
+  .bob,
+  .sun,
   .clouds,
   .high {
     animation: none;
+  }
+
+  .pill,
+  .puff,
+  .warmth,
+  .halo {
+    transition: none;
   }
 }
 

@@ -1,0 +1,189 @@
+/*
+ * One small scene as the page opens: the word is typed, turns into a message,
+ * and an answer comes. Without motion it is simply there.
+ */
+.sent {
+  --sent-at: 1.5s;
+  --dots-at: 2.1s;
+  --answer-at: 3.05s;
+  position: relative;
+  display: inline-block;
+  isolation: isolate;
+  padding: 0.05em 0.33em 0.15em 0.285em;
+  letter-spacing: -0.042em;
+  transform-origin: 96% 100%;
+  animation: land 520ms var(--spring-pop) var(--sent-at);
+}
+
+.bubble {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 0.46em 0.46em 0.12em;
+  animation: appear 1ms var(--sent-at) backwards;
+}
+
+/* Until it is sent it stands where the next word of a sentence would. */
+.word {
+  display: inline-block;
+  animation:
+    unsent 1ms var(--sent-at) backwards,
+    step-in 520ms var(--spring-pop) var(--sent-at) backwards;
+}
+
+/* Inline, so that the font keeps its spacing between them. */
+.letter {
+  position: relative;
+  animation: appear 1ms var(--at) backwards;
+}
+
+.word::before,
+.letter::after {
+  content: "";
+  position: absolute;
+  top: 0.13em;
+  width: 0.045em;
+  height: 0.84em;
+  border-radius: 1em;
+  background: var(--sent);
+  opacity: 0;
+}
+
+.word::before {
+  left: 0.28em;
+  animation: caret-waits 700ms;
+}
+
+.letter::after {
+  top: 0.28em;
+  left: calc(100% + 0.02em);
+  animation: caret var(--until-next) var(--at);
+}
+
+.note {
+  display: block;
+  border-radius: 1.25rem 1.25rem 1.25rem 0.375rem;
+  padding: 0.5rem 1rem;
+  background: var(--popover);
+  box-shadow: 0 6px 20px -8px rgb(20 40 80 / 0.35);
+  transform-origin: 0 100%;
+}
+
+.answer {
+  animation:
+    appear 1ms var(--answer-at) backwards,
+    answer 440ms var(--spring-pop) var(--answer-at) backwards;
+}
+
+.dots {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  height: 100%;
+  align-items: center;
+  gap: 0.3rem;
+  opacity: 0;
+  animation: dots calc(var(--answer-at) - var(--dots-at)) var(--dots-at);
+}
+
+.dots span {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+  animation: dot 900ms ease-in-out var(--dots-at) 2 both;
+}
+
+.dots span:nth-child(2) {
+  animation-delay: calc(var(--dots-at) + 130ms);
+}
+
+.dots span:nth-child(3) {
+  animation-delay: calc(var(--dots-at) + 260ms);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes unsent {
+  from,
+  to {
+    color: var(--foreground);
+  }
+}
+
+@keyframes step-in {
+  from {
+    translate: -0.27em 0;
+  }
+}
+
+@keyframes land {
+  from {
+    transform: scale(0.88) translateY(0.09em);
+  }
+}
+
+@keyframes caret {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes caret-waits {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  50%,
+  70% {
+    opacity: 0;
+  }
+  75%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes answer {
+  from {
+    transform: scale(0.84);
+  }
+}
+
+@keyframes dots {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  20%,
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dot {
+  0%,
+  65%,
+  100% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sent,
+  .sent *,
+  .sent *::before,
+  .sent *::after {
+    animation: none !important;
+  }
+}
