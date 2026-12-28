@@ -349,8 +349,8 @@
   margin: -2rem -2rem -1.5rem;
   padding: 2rem 2rem 1.5rem;
   mask: linear-gradient(
-    #000 calc(100% - 2.25rem),
-    transparent calc(100% - 0.5rem)
+    #000 calc(100% - 2.75rem),
+    transparent calc(100% - 1.5rem)
   );
 }
 
