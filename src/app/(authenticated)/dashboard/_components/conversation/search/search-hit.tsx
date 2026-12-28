@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { UserRound } from "lucide-react";
 import type { RouterOutputs } from "~/clients/trpc";
-import { AgentMark } from "~/components/core/agent-mark";
+import { AssistantFace } from "~/components/core/assistant-face";
 import { getFileKind } from "../files/get-file-kind";
 import { formatHitDate } from "./format-hit-date";
 import { markMatches } from "./mark-matches";
@@ -35,12 +35,16 @@ export function SearchHit({ hit, query, isCurrent, onPick }: SearchHitProps) {
       onClick={onPick}
       className="hover:bg-accent active:bg-accent aria-current:bg-accent focus-visible:ring-ring flex min-h-17 w-full scroll-my-2 items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors duration-100 outline-none focus-visible:ring-2 focus-visible:ring-inset"
     >
-      <span
-        aria-hidden
-        className={`flex size-9 shrink-0 items-center justify-center rounded-full ${isMine ? "border-border bg-background text-foreground border" : "bg-primary text-primary-foreground"}`}
-      >
-        {isMine ? <UserRound className="size-4.5" /> : <AgentMark size={18} />}
-      </span>
+      {isMine ? (
+        <span
+          aria-hidden
+          className="border-border bg-background text-foreground flex size-9 shrink-0 items-center justify-center rounded-full border"
+        >
+          <UserRound className="size-4.5" />
+        </span>
+      ) : (
+        <AssistantFace size={36} />
+      )}
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-3">
           <span className="text-row font-medium">

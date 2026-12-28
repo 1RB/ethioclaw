@@ -29,6 +29,7 @@ export function Header({ assistantName }: { assistantName: string }) {
   const isClosed = useDailyLimit() !== null;
   const isOnline = useConversation((state) => state.isOnline);
   const label = useConversation(({ run }) => run?.label ?? null);
+  const isRunning = useConversation(({ run }) => run !== null);
   const waiting = useConversation(({ pending }) => pending.length);
   const isSearching = useComposerUi((state) => state.isSearchOpen);
 
@@ -104,7 +105,11 @@ export function Header({ assistantName }: { assistantName: string }) {
           "press focus-visible:ring-ring overflow-hidden outline-none focus-visible:ring-2",
         )}
       >
-        <ChatIdentity name={assistantName} status={status} />
+        <ChatIdentity
+          name={assistantName}
+          status={status}
+          isWorking={isOnline && isRunning}
+        />
         <span className="sr-only">, settings</span>
         <ChevronDown
           aria-hidden

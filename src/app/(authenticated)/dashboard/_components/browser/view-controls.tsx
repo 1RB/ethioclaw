@@ -2,7 +2,7 @@
 
 import { useState, type Ref } from "react";
 import { MessageSquarePlus } from "lucide-react";
-import { AgentMark } from "~/components/core/agent-mark";
+import { AssistantFace } from "~/components/core/assistant-face";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import { HandBackNote } from "./hand-back-note";
@@ -65,7 +65,7 @@ export function ViewControls({
             )}
             onClick={onTakeOver}
           >
-            {isTaking && <AgentMark size={18} working />}
+            {isTaking && <AssistantFace size={20} isWorking />}
             {isTaking ? "Taking over…" : "Take over"}
           </Button>
         ) : (

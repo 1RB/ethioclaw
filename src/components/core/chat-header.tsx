@@ -1,6 +1,6 @@
-import Image from "next/image";
 import type { ReactNode } from "react";
 import { cn } from "~/lib/utils";
+import { AssistantFace } from "./assistant-face";
 
 /** The shapes that float over the messages. */
 export const HEADER_CAPSULE =
@@ -38,21 +38,14 @@ export function ChatHeader({ actions, className, children }: ChatHeaderProps) {
 interface ChatIdentityProps {
   name: string;
   status: string;
+  isWorking?: boolean;
 }
 
 /** Who this is and what it is doing. */
-export function ChatIdentity({ name, status }: ChatIdentityProps) {
+export function ChatIdentity({ name, status, isWorking }: ChatIdentityProps) {
   return (
     <>
-      <Image
-        src="/assistant.png"
-        alt=""
-        width={40}
-        height={40}
-        priority
-        unoptimized
-        className="size-10 shrink-0 rounded-full"
-      />
+      <AssistantFace isWorking={isWorking} />
       <span className="min-w-0">
         <span className="block truncate text-base/5 font-semibold">{name}</span>
         <span className="text-detail text-muted-foreground block truncate">
