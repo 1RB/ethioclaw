@@ -28,7 +28,7 @@ export function HeroApp({ apps, shown, after }: HeroAppProps) {
           <span
             key={slug}
             className={cn(
-              "col-start-1 row-start-1 inline-flex items-center gap-[0.32em] py-[0.3em] transition-[opacity,translate] duration-500 ease-out",
+              "col-start-1 row-start-1 inline-flex items-center gap-[0.32em] py-[0.3em] transition-[opacity,translate] duration-700 ease-in-out",
               index !== shown && "opacity-0",
               index !== shown &&
                 (index === before ? "-translate-y-full" : "translate-y-full"),

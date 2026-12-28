@@ -26,7 +26,7 @@ const PLACES = [
 /** Three apps in the sentence. They take turns with others, one place at a time. */
 export function HeroApps() {
   const ref = useRef<HTMLSpanElement>(null);
-  const turns = useTurns(ref, 3_200);
+  const turns = useTurns(ref, 3_400);
 
   return (
     <span ref={ref}>

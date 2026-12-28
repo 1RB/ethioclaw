@@ -1,6 +1,7 @@
 "use client";
 
 import { useTheme } from "next-themes";
+import { useChangeTheme } from "~/components/core/use-change-theme";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { SettingsRow } from "./settings-row";
 
@@ -11,7 +12,8 @@ const THEMES = [
 ] as const;
 
 export function AppearanceSettings() {
-  const { theme = "system", setTheme } = useTheme();
+  const { theme = "system" } = useTheme();
+  const changeTheme = useChangeTheme();
 
   return (
     <SettingsRow
@@ -20,7 +22,7 @@ export function AppearanceSettings() {
       title="Appearance"
       description="System follows your device. This is saved on this device only."
     >
-      <Tabs value={theme} onValueChange={setTheme}>
+      <Tabs value={theme} onValueChange={changeTheme}>
         <TabsList
           aria-label="Appearance"
           className="h-12.5! w-full p-0.5! pointer-fine:h-10!"

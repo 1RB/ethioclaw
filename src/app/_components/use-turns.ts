@@ -1,6 +1,7 @@
 import { useEffect, useState, type RefObject } from "react";
 
-const TURN_MS = 3_400;
+/** The apps and the examples have the same, half a turn apart, so only one thing moves. */
+const TURN_MS = 5_600;
 
 /** Nothing changes under a finger, beside someone who writes, or out of sight. */
 function canTurn(element: HTMLElement): boolean {

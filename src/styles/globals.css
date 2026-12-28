@@ -849,3 +849,14 @@
     animation-duration: 120ms !important;
   }
 }
+
+/* Day turns into night. Only the theme uses this, see use-change-theme.ts */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 1.2s;
+  animation-timing-function: ease-in-out;
+}
