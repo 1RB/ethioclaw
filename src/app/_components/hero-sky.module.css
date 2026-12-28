@@ -4,12 +4,12 @@
  * Everything hangs on --horizon, where the sky ends and the clouds begin.
  */
 .hero {
-  --horizon: max(41.5rem, 78svh);
+  --horizon: max(40rem, 75svh);
   --cloud-width: max(68rem, 124svh);
   position: relative;
   isolation: isolate;
   overflow: clip;
-  min-height: max(100svh, 52rem);
+  min-height: max(100svh, calc(var(--horizon) + 17rem));
 }
 
 /* What floats in the sky is white at every hour, with ink on it. */
@@ -226,8 +226,8 @@
 
 @media (min-width: 48rem) {
   .hero {
-    min-height: max(100svh, 46rem);
     --horizon: max(36rem, 70svh);
+    min-height: max(100svh, calc(var(--horizon) + 15rem));
   }
 
   .high {
@@ -239,6 +239,56 @@
   .glow {
     width: 120rem;
     margin-left: -60rem;
+  }
+}
+
+/* The examples lie in the clouds and drift along with them. */
+.asks {
+  position: absolute;
+  z-index: 1;
+  inset: var(--horizon) 0 0;
+  max-width: 100rem;
+  margin-inline: auto;
+  pointer-events: none;
+  animation: float 90s ease-in-out infinite alternate;
+}
+
+.ask {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: max-content;
+  translate: -50% 0;
+  scale: var(--size, 1);
+  pointer-events: auto;
+}
+
+/* Tops of clouds in front of its lower edge, below the words */
+.puff {
+  position: absolute;
+  inset: 0.5rem -2.75rem -2.5rem;
+  background: var(--puff-x) 0 / 44rem auto repeat-x;
+  mask:
+    linear-gradient(90deg, transparent, #000 17%, #000 83%, transparent),
+    linear-gradient(#000 58%, transparent 97%);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+
+:global(html:not(.dark)) .puff {
+  background-image: url("./sky/morning-puffs.webp");
+}
+
+:global(.dark) .puff {
+  background-image: url("./sky/dusk-puffs.webp");
+}
+
+@keyframes float {
+  from {
+    transform: translate3d(-1.5%, 0, 0);
+  }
+  to {
+    transform: translate3d(1.5%, 0, 0);
   }
 }
 
@@ -261,6 +311,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .asks,
   .clouds,
   .high {
     animation: none;

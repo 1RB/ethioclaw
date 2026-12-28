@@ -1,5 +1,6 @@
 import { GiantField } from "./giant-field";
 import { HeroApp } from "./hero-app";
+import { HeroAsks } from "./hero-asks";
 import { HeroSky } from "./hero-sky";
 import { SentWord } from "./sent-word";
 import { WideContainer } from "./wide-container";
@@ -9,7 +10,7 @@ export function HeroSection() {
   return (
     <section id="message" className="-mt-16 scroll-mt-16">
       <HeroSky>
-        <WideContainer className="flex flex-col items-center pt-[calc(4rem+clamp(1.25rem,5.5svh,4rem))] pb-24 text-center md:pt-[calc(4rem+clamp(1.5rem,9.5svh,7.5rem))]">
+        <WideContainer className="flex flex-col items-center pt-[calc(4rem+clamp(1.25rem,5.5svh,4rem))] text-center md:pt-[calc(4rem+clamp(1.5rem,9.5svh,7.5rem))]">
           <h1 className="text-[min(16.4vw,5.6rem)] leading-none font-[450] tracking-[-0.055em] md:text-[min(8.15vw,15svh,8rem)] md:whitespace-nowrap">
             <span className="block whitespace-nowrap md:inline">
               An assistant
@@ -31,6 +32,7 @@ export function HeroSection() {
             className="mt-7 w-full max-w-[38rem] md:mt-9"
           />
         </WideContainer>
+        <HeroAsks />
       </HeroSky>
     </section>
   );
