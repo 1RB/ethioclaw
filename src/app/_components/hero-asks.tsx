@@ -1,103 +1,94 @@
 "use client";
 
-import type { CSSProperties, MouseEvent } from "react";
-import { Globe } from "lucide-react";
-import { LogoImage } from "~/components/core/logo-image";
+import { useRef } from "react";
 import { cn } from "~/lib/utils";
+import { HeroAsk } from "./hero-ask";
 import styles from "./hero-sky.module.css";
+import { useTurns } from "./use-turns";
 
-/** `place` is where it lies: across the hero, and down from the horizon. */
 const ASKS = [
+  { text: "Move my 3pm to Thursday", slug: "googlecalendar" },
+  { text: "Find the plumber's invoice", slug: "gmail" },
+  { text: "Tell the team I'm running late", slug: "slack" },
+  { text: "Reserve my book at the library", slug: null },
+  { text: "Draft a reply to the landlord", slug: "gmail" },
+  { text: "Tidy up my meeting notes", slug: "notion" },
+  { text: "Find an hour with Sam", slug: "googlecalendar" },
+  { text: "Which reviews wait for me?", slug: "github" },
+  { text: "Check when my parcel arrives", slug: null },
+  { text: "Sum up this morning's email", slug: "gmail" },
+  { text: "What's on today?", slug: "googlecalendar" },
+  { text: "Add lunch to my budget", slug: "googlesheets" },
+] as const;
+
+const EXAMPLES = new Set<string>(ASKS.map(({ text }) => text));
+
+/**
+ * Two spots for each, across the hero and down from the horizon. Whichever of
+ * them are in use, none lies on another.
+ */
+const PLACES = [
   {
-    text: "Move my 3pm to Thursday",
-    slug: "googlecalendar",
-    place:
+    spots: [
       "[--x:max(33%,7.3rem)] [--y:1.25rem] [--size:0.86] xl:[--x:14%] xl:[--y:3.5rem] xl:[--size:1]",
-    puff: "12%",
+      "[--x:min(68%,100%-7.8rem)] [--y:1.25rem] [--size:0.86] xl:[--x:12%] xl:[--y:7rem] xl:[--size:1.04]",
+    ],
   },
   {
-    text: "Find the plumber's invoice",
-    slug: "gmail",
-    place:
-      "[--x:min(65%,100%-8.7rem)] [--y:4.75rem] xl:[--x:37%] xl:[--y:1.5rem] xl:[--size:0.88]",
-    puff: "46%",
+    spots: [
+      "[--x:min(65%,100%-9.4rem)] [--y:4.75rem] xl:[--x:37%] xl:[--y:1.5rem] xl:[--size:0.88]",
+      "[--x:max(36%,9.4rem)] [--y:4.75rem] xl:[--x:35%] xl:[--y:2.75rem] xl:[--size:0.92]",
+    ],
   },
   {
-    text: "Tell the team I'm running late",
-    slug: "slack",
-    place:
-      "[--x:max(39%,9.6rem)] [--y:8.75rem] xl:[--x:49%] xl:[--y:7rem] xl:[--size:1.06]",
-    puff: "70%",
+    spots: [
+      "[--x:max(39%,9.7rem)] [--y:8.75rem] xl:[--x:49%] xl:[--y:7rem] xl:[--size:1.06]",
+      "[--x:min(61%,100%-9.7rem)] [--y:8.75rem] xl:[--x:59%] xl:[--y:7.25rem] xl:[--size:1.02]",
+    ],
   },
   {
-    text: "Reserve my book at the library",
-    slug: null,
-    place: "max-xl:hidden [--x:66%] [--y:2.25rem] [--size:0.9]",
-    puff: "28%",
+    className: "max-xl:hidden",
+    spots: [
+      "[--x:66%] [--y:2.25rem] [--size:0.9]",
+      "[--x:62%] [--y:1rem] [--size:0.86]",
+    ],
   },
   {
-    text: "Draft a reply to the landlord",
-    slug: "gmail",
-    place: "max-xl:hidden [--x:86%] [--y:5.25rem]",
-    puff: "88%",
+    className: "max-xl:hidden",
+    spots: ["[--x:86%] [--y:5.25rem]", "[--x:88%] [--y:7.25rem]"],
   },
 ] as const;
 
-const EXAMPLES = new Set<string>(["", ...ASKS.map(({ text }) => text)]);
+/** Whose turn it is. Phones have the first three, so those never wait long. */
+const ORDER = [1, 3, 0, 4, 2] as const;
 
-function putInField({ currentTarget }: MouseEvent<HTMLButtonElement>) {
-  const field = currentTarget
-    .closest("section")
-    ?.querySelector<HTMLTextAreaElement>("textarea");
-  if (!field) return;
-  // What someone wrote themselves stays
-  if (EXAMPLES.has(field.value.trim())) {
-    field.focus({ preventScroll: true });
-    field.setRangeText(
-      currentTarget.textContent ?? "",
-      0,
-      field.value.length,
-      "end",
-    );
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-    return;
-  }
-  field.focus({ preventScroll: true });
-}
-
-/** Things to text it, lying in the clouds. A tap puts one in the message field. */
+/**
+ * Things to text it, lying in the clouds. One after the other sinks in, and
+ * another comes up somewhere else. A tap puts one in the message field.
+ */
 export function HeroAsks() {
+  const ref = useRef<HTMLUListElement>(null);
+  const turns = useTurns(ref, 4_900);
+
   return (
-    <ul aria-label="Examples" className={styles.asks}>
-      {ASKS.map(({ text, slug, place, puff }) => (
-        <li
-          key={text}
-          className={cn(styles.ask, place)}
-          style={{ "--puff-x": puff } as CSSProperties}
-        >
-          <button
-            type="button"
-            onClick={putInField}
-            className={cn(
-              styles.paper,
-              "press bg-popover focus-visible:ring-ring flex h-14 items-center gap-2.5 rounded-[1.4rem] rounded-br-md pr-4.5 pb-2.5 pl-4 text-base tracking-[-0.01em] whitespace-nowrap shadow-[0_10px_28px_-10px_rgb(20_40_80/0.4)] outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-            )}
-          >
-            {slug ? (
-              <LogoImage
-                slug={slug}
-                width={36}
-                height={36}
-                className="size-4.5"
-              />
-            ) : (
-              <Globe aria-hidden className="size-4.5" />
-            )}
-            {text}
-          </button>
-          <span aria-hidden className={styles.puff} />
-        </li>
-      ))}
+    <ul ref={ref} aria-label="Examples" className={styles.asks}>
+      {PLACES.map((place, index) => {
+        const position = ORDER.findIndex((at) => at === index);
+        const round = Math.floor(
+          (turns + ORDER.length - 1 - position) / ORDER.length,
+        );
+        const next =
+          round === 0 ? index : (ORDER.length * round + position) % ASKS.length;
+        return (
+          <HeroAsk
+            key={index}
+            ask={ASKS[next]!}
+            spot={place.spots[round % place.spots.length]!}
+            examples={EXAMPLES}
+            className={cn("className" in place && place.className)}
+          />
+        );
+      })}
     </ul>
   );
 }

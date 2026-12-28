@@ -1,5 +1,5 @@
 import { GiantField } from "./giant-field";
-import { HeroApp } from "./hero-app";
+import { HeroApps } from "./hero-apps";
 import { HeroAsks } from "./hero-asks";
 import { HeroSky } from "./hero-sky";
 import { SentWord } from "./sent-word";
@@ -20,11 +20,9 @@ export function HeroSection() {
             </span>
           </h1>
           <p className="text-foreground/85 mt-14 max-w-[23em] text-[1.0625rem] leading-[1.8] tracking-[-0.011em] text-balance md:mt-[3.75rem] md:max-w-[39em] md:text-xl md:leading-[1.75]">
-            It works in <HeroApp slug="gmail" name="Gmail" after="," />{" "}
-            <HeroApp slug="googlecalendar" name="Calendar" after="," />{" "}
-            <HeroApp slug="slack" name="Slack" /> and other apps you already
-            use, and by default asks before it sends, changes or deletes
-            anything.
+            It works in <HeroApps />
+            and other apps you already use, and by default asks before it sends,
+            changes or deletes anything.
           </p>
           <GiantField
             place="hero"
