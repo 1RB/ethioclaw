@@ -1,6 +1,6 @@
 "use client";
 
-import { AgentMark } from "~/components/core/agent-mark";
+import { AssistantFace } from "~/components/core/assistant-face";
 import { cn } from "~/lib/utils";
 import { LivePointer } from "./live-pointer";
 import { LiveScreen } from "./live-screen";
@@ -24,10 +24,10 @@ export function BrowserPicture({
     <>
       {isLive && !size && (
         <span className="absolute inset-0 flex items-center justify-center">
-          <AgentMark
-            size={36}
-            working={!isPaused}
-            className="text-muted-foreground scale-(--unscale,1)"
+          <AssistantFace
+            size={44}
+            isWorking={!isPaused}
+            className="scale-(--unscale,1)"
           />
         </span>
       )}

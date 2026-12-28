@@ -105,6 +105,7 @@
   --animate-screen-in: screen-in 350ms var(--spring-ui) both;
   --animate-screen-out: screen-out 350ms var(--spring-ui) both;
   --animate-pane-in: fade-in 120ms var(--ease-out) both;
+  --animate-blink: blink 3.2s linear infinite both;
   --animate-dot: dot 1.5s ease-in-out infinite;
 }
 
@@ -266,9 +267,10 @@
   --sky-low: #171a2b;
 }
 
-@keyframes agent-stroke {
-  0%, 60%, 100% { opacity: 1; }
-  30% { opacity: 0.2; }
+/* The closed eyes over the open ones: one blink, and a double one */
+@keyframes blink {
+  0%, 37.9%, 42%, 79.9%, 83.5%, 87.9%, 91.5%, 100% { opacity: 0; }
+  38%, 41.9%, 80%, 83.4%, 88%, 91.4% { opacity: 1; }
 }
 
 @keyframes fade-in {

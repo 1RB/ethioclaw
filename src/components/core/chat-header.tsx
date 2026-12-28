@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "~/lib/utils";
-import { AgentMark } from "./agent-mark";
+import { AssistantFace } from "./assistant-face";
 
 /** The shapes that float over the messages. */
 export const HEADER_CAPSULE =
@@ -45,9 +45,7 @@ interface ChatIdentityProps {
 export function ChatIdentity({ name, status, isWorking }: ChatIdentityProps) {
   return (
     <>
-      <span className="bg-primary text-primary-foreground relative flex size-10 shrink-0 items-center justify-center rounded-full">
-        <AgentMark size={22} working={isWorking} />
-      </span>
+      <AssistantFace isWorking={isWorking} />
       <span className="min-w-0">
         <span className="block truncate text-base/5 font-semibold">{name}</span>
         <span className="text-detail text-muted-foreground block truncate">

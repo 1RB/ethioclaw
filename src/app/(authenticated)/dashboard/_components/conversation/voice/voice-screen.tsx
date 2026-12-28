@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
-import { AgentMark } from "~/components/core/agent-mark";
+import { AssistantFace } from "~/components/core/assistant-face";
 import { showTrpcErrorToast } from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
 import {
@@ -102,13 +102,13 @@ export function VoiceScreen({ onClose }: VoiceScreenProps) {
           onClick={handleTap}
           className="focus-visible:ring-ring rounded-panel mx-auto flex min-h-0 w-full max-w-[34rem] flex-1 flex-col items-center justify-center outline-none focus-visible:ring-2"
         >
-          <AgentMark
-            size={96}
-            working={phase === "thinking"}
+          <AssistantFace
+            size={128}
+            isWorking={phase === "thinking"}
             className={cn(
-              "transition-colors duration-200",
-              phase === "listening" && "text-signal",
-              phase === "paused" && "text-muted-foreground",
+              "ring-signal/0 ring-offset-background ring-4 ring-offset-4 transition-[opacity,box-shadow] duration-200",
+              phase === "listening" && "ring-signal",
+              phase === "paused" && "opacity-60",
             )}
           />
           <DialogTitle asChild aria-live="polite" className="mt-8 text-xl">
