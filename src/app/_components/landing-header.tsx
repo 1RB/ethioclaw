@@ -1,37 +1,57 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 
-/** Lies clear in the sky, and gets the page's background once the sky is gone. */
+/**
+ * The page melts away under it, without an edge. In the sky that is all. Past
+ * it there is a little of the page's colour too, so the words can be read on
+ * every section. Over a dark section the bar is dark as well.
+ */
 export function LandingHeader({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLElement>(null);
   const [isInSky, setIsInSky] = useState(true);
+  const [isOnDark, setIsOnDark] = useState(false);
 
   useEffect(() => {
-    const header = ref.current;
-    if (!header) return;
-    // The first pixels of the page. Past them, words would run under the header.
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry) setIsInSky(entry.isIntersecting);
-    });
-    const top = header.previousElementSibling;
-    if (top) observer.observe(top);
+    const hero = document.getElementById("message");
+    // Only what lies at the top of the window counts
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting } of entries) {
+          if (target === hero) setIsInSky(isIntersecting);
+          else setIsOnDark(isIntersecting);
+        }
+      },
+      { rootMargin: "-4% 0px -95% 0px" },
+    );
+    if (hero) observer.observe(hero);
+    const darkSection = document.querySelector("main > .dark");
+    if (darkSection) observer.observe(darkSection);
     return () => observer.disconnect();
   }, []);
 
   return (
-    <>
-      <span aria-hidden className="absolute top-0 h-6 w-px" />
-      <header
-        ref={ref}
-        className={cn(
-          "sticky top-0 z-50 transition-colors duration-200 [@media(scripting:none)]:static",
-          !isInSky && "bg-background",
-        )}
+    <header
+      className={cn(
+        "text-foreground sticky top-0 z-50 [@media(scripting:none)]:static",
+        isOnDark && "dark",
+      )}
+    >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-28"
       >
-        {children}
-      </header>
-    </>
+        <div className="top-blur [--blur:3px] [--from:60%] [--to:100%]" />
+        <div className="top-blur [--blur:8px] [--from:45%] [--to:85%]" />
+        <div className="top-blur [--blur:18px] [--from:30%] [--to:70%]" />
+        <div
+          className={cn(
+            "from-background/80 via-background/65 absolute inset-0 bg-linear-to-b via-50% to-transparent transition-opacity duration-300",
+            isInSky && "opacity-0",
+          )}
+        />
+      </div>
+      <div className="relative">{children}</div>
+    </header>
   );
 }
