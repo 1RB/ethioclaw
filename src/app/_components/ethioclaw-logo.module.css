@@ -1,0 +1,50 @@
+/*
+ * An eye that is half closed at rest, and then exactly ETHIOCLAW_MARK. Under a
+ * pointer the lid lifts and it looks at the pointer, see ethioclaw-brand.tsx.
+ */
+.logo {
+  overflow: visible;
+}
+
+.eye,
+.lid,
+.pupil {
+  transition: transform 420ms var(--spring-ui, ease-out);
+}
+
+/* The upper half, folded away along the edge of the lid */
+.lid {
+  transform: scaleY(0);
+  transform-origin: 50px 25px;
+}
+
+.eye {
+  transform-origin: 50px 51px;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :global(.group\/brand):hover .eye {
+    transform: translateY(15px);
+  }
+
+  :global(.group\/brand):hover .lid {
+    transform: none;
+  }
+
+  :global(.group\/brand):hover .pupil {
+    transform: translate(
+      calc(-8.5px + var(--look-x, 0) * 15px),
+      calc(6px + var(--look-y, 0) * 11px)
+    );
+    transition-duration: 180ms;
+    transition-timing-function: ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eye,
+  .lid,
+  .pupil {
+    transition: none;
+  }
+}
