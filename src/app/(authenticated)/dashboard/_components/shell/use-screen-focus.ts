@@ -30,13 +30,18 @@ export function useScreenFocus({
   paneRef,
 }: ScreenFocusOptions): void {
   const linkRef = useRef<HTMLElement | null>(null);
-  const lastRef = useRef({ depth, isOpen });
+  const lastRef = useRef({ depth, isOpen, isWindow });
 
   useLayoutEffect(() => {
     const last = lastRef.current;
-    lastRef.current = { depth, isOpen };
+    lastRef.current = { depth, isOpen, isWindow };
     // AppShell takes the focus along as the first one opens, and back
-    if (isOpen !== last.isOpen || isWindow) return;
+    if (isOpen !== last.isOpen) return;
+    if (isWindow) {
+      // It opened in place of Today, whose button is under it now
+      if (isOpen && !last.isWindow) focus(paneRef.current);
+      return;
+    }
 
     const active = document.activeElement;
     const isInside = sideRef.current?.contains(active) ?? false;

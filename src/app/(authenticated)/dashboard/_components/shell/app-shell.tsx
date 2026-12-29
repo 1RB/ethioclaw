@@ -98,12 +98,27 @@ export function AppShell({
   const [shownDoor, setShownDoor] = useState(door);
   const [openedBefore, setOpenedBefore] = useState<DoorPath[]>([]);
   if (door && door !== shownDoor) setShownDoor(door);
+  // Search has the pane then, and fades away as that
+  if (!door && isSearching && shownDoor) setShownDoor(null);
   if (door && !openedBefore.includes(door)) {
     setOpenedBefore([...openedBefore, door]);
   }
 
   const isWindow = shownDoor === SETTINGS_PATH && !isSearching;
   const isWindowOpen = isWindow && isOpen;
+  // Until a page is picked, also while the window fades
+  const hasDefaultPage =
+    isWindow &&
+    (path === SETTINGS_PATH ||
+      pathname === SETTINGS_PATH ||
+      (depth === 0 && from === 1 && isMoving));
+
+  // It can also be reached by a link or the browser's own buttons
+  useEffect(() => {
+    if (door === SETTINGS_PATH) {
+      useComposerUi.setState({ isSearchOpen: false });
+    }
+  }, [door]);
 
   useEffect(() => {
     router.prefetch(THREAD_PATH);
@@ -179,7 +194,7 @@ export function AppShell({
   const openPage = useCallback(
     (page: string) => {
       useComposerUi.setState({ isSearchOpen: false });
-      if (isWide && door === SETTINGS_PATH) switchPage(page);
+      if (isWide && door) switchPage(page);
       else router.push(page);
     },
     [door, isWide, router, switchPage],
@@ -292,7 +307,7 @@ export function AppShell({
               <Today assistantName={assistantName} dailyCheck={dailyCheck} />,
             )}
             {renderDoor(SETTINGS_PATH, <SettingsDoor />)}
-            {isWindow && pathname === SETTINGS_PATH && (
+            {hasDefaultPage && (
               <div
                 className={cn("absolute inset-0 max-lg:hidden", BESIDE_LIST)}
               >

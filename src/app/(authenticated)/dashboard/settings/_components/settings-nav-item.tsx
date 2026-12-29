@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { cn } from "~/lib/utils";
+import { SETTINGS_PATH } from "../../_components/shell/screens";
 import { useShell } from "../../_components/shell/shell-context";
 import type { SettingsPageInfo } from "./settings-pages";
 
@@ -24,7 +25,8 @@ export function SettingsNavItem({
   return (
     <Link
       href={path}
-      prefetch
+      // Those with a loading state of their own don't need all of it ahead
+      prefetch={path.startsWith(SETTINGS_PATH) || undefined}
       aria-current={isCurrent ? "page" : undefined}
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -33,7 +35,7 @@ export function SettingsNavItem({
       }}
       className={cn(
         "text-row focus-visible:ring-ring active:bg-accent flex min-h-13 items-center gap-3 px-4 transition-colors duration-100 outline-none focus-visible:ring-2 focus-visible:ring-inset",
-        "lg:hover:bg-foreground/6 lg:min-h-10 lg:rounded-lg lg:px-2.5",
+        "lg:hover:bg-foreground/6 lg:min-h-11 lg:rounded-lg lg:px-2.5 lg:pointer-fine:min-h-10",
         isCurrent && "lg:bg-foreground/9 lg:font-medium",
       )}
     >

@@ -5,7 +5,7 @@ import type { CatCue } from "./cat/cat-act";
 
 /** The shapes that float over the messages. */
 export const HEADER_CAPSULE =
-  "glass pointer-events-auto flex h-12 min-w-0 max-w-full items-center gap-2 rounded-full py-1 pr-4 pl-1 text-left md:gap-2.5 md:pr-5";
+  "glass pointer-events-auto flex h-12 min-w-0 max-w-full items-center gap-2 rounded-full py-1 pr-4 pl-1 text-left max-[22.5rem]:gap-1.5 max-[22.5rem]:pr-2.5 md:gap-2.5 md:pr-5";
 const ACTIONS =
   "glass pointer-events-auto flex h-12 shrink-0 items-center rounded-full px-0.5 empty:hidden";
 

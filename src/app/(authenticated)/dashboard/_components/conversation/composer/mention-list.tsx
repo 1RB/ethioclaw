@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
+import { useShell } from "../../shell/shell-context";
 import type { useCrewMentions } from "./use-crew-mentions";
 
 interface MentionListProps {
@@ -10,6 +10,7 @@ interface MentionListProps {
 }
 
 export function MentionList({ id, mentions }: MentionListProps) {
+  const { openPage } = useShell();
   const { matches, activeIndex, isLoading, error, hasCrew, pick } = mentions;
 
   return (
@@ -26,13 +27,14 @@ export function MentionList({ id, mentions }: MentionListProps) {
         </p>
       )}
       {!isLoading && !error && !hasCrew && (
-        <Link
-          href="/dashboard/crew"
-          className="hover:bg-accent focus-visible:ring-ring rounded-control flex min-h-11 items-center justify-between gap-3 px-3 outline-none focus-visible:ring-2"
+        <button
+          type="button"
+          onClick={() => openPage("/dashboard/crew")}
+          className="hover:bg-accent focus-visible:ring-ring rounded-control flex min-h-11 w-full items-center justify-between gap-3 px-3 text-left outline-none focus-visible:ring-2"
         >
           You have no crew yet. Add someone to hand work to.
           <ArrowRight className="size-4 shrink-0" />
-        </Link>
+        </button>
       )}
       {matches.length > 0 && (
         <ul id={id} role="listbox" aria-label="Crew">

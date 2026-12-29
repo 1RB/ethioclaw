@@ -1,6 +1,6 @@
 "use client";
 
-import { AudioLines, Search, Settings } from "lucide-react";
+import { AudioLines, CalendarDays, Search, Settings } from "lucide-react";
 import {
   ChatHeader,
   ChatIdentity,
@@ -62,7 +62,8 @@ export function Header({ assistantName }: { assistantName: string }) {
             onClick={() => toggle(TODAY_PATH)}
             className={cn(BUTTON, "text-row h-11 gap-1.5 px-3 md:px-4")}
           >
-            Today
+            <CalendarDays aria-hidden className="min-[22.5rem]:hidden" />
+            <span className="max-[22.5rem]:sr-only">Today</span>
             {waiting > 0 && (
               <span className="bg-signal text-signal-foreground text-label flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 tabular-nums">
                 <span aria-hidden>{waiting}</span>

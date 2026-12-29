@@ -26,7 +26,7 @@ export function AppearanceSettings() {
       {THEMES.map(({ value, label }) => (
         <Label
           key={value}
-          className="press raised rounded-panel has-data-[state=checked]:outline-primary flex cursor-pointer flex-col items-stretch gap-0 p-2 outline-2 -outline-offset-2 outline-transparent [--press-scale:0.98]"
+          className="press raised rounded-panel has-data-[state=checked]:outline-primary flex cursor-pointer flex-col items-stretch gap-0 p-2 [--press-scale:0.98] has-data-[state=checked]:outline-2 has-data-[state=checked]:-outline-offset-2"
         >
           <ThemePicture theme={value} />
           <span className="text-row flex min-h-9 items-center gap-2 px-1 pt-1 leading-normal">

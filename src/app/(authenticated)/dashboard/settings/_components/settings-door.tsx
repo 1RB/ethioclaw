@@ -6,6 +6,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { PageFrame } from "../../_components/shell/page-frame";
 import { SettingsNav } from "./settings-nav";
 import { useSettingsSync } from "./use-settings-sync";
+import { useTelegramLinkWatch } from "./use-telegram-link-watch";
 
 /**
  * The second door: the list of everything that can be set. On phones it is a
@@ -13,6 +14,7 @@ import { useSettingsSync } from "./use-settings-sync";
  */
 export function SettingsDoor() {
   useSettingsSync();
+  useTelegramLinkWatch();
 
   return (
     <PageFrame isDoor title="Settings">

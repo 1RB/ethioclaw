@@ -1,15 +1,15 @@
 "use client";
 
-import { trpc } from "~/clients/trpc";
-import { useRemovedIds } from "../../_components/undo/use-removed-ids";
+import type { RouterOutputs } from "~/clients/trpc";
 import { SavedLoginRow } from "./saved-login-row";
 import { SettingsSection } from "./settings-section";
 
+interface SavedLoginsSettingsProps {
+  logins: RouterOutputs["assistant"]["listSavedLogins"];
+}
+
 /** Only there once a login was saved, which happens on a card in the thread. */
-export function SavedLoginsSettings() {
-  const { data } = trpc.assistant.listSavedLogins.useQuery();
-  const removedIds = useRemovedIds(({ ids }) => ids);
-  const logins = data?.filter(({ id }) => !removedIds.has(id)) ?? [];
+export function SavedLoginsSettings({ logins }: SavedLoginsSettingsProps) {
   if (logins.length === 0) return null;
 
   return (

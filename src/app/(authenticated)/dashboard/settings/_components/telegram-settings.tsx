@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import { trpc } from "~/clients/trpc";
 import { AlertDialog } from "~/components/core/confirm-dialog";
 import {
@@ -17,14 +16,6 @@ export function TelegramSettings() {
   const utils = trpc.useUtils();
   const { isLinked, link, isExpired, isCreating, createLink, reset } =
     useTelegramLink();
-  const token = link?.token ?? null;
-
-  useEffect(() => {
-    if (isLinked && token) {
-      showSuccessToast("Telegram is connected");
-      reset();
-    }
-  }, [isLinked, token, reset]);
 
   const unlinkTelegram = trpc.trustclaw.unlinkTelegram.useMutation({
     onError: trpcToastOnError,

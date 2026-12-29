@@ -1,20 +1,19 @@
 "use client";
 
-import { trpc } from "~/clients/trpc";
+import { trpc, type RouterOutputs } from "~/clients/trpc";
 import { Button } from "~/components/ui/button";
 import { useRemovedIds } from "../../_components/undo/use-removed-ids";
 import { SettingsSection } from "./settings-section";
-import { EVERY_SITE, getSiteId, signOutOfSite } from "./sign-out-of-site";
+import { getSiteId, signOutOfSite } from "./sign-out-of-site";
 import { SignedInSiteRow } from "./signed-in-site-row";
 
+interface SignedInSitesProps {
+  sites: RouterOutputs["browser"]["listSites"];
+}
+
 /** Only there once the assistant's browser signed in somewhere. */
-export function SignedInSites() {
+export function SignedInSites({ sites }: SignedInSitesProps) {
   const utils = trpc.useUtils();
-  const { data } = trpc.browser.listSites.useQuery();
-  const removedIds = useRemovedIds(({ ids }) => ids);
-  const sites = removedIds.has(EVERY_SITE)
-    ? []
-    : (data?.filter(({ site }) => !removedIds.has(getSiteId(site))) ?? []);
   if (sites.length === 0) return null;
 
   const handleSignOut = (site: string | null) =>
