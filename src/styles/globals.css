@@ -162,22 +162,10 @@
   --air-edge: rgb(255 255 255 / 0.9);
   --air-shadow: rgb(38 56 104 / 0.2);
   --air-bubble: #ffffff;
-  --sky-bubble: rgb(255 255 255 / 0.86);
-  --air-bubble-me: #0d0e10;
   --window-base: #f5f7fb;
   --window-card: #ffffff;
-  --window-ring: #2563eb;
-  --window-signal: #1d4ed8;
-  --window-destructive: #c8281e;
   --window-ink: #5a5f69;
   --window-scrim: rgb(24 32 66 / 0.36);
-  --sky-ink: #3b4354;
-  --sky-signal: #14348f;
-  --sky-destructive: #83130c;
-  --sky-1: #8ec0f6;
-  --sky-2: #b6d6fa;
-  --sky-3: #dcebfd;
-  --sky-4: #f8f1ea;
 
   --size-row: 0.9375rem;
   --leading-row: 1.25rem;
@@ -245,46 +233,10 @@
   --air-edge: rgb(255 255 255 / 0.06);
   --air-shadow: rgb(0 0 0 / 0.6);
   --air-bubble: #1e222b;
-  --sky-bubble: rgb(15 19 30 / 0.66);
-  --air-bubble-me: rgb(66 80 128 / 0.88);
   --window-base: #11141b;
   --window-card: #1b1f28;
-  --window-ring: #6b9bff;
-  --window-signal: #6b9bff;
-  --window-destructive: #f2766c;
   --window-ink: #9a9ea6;
   --window-scrim: rgb(4 6 14 / 0.56);
-  --sky-ink: rgb(255 255 255 / 0.76);
-  --sky-signal: #d3e1ff;
-  --sky-destructive: #ffd9d5;
-  --sky-1: #0f2747;
-  --sky-2: #1b406b;
-  --sky-3: #2f587f;
-  --sky-4: #3d6283;
-}
-
-@property --sky-1 {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: transparent;
-}
-
-@property --sky-2 {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: transparent;
-}
-
-@property --sky-3 {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: transparent;
-}
-
-@property --sky-4 {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: transparent;
 }
 
 @property --sky-high {
@@ -300,55 +252,31 @@
 }
 
 [data-sky="dawn"] {
-  --sky-1: #a5c3f3;
-  --sky-2: #d3d5f3;
-  --sky-3: #f8dfd6;
-  --sky-4: #ffe7c9;
   --sky-high: #ffe6d3;
   --sky-low: #dfeaff;
 }
 
 [data-sky="dusk"] {
-  --sky-1: #9db2ec;
-  --sky-2: #c5bdee;
-  --sky-3: #efc9d6;
-  --sky-4: #ffd8ba;
   --sky-high: #e2defc;
   --sky-low: #ffe0dc;
 }
 
 [data-sky="night"] {
-  --sky-1: #a3afe2;
-  --sky-2: #bfc5ec;
-  --sky-3: #d6d6f1;
-  --sky-4: #e8e1f0;
   --sky-high: #dadff5;
   --sky-low: #e4e3f6;
 }
 
 .dark [data-sky="dawn"] {
-  --sky-1: #172243;
-  --sky-2: #353a66;
-  --sky-3: #65496b;
-  --sky-4: #7f4d56;
   --sky-high: #33241f;
   --sky-low: #14233d;
 }
 
 .dark [data-sky="dusk"] {
-  --sky-1: #1a2b53;
-  --sky-2: #34407a;
-  --sky-3: #5b4a83;
-  --sky-4: #874b5c;
   --sky-high: #241f42;
   --sky-low: #35201f;
 }
 
 .dark [data-sky="night"] {
-  --sky-1: #070b19;
-  --sky-2: #0e1733;
-  --sky-3: #1a2348;
-  --sky-4: #2c2d57;
   --sky-high: #161b33;
   --sky-low: #171a2b;
 }
@@ -576,29 +504,19 @@
   }
 }
 
-/* Wide screens: the sky the thread floats in, from the top of the window down to
-   its horizon. `data-sky` says what time of day it is there. */
+/* Wide screens: the light the thread and the panels float in. `data-sky` says
+   what time of day it is there. */
 @utility sky {
   @media (min-width: 64rem) {
     --background: var(--sky-base);
     --muted: color-mix(in oklab, var(--foreground) 6%, transparent);
-    --muted-foreground: var(--sky-ink);
-    --air-bubble: var(--sky-bubble);
-    --ring: var(--foreground);
-    --signal: var(--sky-signal);
-    --destructive: var(--sky-destructive);
-    background-image: linear-gradient(
-      in oklab,
-      var(--sky-1),
-      var(--sky-2) 36%,
-      var(--sky-3) 70%,
-      var(--sky-4)
-    );
+    background-color: var(--sky-base);
+    background-image:
+      radial-gradient(60rem 44rem at 8% -8%, var(--sky-high), transparent 72%),
+      radial-gradient(56rem 46rem at 96% 104%, var(--sky-low), transparent 72%);
     transition:
-      --sky-1 1.6s var(--ease-out),
-      --sky-2 1.6s var(--ease-out),
-      --sky-3 1.6s var(--ease-out),
-      --sky-4 1.6s var(--ease-out);
+      --sky-high 1.6s var(--ease-out),
+      --sky-low 1.6s var(--ease-out);
   }
 }
 
@@ -606,13 +524,13 @@
 @utility theme-picture-light {
   --air-bubble: #ffffff;
   --bubble-me: #0d0e10;
-  background-image: linear-gradient(in oklab, #8ec0f6, #dcebfd 70%, #f8f1ea);
+  background-image: linear-gradient(160deg, #ddebff, #f5f7fb 60%);
 }
 
 @utility theme-picture-dark {
-  --air-bubble: #121726;
-  --bubble-me: #5a6aa0;
-  background-image: linear-gradient(in oklab, #1a2b53, #5b4a83 70%, #9a5862);
+  --air-bubble: #262b36;
+  --bubble-me: #4b4f58;
+  background-image: linear-gradient(160deg, #1b2a48, #0b0d12 60%);
 }
 
 /* Settings on wide screens. It is solid, so that a form is easy to read. */
@@ -626,9 +544,6 @@
     box-shadow:
       inset 0 0 0 1px var(--air-edge),
       0 2rem 5rem -1rem rgb(0 0 0 / 0.4);
-    --ring: var(--window-ring);
-    --signal: var(--window-signal);
-    --destructive: var(--window-destructive);
     @media (forced-colors: active) {
       border: 1px solid CanvasText;
     }

@@ -351,7 +351,7 @@ export function AppShell({
             ref={mainRef}
             inert={isThreadCovered}
             className={cn(
-              "absolute inset-0 outline-none lg:[--bubble-me:var(--air-bubble-me)] lg:[--bubble-them:var(--air-bubble)]",
+              "absolute inset-0 outline-none lg:[--bubble-them:var(--air-bubble)]",
               hasPane && "lg:right-(--pane)",
               isMoving && RISE,
               isOpen && "max-lg:scale-[0.97] max-lg:opacity-0",

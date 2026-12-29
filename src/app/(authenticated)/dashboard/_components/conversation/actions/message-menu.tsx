@@ -147,7 +147,7 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
       });
       // It is out of the thread, which has colors of its own on wide screens
       const colors = getComputedStyle(live);
-      for (const name of ["--bubble-them", "--bubble-me", "--background"]) {
+      for (const name of ["--bubble-them", "--background"]) {
         for (const part of [lifted, overlay]) {
           part.style.setProperty(name, colors.getPropertyValue(name));
         }
