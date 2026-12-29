@@ -3,7 +3,7 @@
 import { trpc } from "~/clients/trpc";
 import { Button } from "~/components/ui/button";
 import { useRemovedIds } from "../../_components/undo/use-removed-ids";
-import { SettingsRow } from "./settings-row";
+import { SettingsSection } from "./settings-section";
 import { EVERY_SITE, getSiteId, signOutOfSite } from "./sign-out-of-site";
 import { SignedInSiteRow } from "./signed-in-site-row";
 
@@ -26,9 +26,7 @@ export function SignedInSites() {
     });
 
   return (
-    <SettingsRow
-      id="sites"
-      value={String(sites.length)}
+    <SettingsSection
       title="Signed-in sites"
       description="Your assistant's own browser stays signed in to these, so it doesn't have to ask each time."
     >
@@ -51,6 +49,6 @@ export function SignedInSites() {
           Sign out everywhere
         </Button>
       )}
-    </SettingsRow>
+    </SettingsSection>
   );
 }

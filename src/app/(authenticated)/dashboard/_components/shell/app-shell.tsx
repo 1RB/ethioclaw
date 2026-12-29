@@ -8,10 +8,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useMediaQuery } from "~/components/core/use-media-query";
 import { cn } from "~/lib/utils";
 import { SettingsDoor } from "../../settings/_components/settings-door";
+import { DEFAULT_SECTION } from "../../settings/_components/settings-pages";
+import { SettingsSectionPage } from "../../settings/_components/settings-section-page";
 import { SearchSide } from "../conversation/search/search-side";
 import { useComposerUi } from "../conversation/store/use-composer-ui";
 import { glide } from "../conversation/thread/glide";
@@ -47,8 +49,14 @@ const SINK =
 /** A page behind it comes from the side. */
 const SLIDE =
   "max-lg:transition-[translate] max-lg:duration-[350ms] max-lg:ease-spring-ui max-lg:will-change-[translate] motion-reduce:transition-none";
-const PANE =
-  "max-lg:contents lg:absolute lg:inset-y-0 lg:left-0 lg:w-(--pane) lg:transition-[opacity,translate] lg:duration-200 lg:ease-out motion-reduce:lg:transition-opacity";
+const PANE = "lg:absolute lg:inset-y-0 lg:right-0 lg:w-(--pane)";
+/** Settings lies over the thread there, with its list at the side. */
+const WINDOW =
+  "settings-window lg:absolute lg:inset-0 lg:z-30 lg:m-auto lg:h-[min(46rem,100%-4rem)] lg:w-[min(62rem,100%-4rem)] lg:overflow-clip";
+const SIDE =
+  "group/side max-lg:contents lg:transition-[opacity,translate] lg:duration-200 lg:ease-out motion-reduce:lg:transition-opacity";
+const LIST = "lg:right-auto lg:w-64 lg:bg-foreground/3";
+const BESIDE_LIST = "lg:left-64";
 
 interface AppShellProps {
   conversation: React.ReactNode;
@@ -62,9 +70,10 @@ interface AppShellProps {
 
 /**
  * The thread is always mounted, and two doors lead away from it: Today and
- * Settings. On phones they cover it. From 1024px they open beside it, on the
- * same light, and the thread moves over but stays in use. Both stay mounted once
- * they were open, so going back from a page finds them as they were.
+ * Settings. On phones they cover it. From 1024px Today opens beside it, on the
+ * same light, and the thread moves over but stays in use, while Settings opens in
+ * a window over it. Both stay mounted once they were open, so going back from a
+ * page finds them as they were.
  */
 export function AppShell({
   conversation,
@@ -74,15 +83,16 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const sky = useSky();
   const stack = useScreenStack();
-  const { depth, from, isMoving, door, goBack, closeAll } = stack;
-  const { openDoor: showDoor } = stack;
+  const { path, depth, from, isMoving, door, goBack, closeAll } = stack;
+  const { openDoor: showDoor, switchPage } = stack;
   const isWide = useMediaQuery("(min-width: 64rem)");
   const isSearching = useComposerUi((state) => state.isSearchOpen) && isWide;
   const isOpen = depth > 0;
-  const isThreadCovered = isOpen && !isWide;
-  const hasPane = isOpen || isSearching;
+  const isThreadCovered = isOpen && (!isWide || door === SETTINGS_PATH);
+  const hasPane = door === TODAY_PATH || isSearching;
 
   // The last one stays until it has faded
   const [shownDoor, setShownDoor] = useState(door);
@@ -91,6 +101,9 @@ export function AppShell({
   if (door && !openedBefore.includes(door)) {
     setOpenedBefore([...openedBefore, door]);
   }
+
+  const isWindow = shownDoor === SETTINGS_PATH && !isSearching;
+  const isWindowOpen = isWindow && isOpen;
 
   useEffect(() => {
     router.prefetch(THREAD_PATH);
@@ -101,7 +114,13 @@ export function AppShell({
   const paneRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const sideRef = useRef<HTMLDivElement>(null);
-  useScreenFocus({ depth, isOpen, sideRef, paneRef });
+  useScreenFocus({
+    depth,
+    isOpen,
+    isWindow: isWide && isWindow,
+    sideRef,
+    paneRef,
+  });
 
   // The thread is in its new place at once, and only the way there is drawn
   const hadPaneRef = useRef(hasPane);
@@ -110,7 +129,9 @@ export function AppShell({
     if (hadPaneRef.current === hasPane) return;
     hadPaneRef.current = hasPane;
     if (!isWide || !main || !side) return;
-    glide(main, ((hasPane ? -1 : 1) * side.offsetWidth) / 2, "x");
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const pane = parseFloat(getComputedStyle(side).getPropertyValue("--pane"));
+    glide(main, ((hasPane ? 1 : -1) * pane * rem) / 2, "x");
   }, [hasPane, isWide]);
 
   const returnFocusRef = useRef<Element | null>(null);
@@ -155,32 +176,49 @@ export function AppShell({
     [showDoor],
   );
 
+  const openPage = useCallback(
+    (page: string) => {
+      useComposerUi.setState({ isSearchOpen: false });
+      if (isWide && door === SETTINGS_PATH) switchPage(page);
+      else router.push(page);
+    },
+    [door, isWide, router, switchPage],
+  );
+
   // An address can lead to a row, such as an old link to a panel
   useEffect(() => {
     const rowId = window.location.hash.slice(1);
     if (rowId) useOpenRow.getState().show(rowId);
   }, []);
 
-  const openedDoor = depth === 1 ? door : null;
+  // In the window the list stays beside its pages
+  const openedDoor =
+    depth === 1 || (isWide && door === SETTINGS_PATH) ? door : null;
   useTodaySync(openedDoor === TODAY_PATH);
 
   const shell = useMemo<Shell>(
     () => ({
       isThreadCovered,
       openedDoor: isSearching ? null : openedDoor,
+      path,
+      accountLabel,
       dailyCheck,
       openDoor,
+      openPage,
       goBack,
       closeAll,
     }),
     [
+      accountLabel,
       closeAll,
       dailyCheck,
       goBack,
       isSearching,
       isThreadCovered,
       openDoor,
+      openPage,
       openedDoor,
+      path,
     ],
   );
 
@@ -189,13 +227,15 @@ export function AppShell({
     const isLast = shownDoor === path;
     // A page is still on its way over it
     const isUnder = isLast && depth === 2 && from === 1 && isMoving;
-    const isFading = isLast && depth === 0 && from === 1;
+    const isFading =
+      isLast && depth === 0 && (from === 1 || path === SETTINGS_PATH);
     return (
       <div
-        ref={isShown ? paneRef : undefined}
+        ref={isShown && depth < 2 ? paneRef : undefined}
         tabIndex={-1}
         className={cn(
           LAYER,
+          path === SETTINGS_PATH && LIST,
           isMoving && depth < 2 && from < 2 && cn(RISE, !isShown && SINK),
           !isShown &&
             !isUnder &&
@@ -215,13 +255,31 @@ export function AppShell({
           data-sky={sky}
           className="sky relative h-full overflow-clip lg:[--pane:23rem] xl:[--pane:26rem] min-[90rem]:[--pane:30rem]"
         >
-          <MarginNotes isHidden={hasPane} dailyCheck={dailyCheck} />
+          <MarginNotes
+            isHidden={hasPane}
+            isCovered={isThreadCovered}
+            dailyCheck={dailyCheck}
+          />
+          <div
+            aria-hidden
+            onClick={closeAll}
+            className={cn(
+              "absolute inset-0 z-25 bg-(--window-scrim) transition-[opacity,visibility] duration-200 max-lg:hidden",
+              !isWindowOpen && "invisible opacity-0",
+            )}
+          />
           <div
             ref={sideRef}
+            role={isWindow && isWide ? "dialog" : undefined}
+            aria-modal={isWindow && isWide ? true : undefined}
+            aria-label={isWindow && isWide ? "Settings" : undefined}
+            data-window={isWindow || undefined}
             className={cn(
-              PANE,
+              SIDE,
+              isWindow ? WINDOW : PANE,
               !hasPane &&
-                "lg:pointer-events-none lg:invisible lg:-translate-x-3 lg:opacity-0 lg:transition-[opacity,translate,visibility] motion-reduce:lg:transition-[opacity,visibility]",
+                !isWindowOpen &&
+                "lg:pointer-events-none lg:invisible lg:translate-y-2 lg:opacity-0 lg:transition-[opacity,translate,visibility] motion-reduce:lg:transition-[opacity,visibility]",
             )}
           >
             {isSearching && (
@@ -233,18 +291,20 @@ export function AppShell({
               TODAY_PATH,
               <Today assistantName={assistantName} dailyCheck={dailyCheck} />,
             )}
-            {renderDoor(
-              SETTINGS_PATH,
-              <SettingsDoor
-                assistantName={assistantName}
-                accountLabel={accountLabel}
-              />,
+            {renderDoor(SETTINGS_PATH, <SettingsDoor />)}
+            {isWindow && pathname === SETTINGS_PATH && (
+              <div
+                className={cn("absolute inset-0 max-lg:hidden", BESIDE_LIST)}
+              >
+                <SettingsSectionPage section={DEFAULT_SECTION} />
+              </div>
             )}
             <div
               ref={depth === 2 ? paneRef : undefined}
               tabIndex={-1}
               className={cn(
                 LAYER,
+                isWindow && BESIDE_LIST,
                 "z-10 max-lg:z-40",
                 isSearching && "lg:invisible",
                 isMoving &&
@@ -276,8 +336,8 @@ export function AppShell({
             ref={mainRef}
             inert={isThreadCovered}
             className={cn(
-              "absolute inset-0 outline-none lg:[--bubble-them:var(--air-bubble)]",
-              hasPane && "lg:left-(--pane)",
+              "absolute inset-0 outline-none lg:[--bubble-me:var(--air-bubble-me)] lg:[--bubble-them:var(--air-bubble)]",
+              hasPane && "lg:right-(--pane)",
               isMoving && RISE,
               isOpen && "max-lg:scale-[0.97] max-lg:opacity-0",
               isOpen && !isMoving && "max-lg:invisible",

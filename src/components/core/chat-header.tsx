@@ -5,7 +5,7 @@ import type { CatCue } from "./cat/cat-act";
 
 /** The shapes that float over the messages. */
 export const HEADER_CAPSULE =
-  "glass pointer-events-auto flex h-12 min-w-0 max-w-full items-center gap-2.5 rounded-full py-1 pr-5 pl-1 text-left";
+  "glass pointer-events-auto flex h-12 min-w-0 max-w-full items-center gap-2 rounded-full py-1 pr-4 pl-1 text-left md:gap-2.5 md:pr-5";
 const ACTIONS =
   "glass pointer-events-auto flex h-12 shrink-0 items-center rounded-full px-0.5 empty:hidden";
 
@@ -28,7 +28,7 @@ export function ChatHeader({ actions, className, children }: ChatHeaderProps) {
         className,
       )}
     >
-      <div className="mx-auto flex h-15 w-full max-w-[46rem] items-center justify-between gap-2 px-2 md:px-4">
+      <div className="mx-auto flex h-15 w-full max-w-[46rem] items-center justify-between gap-2 px-2 md:px-4 lg:max-w-none lg:px-5">
         {children}
         {actions && <div className={ACTIONS}>{actions}</div>}
       </div>

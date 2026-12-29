@@ -1,6 +1,6 @@
 "use client";
 
-import { AudioLines, ChevronDown, Search } from "lucide-react";
+import { AudioLines, Search, Settings } from "lucide-react";
 import {
   ChatHeader,
   ChatIdentity,
@@ -21,8 +21,8 @@ import { useSpeechSupport } from "./voice/use-speech-support";
 const BUTTON = "rounded-full";
 
 /**
- * The two doors float over the thread: a tap on the name opens the assistant
- * itself, and Today says how much waits there. Search is at the end.
+ * Who it is at the start, and at the end what leads away from the thread: Today,
+ * which says how much waits there, Talk, Search and Settings.
  */
 export function Header({ assistantName }: { assistantName: string }) {
   const { openDoor, openedDoor, closeAll } = useShell();
@@ -60,7 +60,7 @@ export function Header({ assistantName }: { assistantName: string }) {
             variant="ghost"
             aria-expanded={openedDoor === TODAY_PATH}
             onClick={() => toggle(TODAY_PATH)}
-            className={cn(BUTTON, "text-row h-11 gap-1.5 px-4")}
+            className={cn(BUTTON, "text-row h-11 gap-1.5 px-3 md:px-4")}
           >
             Today
             {waiting > 0 && (
@@ -94,6 +94,17 @@ export function Header({ assistantName }: { assistantName: string }) {
           >
             <Search />
           </Button>
+          <Button
+            variant="ghost"
+            size="icon-touch"
+            aria-label="Settings"
+            title="Settings"
+            aria-expanded={openedDoor === SETTINGS_PATH}
+            onClick={() => toggle(SETTINGS_PATH)}
+            className={BUTTON}
+          >
+            <Settings />
+          </Button>
         </>
       }
     >
@@ -114,10 +125,6 @@ export function Header({ assistantName }: { assistantName: string }) {
           cue={cue}
         />
         <span className="sr-only">, settings</span>
-        <ChevronDown
-          aria-hidden
-          className="text-muted-foreground -mr-1.5 size-4 shrink-0"
-        />
       </button>
     </ChatHeader>
   );

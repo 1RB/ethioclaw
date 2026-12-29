@@ -23,6 +23,8 @@ interface Note {
 interface MarginNotesProps {
   /** Something stands in their place. */
   isHidden: boolean;
+  /** Settings lies over the whole screen. */
+  isCovered: boolean;
   /** See `getDailyCheck`. */
   dailyCheck: string | null;
 }
@@ -32,7 +34,11 @@ interface MarginNotesProps {
  * quiet, and up to three things that are true now. Each one opens Today at its
  * row.
  */
-export function MarginNotes({ isHidden, dailyCheck }: MarginNotesProps) {
+export function MarginNotes({
+  isHidden,
+  isCovered,
+  dailyCheck,
+}: MarginNotesProps) {
   const { openDoor } = useShell();
   const isHydrated = useHydrated();
   const now = useClock(moment().valueOf());
@@ -91,6 +97,7 @@ export function MarginNotes({ isHidden, dailyCheck }: MarginNotesProps) {
   return (
     <aside
       aria-label="Today at a glance"
+      inert={isCovered}
       className={cn(
         "pointer-events-none absolute inset-y-0 left-0 z-10 hidden w-[calc(50%-23rem)] grid-rows-[1fr_auto_1fr] justify-items-start pl-5 transition-[opacity,visibility] duration-200 xl:grid min-[90rem]:pl-13",
         isHidden && "invisible opacity-0",

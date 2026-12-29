@@ -88,7 +88,7 @@ export function Later({ dailyCheck, now, timezone }: LaterProps) {
 
   return (
     <div ref={ref} className="scroll-mt-4">
-      <DoorSection title="Later">
+      <DoorSection title="Scheduled">
         <ul>
           {shown.map((task) => (
             <li key={task.id}>

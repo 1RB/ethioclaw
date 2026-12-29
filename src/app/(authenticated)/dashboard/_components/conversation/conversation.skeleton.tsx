@@ -6,9 +6,9 @@ export function ConversationSkeleton() {
   return (
     <div className="flex h-full flex-col">
       <div className="h-chat-header pt-safe shrink-0">
-        <div className="mx-auto flex h-15 w-full max-w-[46rem] items-center justify-between px-2 md:px-4 lg:relative lg:top-1.5">
+        <div className="mx-auto flex h-15 w-full max-w-[46rem] items-center justify-between px-2 md:px-4 lg:relative lg:top-1.5 lg:max-w-none lg:px-5">
           <Skeleton className="h-12 w-40 rounded-full" />
-          <Skeleton className="h-12 w-23 rounded-full" />
+          <Skeleton className="h-12 w-44 rounded-full" />
         </div>
       </div>
       <div className="mx-auto flex min-h-0 w-full max-w-[46rem] flex-1 flex-col justify-end overflow-hidden px-3 pb-3 md:px-4">

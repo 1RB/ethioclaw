@@ -13,6 +13,7 @@ import {
   type WritingStyle,
 } from "~/server/api/routers/trustclaw/updateIdentity.schema";
 import { CustomStyleForm } from "./custom-style-form";
+import { SettingsSection } from "./settings-section";
 import { WRITING_STYLES } from "./writing-styles";
 
 /** Radio buttons need a text for "no style of its own". */
@@ -80,10 +81,7 @@ export function WritingStyleField({
   ];
 
   return (
-    <div>
-      <p id="writing-style" className="text-sm font-medium">
-        Writing style
-      </p>
+    <SettingsSection title="Writing style" headingId="writing-style">
       <RadioGroup
         aria-labelledby="writing-style"
         value={selected}
@@ -91,7 +89,7 @@ export function WritingStyleField({
         onValueChange={(value) =>
           void handleChange(writingStyle.nullable().catch(null).parse(value))
         }
-        className="mt-1 gap-0"
+        className="gap-0"
       >
         {options.map(({ value, label, example }) => (
           <Label
@@ -114,6 +112,6 @@ export function WritingStyleField({
           onSaved={() => setIsDescribing(false)}
         />
       )}
-    </div>
+    </SettingsSection>
   );
 }

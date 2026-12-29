@@ -6,6 +6,8 @@ import type { ScreenDepth } from "./screens";
 interface ScreenFocusOptions {
   depth: ScreenDepth;
   isOpen: boolean;
+  /** Settings on wide screens, where the list stays and keeps the focus. */
+  isWindow: boolean;
   /** Around the doors and the pages. */
   sideRef: RefObject<HTMLElement | null>;
   /** The door or the page, whichever shows. */
@@ -23,6 +25,7 @@ const focus = (element: HTMLElement | null) =>
 export function useScreenFocus({
   depth,
   isOpen,
+  isWindow,
   sideRef,
   paneRef,
 }: ScreenFocusOptions): void {
@@ -33,7 +36,7 @@ export function useScreenFocus({
     const last = lastRef.current;
     lastRef.current = { depth, isOpen };
     // AppShell takes the focus along as the first one opens, and back
-    if (isOpen !== last.isOpen) return;
+    if (isOpen !== last.isOpen || isWindow) return;
 
     const active = document.activeElement;
     const isInside = sideRef.current?.contains(active) ?? false;
@@ -49,5 +52,5 @@ export function useScreenFocus({
       focus(link?.isConnected ? link : paneRef.current);
       linkRef.current = null;
     }
-  }, [depth, isOpen, sideRef, paneRef]);
+  }, [depth, isOpen, isWindow, sideRef, paneRef]);
 }

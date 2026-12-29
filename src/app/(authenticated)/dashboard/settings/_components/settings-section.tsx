@@ -1,23 +1,37 @@
+import { useId } from "react";
+import { SettingsCard } from "./settings-card";
+
 interface SettingsSectionProps {
   title: string;
-  description: string;
+  description?: string;
+  /** For what inside is named by the title. */
+  headingId?: string;
   children: React.ReactNode;
 }
 
+/** A part of a page of Settings that has more than one. */
 export function SettingsSection({
   title,
   description,
+  headingId,
   children,
 }: SettingsSectionProps) {
+  const ownId = useId();
+  const id = headingId ?? ownId;
+
   return (
-    <section className="py-6 first:pt-0 last:pb-1">
-      <div>
-        <h2 className="text-section">{title}</h2>
-        <p className="text-muted-foreground text-detail mt-0.5 mb-3 max-w-prose">
+    <section aria-labelledby={id}>
+      <h2 id={id} className="text-section px-1">
+        {title}
+      </h2>
+      {description && (
+        <p className="text-muted-foreground text-detail mt-0.5 max-w-prose px-1">
           {description}
         </p>
+      )}
+      <div className="mt-3">
+        <SettingsCard>{children}</SettingsCard>
       </div>
-      <div className="min-w-0">{children}</div>
     </section>
   );
 }

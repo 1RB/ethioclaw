@@ -162,6 +162,8 @@ export function useScreenStack() {
 
   /** From one door to the other, or from a page, Back still leads to the thread. */
   const openDoor = useCallback((door: DoorPath) => goTo(door, false), [goTo]);
+  /** From one page of the window to another. Its list says so at once. */
+  const switchPage = useCallback((page: string) => goTo(page, false), [goTo]);
   const closeAll = useCallback(() => goTo(THREAD_PATH, false), [goTo]);
   const goBack = useCallback(
     () => goTo(getParentPath(path), true),
@@ -174,7 +176,9 @@ export function useScreenStack() {
     from,
     isMoving,
     door: getDoor(shown.path),
+    path: shown.path,
     openDoor,
+    switchPage,
     goBack,
     closeAll,
   };

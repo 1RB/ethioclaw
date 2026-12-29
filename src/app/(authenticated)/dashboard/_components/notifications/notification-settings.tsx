@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { Label } from "~/components/ui/label";
+import { Skeleton } from "~/components/ui/skeleton";
 import { Switch } from "~/components/ui/switch";
-import { SettingsRow } from "../../settings/_components/settings-row";
 import type { DevicePush } from "./read-device-push";
+import { SettingsCard } from "../../settings/_components/settings-card";
 import { useNotifications } from "./use-notifications";
 
 const HINTS: Record<DevicePush, string | null> = {
@@ -17,13 +18,18 @@ const HINTS: Record<DevicePush, string | null> = {
   unsupported: "This browser can't show notifications.",
 };
 
-/** The notifications row in Settings. Renders nothing while push is not set up on the server. */
+/** The switch for this device. */
 export function NotificationSettings() {
-  const { isAvailable, device, hasTelegram, turnOn, turnOff } =
+  const { isLoading, isAvailable, device, hasTelegram, turnOn, turnOff } =
     useNotifications();
   // Where the switch is going, until the browser and the server agree
   const [next, setNext] = useState<boolean | null>(null);
-  if (!isAvailable || device === null) return null;
+  if (isLoading) return <Skeleton className="rounded-panel h-19 w-full" />;
+  if (!isAvailable || device === null) {
+    return (
+      <p className="text-row">Notifications aren&apos;t available here yet.</p>
+    );
+  }
 
   const problem = HINTS[device];
   const hint =
@@ -38,12 +44,7 @@ export function NotificationSettings() {
   };
 
   return (
-    <SettingsRow
-      id="notifications"
-      value={device === "on" ? "On" : "Off"}
-      title="Notifications"
-      description="When a reply is ready or something needs your approval, and the app is closed."
-    >
+    <SettingsCard>
       <Label
         htmlFor="notifications"
         className="flex min-h-11 items-center justify-between gap-4 leading-normal"
@@ -62,6 +63,6 @@ export function NotificationSettings() {
           {hint}
         </p>
       )}
-    </SettingsRow>
+    </SettingsCard>
   );
 }

@@ -2,8 +2,9 @@
 
 import { useTheme } from "next-themes";
 import { useChangeTheme } from "~/components/core/use-change-theme";
-import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import { SettingsRow } from "./settings-row";
+import { Label } from "~/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
+import { ThemePicture } from "./theme-picture";
 
 const THEMES = [
   { value: "system", label: "System" },
@@ -16,28 +17,24 @@ export function AppearanceSettings() {
   const changeTheme = useChangeTheme();
 
   return (
-    <SettingsRow
-      id="appearance"
-      value={THEMES.find(({ value }) => value === theme)?.label}
-      title="Appearance"
-      description="System follows your device. This is saved on this device only."
+    <RadioGroup
+      aria-label="Appearance"
+      value={theme}
+      onValueChange={changeTheme}
+      className="grid grid-cols-3 gap-2 sm:gap-3"
     >
-      <Tabs value={theme} onValueChange={changeTheme}>
-        <TabsList
-          aria-label="Appearance"
-          className="h-12.5! w-full p-0.5! pointer-fine:h-10!"
+      {THEMES.map(({ value, label }) => (
+        <Label
+          key={value}
+          className="press raised rounded-panel has-data-[state=checked]:outline-primary flex cursor-pointer flex-col items-stretch gap-0 p-2 outline-2 -outline-offset-2 outline-transparent [--press-scale:0.98]"
         >
-          {THEMES.map(({ value, label }) => (
-            <TabsTrigger
-              key={value}
-              value={value}
-              className="px-[min(0.5rem,1vw)]"
-            >
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-    </SettingsRow>
+          <ThemePicture theme={value} />
+          <span className="text-row flex min-h-9 items-center gap-2 px-1 pt-1 leading-normal">
+            <RadioGroupItem value={value} />
+            {label}
+          </span>
+        </Label>
+      ))}
+    </RadioGroup>
   );
 }

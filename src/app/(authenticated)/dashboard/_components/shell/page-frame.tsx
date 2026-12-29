@@ -49,13 +49,24 @@ export function PageFrame({
 
   return (
     <div className="pt-safe flex h-full flex-col">
-      <div className="mx-auto flex h-13 w-full max-w-2xl shrink-0 items-center gap-1 px-1 lg:px-2.5 lg:pt-1.5">
-        {!isDoor && <BackButton />}
+      <div
+        className={cn(
+          "mx-auto flex h-13 w-full max-w-2xl shrink-0 items-center gap-1 px-1 lg:px-2.5 lg:pt-1.5",
+          "lg:group-data-window/side:h-12.5 lg:group-data-window/side:max-w-none",
+          isDoor && "lg:group-data-window/side:hidden",
+        )}
+      >
+        {!isDoor && (
+          <span className="lg:group-data-window/side:hidden">
+            <BackButton />
+          </span>
+        )}
         <p
           aria-hidden
           className={cn(
             "text-name min-w-0 flex-1 truncate transition-opacity duration-150",
             isDoor && "pl-3",
+            "lg:group-data-window/side:pl-6",
             isTitleGone ? "opacity-100" : "opacity-0",
           )}
         >
@@ -68,8 +79,21 @@ export function PageFrame({
         data-page-scroller
         className="pane-fade @container min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
-        <div className="mx-auto w-full max-w-2xl px-4 pt-2 pb-[calc(2.5rem+env(safe-area-inset-bottom))] lg:px-6">
-          <header className="mb-8">
+        <div
+          className={cn(
+            "mx-auto w-full max-w-2xl px-4 pt-2 pb-[calc(2.5rem+env(safe-area-inset-bottom))] lg:px-6",
+            isDoor
+              ? "lg:group-data-window/side:px-3 lg:group-data-window/side:pt-[3.625rem]"
+              : "lg:group-data-window/side:max-w-none lg:group-data-window/side:px-9",
+          )}
+        >
+          <header
+            className={cn(
+              "mb-7",
+              isDoor &&
+                "lg:group-data-window/side:mb-5 lg:group-data-window/side:px-2.5",
+            )}
+          >
             <div ref={titleRef}>
               {heading ?? <h1 className="text-page-title">{title}</h1>}
             </div>

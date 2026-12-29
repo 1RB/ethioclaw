@@ -3,6 +3,7 @@
 import {
   AtSign,
   AudioLines,
+  Blocks,
   Camera,
   ChevronRight,
   File,
@@ -12,11 +13,12 @@ import {
 } from "lucide-react";
 import type { RouterOutputs } from "~/clients/trpc";
 import { cn } from "~/lib/utils";
-import { SETTINGS_PATH, TODAY_PATH, type DoorPath } from "../../shell/screens";
+import { SETTINGS_PATH, TODAY_PATH } from "../../shell/screens";
 import { useShell } from "../../shell/shell-context";
 
-const DOORS = [
+const PLACES = [
   { path: TODAY_PATH, label: "Today", icon: Sunrise },
+  { path: "/dashboard/toolkits", label: "Apps", icon: Blocks },
   { path: SETTINGS_PATH, label: "Settings", icon: Settings },
 ] as const;
 
@@ -29,12 +31,13 @@ interface MoreMenuProps {
   onLeave: () => void;
 }
 
-/** What is behind the +: things to add, and the two doors within reach of a thumb. */
+/** What is behind the +: things to add, and where to go, within reach of a thumb. */
 export function MoreMenu({ pinned, canTalk, onPick, onLeave }: MoreMenuProps) {
-  const { openDoor } = useShell();
-  const open = (path: DoorPath, rowId?: string) => {
+  const { openDoor, openPage } = useShell();
+  const open = (path: (typeof PLACES)[number]["path"]) => {
     onLeave();
-    openDoor(path, rowId);
+    if (path === TODAY_PATH || path === SETTINGS_PATH) openDoor(path);
+    else openPage(path);
   };
   const tools = [
     { action: "photos", label: "Photos", icon: ImageIcon },
@@ -80,7 +83,10 @@ export function MoreMenu({ pinned, canTalk, onPick, onLeave }: MoreMenuProps) {
             <li key={id} className="shrink-0">
               <button
                 type="button"
-                onClick={() => open(TODAY_PATH, `panel-${id}`)}
+                onClick={() => {
+                  onLeave();
+                  openDoor(TODAY_PATH, `panel-${id}`);
+                }}
                 className="press border-border hover:bg-accent focus-visible:ring-ring text-row flex h-11 max-w-[min(14rem,80vw)] items-center gap-2 rounded-full border px-4 outline-none focus-visible:ring-2 focus-visible:ring-inset"
               >
                 {emoji && <span aria-hidden>{emoji}</span>}
@@ -95,7 +101,7 @@ export function MoreMenu({ pinned, canTalk, onPick, onLeave }: MoreMenuProps) {
         aria-label="More"
         className="bg-muted rounded-panel @container overflow-hidden"
       >
-        {DOORS.map(({ path, label, icon: Icon }) => (
+        {PLACES.map(({ path, label, icon: Icon }) => (
           <button
             key={path}
             type="button"
