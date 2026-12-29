@@ -21,11 +21,11 @@ export function SettingsSection({
 
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className="text-section px-1">
+      <h2 id={id} className="text-section px-4">
         {title}
       </h2>
       {description && (
-        <p className="text-muted-foreground text-detail mt-0.5 max-w-prose px-1">
+        <p className="text-muted-foreground text-detail mt-0.5 max-w-prose px-4">
           {description}
         </p>
       )}

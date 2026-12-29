@@ -83,7 +83,7 @@ export function ConnectCard({ message, toolkit }: ConnectCardProps) {
           className="relative h-12 w-full px-10 disabled:opacity-100"
           onClick={() => (status === "unknown" ? check() : connect())}
         >
-          <span className="absolute left-2 flex size-8 items-center justify-center rounded-lg bg-white">
+          <span className="rounded-control absolute left-2 flex size-8 items-center justify-center bg-white">
             {isBusy ? (
               <Spinner className="text-black" />
             ) : (

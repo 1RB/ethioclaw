@@ -66,7 +66,7 @@ export function BrowserCard({ messageId, done }: BrowserCardProps) {
       {!isHidden && (
         <article
           aria-label={site ? `Browser, ${site}` : "Browser"}
-          className="raised rounded-panel relative w-full max-w-[26rem] p-1.5 transition-opacity duration-200 starting:opacity-0"
+          className="border-border bg-card rounded-panel relative w-full max-w-[26rem] border p-1.5 transition-opacity duration-200 starting:opacity-0"
         >
           <div className="flex h-9 items-center gap-2 pr-1.5 pl-2.5">
             <Globe
@@ -141,7 +141,7 @@ export function BrowserCard({ messageId, done }: BrowserCardProps) {
                 <Button
                   variant="outline"
                   size="touch"
-                  className="flex-1 bg-transparent shadow-none"
+                  className="flex-1"
                   onClick={() => openBrowserView(messageId)}
                 >
                   Open it
@@ -172,7 +172,7 @@ export function BrowserCard({ messageId, done }: BrowserCardProps) {
                     },
                   })
                 }
-                className="press text-muted-foreground hover:text-foreground focus-visible:ring-ring text-detail relative flex w-full items-end gap-2 rounded-sm pb-0.5 text-left outline-none after:absolute after:-inset-x-1 after:-inset-y-2 focus-visible:ring-2"
+                className="press text-muted-foreground hover:text-foreground focus-visible:ring-ring text-detail rounded-control relative flex w-full items-end gap-2 pb-0.5 text-left outline-none after:absolute after:-inset-x-1 after:-inset-y-2 focus-visible:ring-2"
               >
                 <span className="min-w-0 flex-1">
                   {done.length > 0 ? (

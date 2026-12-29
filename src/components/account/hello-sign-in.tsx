@@ -26,7 +26,7 @@ export function HelloSignIn({ hello, isDisabled, onStart }: HelloSignInProps) {
         disabled={isDisabled || isOpening}
         onClick={onStart}
         className={cn(
-          "h-12 w-full gap-2.5 shadow-none",
+          "h-12 w-full gap-2.5",
           isOpening && "disabled:opacity-100",
         )}
       >
@@ -34,7 +34,7 @@ export function HelloSignIn({ hello, isDisabled, onStart }: HelloSignInProps) {
         {isOpening ? "Opening hello" : "Continue with hello"}
       </Button>
       {error && (
-        <p role="alert" className="text-destructive mt-2 text-sm">
+        <p role="alert" className="text-destructive text-row mt-2">
           {error}
         </p>
       )}

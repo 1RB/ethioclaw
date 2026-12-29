@@ -1,6 +1,7 @@
 import type { Prisma } from "~/generated/prisma/client";
 import { delegateRecord } from "../trustclaw/agent/tools/delegate.schema";
-import { describeToolUse, isSilentTool } from "./describe-tool-use";
+import { describeActivity } from "./describe-activity";
+import { isSilentTool } from "./describe-tool-use";
 import { activityToolPart } from "./getActivity.schema";
 import { getToolFailure } from "./get-tool-failure";
 
@@ -24,13 +25,13 @@ export function getActivityEntries(content: Prisma.JsonValue): ActivityEntry[] {
   return (Array.isArray(content) ? content : []).flatMap((part) => {
     const parsed = activityToolPart.safeParse(part);
     if (!parsed.success) return [];
-    const { toolCallId, toolName, input, output } = parsed.data;
+    const { toolCallId, toolName, output } = parsed.data;
     const isSkipped =
       output.status === "skipped_new_message" || output.created === false;
     if (isSilentTool(toolName) || isSkipped) return [];
     const entry: ActivityEntry = {
       id: toolCallId,
-      ...describeToolUse(toolName, input),
+      ...describeActivity(parsed.data),
       failed: getToolFailure(output) !== null,
       approvalId:
         output.status === "approval_required"

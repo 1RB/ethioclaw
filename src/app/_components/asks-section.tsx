@@ -14,48 +14,46 @@ const ASKS = [
     detail: "Read what it stored, add to it, or delete a single line.",
   },
   {
-    text: "@Scout compare these three venues",
-    title: "Crew",
+    text: "Compare three quiet hotels in Vienna",
+    title: "Research",
     detail:
-      "Specialists you set up, each with a role and instructions, under the same approval rules.",
+      "It searches the web and puts what it found side by side. You can also set up helpers for work like this.",
   },
 ] as const;
 
 export function AsksSection() {
   return (
-    <section id="asks" className="scroll-mt-16 pb-20 md:pb-32">
+    <section id="asks" className="scroll-mt-32 pb-20 md:pb-32">
       <WideContainer>
-        <DisplayHeading className="max-w-[7em]">
-          Things you can text it
-        </DisplayHeading>
-        <dl className="mt-10 space-y-10 md:mt-16 md:space-y-12">
+        <DisplayHeading>Things you can text it</DisplayHeading>
+        <dl className="mt-10 space-y-8 md:mt-14">
           {ASKS.map(({ text, title, detail }) => (
             <div
               key={title}
-              className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2.6fr)] lg:items-end lg:gap-16"
+              className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 md:items-center md:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:gap-20"
             >
-              <dt className="lg:order-last">
+              <dt>
                 <span className="sr-only">{title}: </span>
                 <BigBubble
                   from="me"
-                  className="-mr-2 max-w-[13em] py-[0.5em] text-[clamp(1.75rem,1rem+3.3vw,4.5rem)] leading-[1.12] font-medium tracking-[-0.035em] md:-mr-5"
+                  className="max-w-[min(90%,15em)] text-[clamp(1.25rem,1rem+1vw,2rem)] leading-[1.2] text-pretty"
                 >
                   {text}
                 </BigBubble>
               </dt>
-              <dd className="max-w-[24rem] text-lg leading-relaxed lg:pb-3">
+              <dd className="max-w-[26rem] text-lg leading-relaxed">
                 <span className="font-semibold">{title}</span>
                 <span className="text-muted-foreground block">{detail}</span>
               </dd>
             </div>
           ))}
         </dl>
-        <p className="mt-14 max-w-[24em] text-[clamp(1.5rem,1.1rem+1.6vw,2.75rem)] leading-[1.2] font-medium tracking-[-0.025em] text-pretty md:mt-20">
-          Type it, say it, or send it from Telegram.{" "}
-          <span className="text-muted-foreground">
-            Voice needs a browser with speech recognition. Approvals wait for
-            you in the web app.
-          </span>
+        <p className="mt-14 max-w-[24em] text-[clamp(1.5rem,1.1rem+1.6vw,2.75rem)] leading-[1.2] font-[450] tracking-[-0.03em] text-pretty md:mt-20">
+          Type it, say it, or send it from Telegram.
+        </p>
+        <p className="text-muted-foreground mt-4 max-w-[34rem] text-lg leading-relaxed">
+          Voice works in browsers that can recognise speech. Cards to approve
+          always wait in the web app.
         </p>
       </WideContainer>
     </section>

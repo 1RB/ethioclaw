@@ -1,6 +1,7 @@
-import { Search } from "lucide-react";
+import { trpc } from "~/clients/trpc";
 import { ErrorDisplay } from "~/components/core/error-display";
 import { Button } from "~/components/ui/button";
+import { getAssistantName } from "~/lib/greeting";
 import { SearchHit } from "./search-hit";
 import { SearchResultsSkeleton } from "./search-results.skeleton";
 import type { MessageSearch } from "./use-message-search";
@@ -14,18 +15,21 @@ export function SearchResults({
   search: { typed, query, canSearch, search, hits, picked },
   onPick,
 }: SearchResultsProps) {
+  const { data } = trpc.trustclaw.getInstance.useQuery();
+  const typedCount = Array.from(typed.trim()).length;
+
   if (!canSearch) {
+    // Long enough, and about to be looked for
+    if (typedCount > 1) return <SearchResultsSkeleton />;
     return (
-      <div
-        className={
-          typed.trim()
-            ? "hidden"
-            : "text-muted-foreground text-row flex flex-col items-center gap-3 px-6 py-16 text-center"
-        }
+      <p
+        role="status"
+        className="text-muted-foreground text-row px-6 py-16 text-center"
       >
-        <Search aria-hidden className="size-6" />
-        Find anything you talked about
-      </div>
+        {typedCount === 1
+          ? "Type one more letter"
+          : "Find anything you talked about"}
+      </p>
     );
   }
   if (hits.length === 0) {
@@ -56,6 +60,7 @@ export function SearchResults({
             <SearchHit
               hit={hit}
               query={query}
+              assistantName={getAssistantName(data?.onboardingState?.name)}
               isCurrent={index === picked}
               onPick={() => onPick(index)}
             />
@@ -65,7 +70,7 @@ export function SearchResults({
       {search.hasNextPage && (
         <Button
           variant="ghost"
-          size="touch"
+          size="fit"
           className="mt-1 w-full"
           disabled={search.isFetchingNextPage}
           onClick={() => void search.fetchNextPage()}

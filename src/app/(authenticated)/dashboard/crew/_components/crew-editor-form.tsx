@@ -91,6 +91,8 @@ export function CrewEditorForm({
                 <FormLabel>Name</FormLabel>
                 <FormControl>
                   <Input
+                    // Not the emoji: the first key would replace it
+                    data-autofocus
                     className="h-11"
                     autoComplete="off"
                     placeholder="Scout"

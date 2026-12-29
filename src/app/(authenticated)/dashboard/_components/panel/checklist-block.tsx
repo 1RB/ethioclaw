@@ -38,7 +38,7 @@ export function ChecklistBlock({
             {onCheck ? (
               <label
                 className={cn(
-                  "hover:bg-accent -mx-2 flex min-h-11 items-start gap-3 rounded-md px-2 py-3 transition-colors pointer-fine:min-h-9 pointer-fine:py-2",
+                  "hover:bg-accent rounded-control -mx-2 flex min-h-11 items-start gap-3 px-2 py-3 transition-colors pointer-fine:min-h-9 pointer-fine:py-2",
                   disabled ? "cursor-not-allowed" : "cursor-pointer",
                 )}
               >

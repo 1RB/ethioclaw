@@ -18,14 +18,17 @@ export function PanelDemo() {
 
   return (
     <figure className="min-w-0">
-      <div className="border-border bg-card -ml-8 rounded-r-[1.25em] border py-[1.2em] pr-[1em] pl-[calc(2rem+0.3em)] text-[clamp(1.375rem,0.8rem+2.2vw,3.25rem)] md:-ml-14 md:pl-[4rem]">
+      <figcaption className="text-muted-foreground text-row mb-3">
+        Sample list. Tick something.
+      </figcaption>
+      <div className="border-border bg-card max-w-[14em] rounded-[1.25em] border p-[1em] text-[clamp(1.25rem,0.9rem+1.3vw,2.25rem)]">
         <h3 className="leading-tight tracking-[-0.03em]">
           <span aria-hidden className="mr-[0.35em]">
             🧳
           </span>
           Lisbon, 3 days
         </h3>
-        <ul className="mt-[0.7em]">
+        <ul className="mt-[0.5em]">
           {ITEMS.map((item) => (
             <PanelDemoItem
               key={item}
@@ -36,9 +39,6 @@ export function PanelDemo() {
           ))}
         </ul>
       </div>
-      <figcaption className="text-muted-foreground mt-4 text-sm">
-        Sample panel. Go ahead, tick something.
-      </figcaption>
     </figure>
   );
 }

@@ -41,7 +41,7 @@ export function ReactionBar({ message, target, onPick }: ReactionBarProps) {
           key={emoji}
           value={emoji}
           aria-label={REACTION_NAMES[emoji]}
-          className="press data-[state=on]:bg-accent hover:bg-accent focus-visible:ring-ring flex size-11 items-center justify-center rounded-full text-2xl leading-none outline-none [--press-scale:0.88] focus-visible:ring-2"
+          className="press data-[state=on]:bg-accent hover:bg-accent focus-visible:ring-ring flex size-11 items-center justify-center rounded-full text-2xl leading-none outline-none [--press-scale:0.88] focus-visible:ring-2 pointer-fine:size-9 pointer-fine:text-xl"
         >
           {emoji}
         </ToggleGroup.Item>

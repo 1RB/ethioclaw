@@ -6,13 +6,13 @@ import {
   showSuccessToast,
   trpcToastOnError,
 } from "~/components/core/toast-notifications";
-import { Label } from "~/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
+import { RadioGroup } from "~/components/ui/radio-group";
 import {
   writingStyle,
   type WritingStyle,
 } from "~/server/api/routers/trustclaw/updateIdentity.schema";
 import { CustomStyleForm } from "./custom-style-form";
+import { RadioRow } from "./radio-row";
 import { SettingsSection } from "./settings-section";
 import { WRITING_STYLES } from "./writing-styles";
 
@@ -92,18 +92,12 @@ export function WritingStyleField({
         className="gap-0"
       >
         {options.map(({ value, label, example }) => (
-          <Label
+          <RadioRow
             key={value}
-            className="flex min-h-11 cursor-pointer items-start gap-3 py-2 leading-normal"
-          >
-            <RadioGroupItem value={value} className="mt-0.5" />
-            <span className="min-w-0">
-              <span className="text-row block font-medium">{label}</span>
-              <span className="text-muted-foreground text-row mt-0.5 block font-normal">
-                {example}
-              </span>
-            </span>
-          </Label>
+            value={value}
+            label={label}
+            description={example}
+          />
         ))}
       </RadioGroup>
       {selected === CUSTOM && (

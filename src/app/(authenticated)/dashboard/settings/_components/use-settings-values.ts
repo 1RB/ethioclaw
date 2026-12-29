@@ -5,6 +5,7 @@ import { trpc } from "~/clients/trpc";
 import { getAssistantName } from "~/lib/greeting";
 import { CHOSEN_UTC } from "./account-timezone";
 import { useNotifications } from "../../_components/notifications/use-notifications";
+import { getSiteName } from "./get-site-name";
 import type { SettingsPageId } from "./settings-pages";
 
 const THEMES: Record<string, string> = { light: "Light", dark: "Dark" };
@@ -28,19 +29,30 @@ export function useSettingsValues() {
 
   const connected = apps?.pages.flatMap(({ items }) => items).length ?? 0;
   const places = new Set([
-    ...(sites ?? []).map(({ site }) => site),
-    ...(logins ?? []).map(({ origin }) => new URL(origin).host),
+    ...(sites ?? []).map(({ site }) => getSiteName(site)),
+    ...(logins ?? []).map(({ origin }) => getSiteName(new URL(origin).host)),
   ]);
   const zone = data?.timezone === CHOSEN_UTC ? "UTC" : data?.timezone;
   const values: Partial<Record<SettingsPageId, string>> = {
     assistant: data && getAssistantName(data.onboardingState?.name),
     permissions:
       data?.instance?.approvalMode &&
-      (data.instance.approvalMode === "ask" ? "Asks first" : "Never asks"),
+      (data.instance.approvalMode === "ask"
+        ? "Asks first"
+        : "Acts without asking"),
     toolkits:
-      connected > 0 ? `${connected}${hasMoreApps ? "+" : ""}` : undefined,
-    telegram: data?.instance?.telegramChatId ? "Connected" : undefined,
-    websites: places.size > 0 ? String(places.size) : undefined,
+      connected > 0
+        ? `${connected}${hasMoreApps ? "+" : ""} connected`
+        : undefined,
+    telegram: data?.instance
+      ? data.instance.telegramChatId
+        ? "Connected"
+        : "Not connected"
+      : undefined,
+    websites:
+      places.size > 0
+        ? `${places.size} ${places.size === 1 ? "site" : "sites"}`
+        : undefined,
     notifications: device === "on" ? "On" : "Off",
     appearance: THEMES[theme ?? ""] ?? "System",
     "time-zone": zone?.split("/").at(-1)?.replace(/_/g, " "),

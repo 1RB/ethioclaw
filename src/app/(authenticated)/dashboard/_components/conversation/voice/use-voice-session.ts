@@ -23,6 +23,7 @@ export function useVoiceSession({
     heard: "",
     answer: "",
     problem: null,
+    isDeaf: false,
   });
   const sessionRef = useRef<VoiceSession | null>(null);
   const latestRef = useRef({ isBusy, onSend });

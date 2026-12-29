@@ -26,9 +26,13 @@ interface AudioCardProps extends BubbleShape {
   file: ThreadFilePart;
 }
 
-/** A recording that plays in its place. Nothing is loaded before that. */
+/**
+ * A recording that plays in its place. Nothing is loaded before that, except how
+ * long a voice message is.
+ */
 export function AudioCard({ file, ...shape }: AudioCardProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const wasAskedRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
   const [time, setTime] = useState(0);
@@ -41,8 +45,9 @@ export function AudioCard({ file, ...shape }: AudioCardProps) {
     const audio = audioRef.current;
     if (!audio) return;
     if (!audio.paused) return audio.pause();
+    wasAskedRef.current = true;
     setHasFailed(false);
-    if (hasFailed) audio.load();
+    if (audio.error) audio.load();
     // Its error event says what went wrong
     void audio.play().catch(() => undefined);
   };
@@ -57,7 +62,7 @@ export function AudioCard({ file, ...shape }: AudioCardProps) {
       <audio
         ref={audioRef}
         src={file.url}
-        preload="none"
+        preload={file.isVoice ? "metadata" : "none"}
         onPlay={({ currentTarget }) => {
           if (playing !== currentTarget) playing?.pause();
           playing = currentTarget;
@@ -74,7 +79,8 @@ export function AudioCard({ file, ...shape }: AudioCardProps) {
         }
         onError={() => {
           setIsPlaying(false);
-          setHasFailed(true);
+          // Before that, only its length couldn't be asked for
+          setHasFailed(wasAskedRef.current);
         }}
       />
       <button
@@ -125,8 +131,12 @@ export function AudioCard({ file, ...shape }: AudioCardProps) {
           {hasFailed
             ? "It can't be played here"
             : length === null
-              ? `${label} · ${formatSize(file.size)}`
-              : `${formatTime(time)} / ${formatTime(length)}`}
+              ? file.isVoice
+                ? formatSize(file.size)
+                : `${label} · ${formatSize(file.size)}`
+              : time > 0 || isPlaying
+                ? `${formatTime(time)} / ${formatTime(length)}`
+                : formatTime(length)}
         </p>
       </div>
       <button

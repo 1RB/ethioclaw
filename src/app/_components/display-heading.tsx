@@ -6,11 +6,12 @@ interface DisplayHeadingProps {
   className?: string;
 }
 
+/** As light as the headline of the hero, which stays the largest. */
 export function DisplayHeading({ children, className }: DisplayHeadingProps) {
   return (
     <h2
       className={cn(
-        "text-[min(clamp(2.75rem,1.4rem+5.4vw,7.25rem),14vw)] leading-[0.96] tracking-[-0.038em] text-balance",
+        "text-[min(clamp(2.5rem,1.4rem+4vw,5.75rem),13vw)] leading-none font-[450] tracking-[-0.05em] text-balance",
         className,
       )}
     >

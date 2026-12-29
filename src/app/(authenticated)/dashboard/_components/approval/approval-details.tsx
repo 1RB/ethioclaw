@@ -27,7 +27,7 @@ export function ApprovalDetails({
 
   return (
     <Collapsible>
-      <CollapsibleTrigger className="group focus-visible:ring-ring text-muted-foreground hover:text-foreground text-detail -mx-1 flex min-h-11 w-[calc(100%+0.5rem)] items-center gap-1.5 rounded-md px-1 text-left transition-colors outline-none focus-visible:ring-2">
+      <CollapsibleTrigger className="group focus-visible:ring-ring text-muted-foreground hover:text-foreground text-detail rounded-control -mx-1 flex min-h-11 w-[calc(100%+0.5rem)] items-center gap-1.5 px-1 text-left transition-colors outline-none focus-visible:ring-2">
         <ChevronRight
           aria-hidden
           className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90"

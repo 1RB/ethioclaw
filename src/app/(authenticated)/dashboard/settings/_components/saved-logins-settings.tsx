@@ -2,6 +2,7 @@
 
 import type { RouterOutputs } from "~/clients/trpc";
 import { SavedLoginRow } from "./saved-login-row";
+import { SettingsList } from "./settings-list";
 import { SettingsSection } from "./settings-section";
 
 interface SavedLoginsSettingsProps {
@@ -15,13 +16,13 @@ export function SavedLoginsSettings({ logins }: SavedLoginsSettingsProps) {
   return (
     <SettingsSection
       title="Saved logins"
-      description="Your assistant can sign in to these sites. The passwords are encrypted, and it never sees them."
+      description="It uses these to sign in again."
     >
-      <ul className="divide-border divide-y">
+      <SettingsList>
         {logins.map((login) => (
           <SavedLoginRow key={login.id} login={login} />
         ))}
-      </ul>
+      </SettingsList>
     </SettingsSection>
   );
 }

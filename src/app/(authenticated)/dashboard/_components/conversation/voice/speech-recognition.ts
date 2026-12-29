@@ -55,7 +55,7 @@ export function describeSpeechError(code: string): string | null {
       return null;
     case "not-allowed":
     case "service-not-allowed":
-      return "Microphone access is blocked. Allow it in your browser's site settings, then try again.";
+      return "Microphone access is blocked. Allow it in your browser's site settings.";
     case "audio-capture":
       return "No microphone was found.";
     case "network":

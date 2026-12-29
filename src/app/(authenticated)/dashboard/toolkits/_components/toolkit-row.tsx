@@ -52,7 +52,7 @@ export function ToolkitRow({ toolkit }: { toolkit: Toolkit }) {
   const isConnecting = getAuthLink.isPending || isLeaving;
 
   return (
-    <li className="border-border flex min-h-17 flex-wrap items-center gap-x-3 gap-y-2 border-b py-3">
+    <li className="flex min-h-17 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
       <ToolkitLogo name={toolkit.name} logo={toolkit.logo} />
       <p className="text-row line-clamp-2 min-w-0 grow basis-16 font-medium break-words">
         {toolkit.name}
@@ -66,7 +66,8 @@ export function ToolkitRow({ toolkit }: { toolkit: Toolkit }) {
       ) : (
         <Button
           variant="outline"
-          className="ml-auto h-11 pointer-fine:h-9"
+          size="fit"
+          className="ml-auto"
           aria-label={`Connect ${toolkit.name}`}
           disabled={isConnecting}
           onClick={() => void handleConnect()}

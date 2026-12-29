@@ -632,8 +632,8 @@
     to bottom,
     transparent,
     black var(--top),
-    black calc(100% - var(--composer, 4rem) - 4rem),
-    transparent calc(100% - var(--composer, 4rem) - 1.5rem)
+    black calc(100% - var(--composer, 4rem) - var(--fade-lift, 4rem)),
+    transparent calc(100% - var(--composer, 4rem) - var(--fade-lift, 4rem) + 2.5rem)
   );
 }
 

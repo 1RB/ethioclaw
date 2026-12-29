@@ -1,25 +1,27 @@
 "use client";
 
+import type { Ref } from "react";
 import type { RouterOutputs } from "~/clients/trpc";
 import { formatAgo } from "../format-time";
-import { useOpenRow } from "../shell/use-open-row";
 import { getPanelFact } from "./get-panel-fact";
 
 interface PanelTileProps {
   panel: RouterOutputs["assistant"]["listPanels"][number];
-  id: string;
   now: number;
+  buttonRef: Ref<HTMLButtonElement>;
+  onOpen: () => void;
 }
 
 /** A panel at a glance. A tap opens all of it in this place. */
-export function PanelTile({ panel, id, now }: PanelTileProps) {
+export function PanelTile({ panel, now, buttonRef, onOpen }: PanelTileProps) {
   const { title, emoji, blocks, refreshedAt } = panel;
 
   return (
     <button
+      ref={buttonRef}
       type="button"
       aria-expanded={false}
-      onClick={() => useOpenRow.getState().toggle(id)}
+      onClick={onOpen}
       className="press raised rounded-panel focus-visible:ring-ring flex h-full min-h-22 w-full flex-col justify-between gap-2 p-3.5 text-left outline-none focus-visible:ring-2"
     >
       <span className="text-row line-clamp-2 font-medium break-words">

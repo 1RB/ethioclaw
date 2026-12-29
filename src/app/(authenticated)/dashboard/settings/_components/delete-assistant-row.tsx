@@ -20,11 +20,10 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Spinner } from "~/components/ui/spinner";
 import { forgetEngine } from "../../_components/conversation/store/engine";
-import { SettingsSection } from "./settings-section";
 
 const CONFIRM_TEXT = "delete my assistant";
 
-export function DangerZone() {
+export function DeleteAssistantRow() {
   const [open, setOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const router = useRouter();
@@ -32,6 +31,10 @@ export function DangerZone() {
   const deleteInstance = trpc.trustclaw.deleteInstance.useMutation({
     onError: trpcToastOnError,
   });
+
+  const canDelete =
+    confirmText.trim().toLowerCase() === CONFIRM_TEXT &&
+    !deleteInstance.isPending;
 
   const handleDelete = async () => {
     let result: RouterOutputs["trustclaw"]["deleteInstance"];
@@ -52,10 +55,13 @@ export function DangerZone() {
   };
 
   return (
-    <SettingsSection
-      title="Delete assistant"
-      description="Permanently removes your assistant with its messages, memories, crew, scheduled tasks and app connections."
-    >
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0 grow basis-56">
+        <p className="text-row font-medium">Delete assistant</p>
+        <p className="text-muted-foreground text-detail mt-0.5 max-w-prose">
+          Its messages, memories, crew, tasks and app connections go with it.
+        </p>
+      </div>
       <Dialog
         open={open}
         onOpenChange={(next) => {
@@ -66,56 +72,71 @@ export function DangerZone() {
         <DialogTrigger asChild>
           <Button
             variant="outline"
-            className="text-destructive hover:text-destructive h-11 pointer-fine:h-9"
+            size="fit"
+            className="text-destructive hover:text-destructive"
+            aria-label="Delete assistant"
           >
-            Delete assistant
+            Delete…
           </Button>
         </DialogTrigger>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader className="pr-0">
             <DialogTitle>Delete your assistant?</DialogTitle>
             <DialogDescription>
               Messages, memories, crew, scheduled tasks, app connections and
               settings are deleted for good. This can&apos;t be undone.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2 py-4">
-            <Label htmlFor="confirm-delete" className="block leading-normal">
-              Type <strong>{CONFIRM_TEXT}</strong> to confirm
-            </Label>
-            <Input
-              id="confirm-delete"
-              className="h-11"
-              autoComplete="off"
-              autoCapitalize="none"
-              value={confirmText}
-              onChange={(event) => setConfirmText(event.target.value)}
-            />
-          </div>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button
-                variant="ghost"
-                className="h-11 pointer-fine:h-9"
-                disabled={deleteInstance.isPending}
+          <form
+            className="space-y-5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (canDelete) void handleDelete();
+            }}
+          >
+            <div className="space-y-2">
+              <Label
+                htmlFor="confirm-delete"
+                className="text-row block leading-normal font-normal"
               >
-                Cancel
+                Type <strong>{CONFIRM_TEXT}</strong> to confirm
+              </Label>
+              <Input
+                id="confirm-delete"
+                className="h-11"
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="done"
+                value={confirmText}
+                onChange={(event) => setConfirmText(event.target.value)}
+              />
+            </div>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="fit"
+                  disabled={deleteInstance.isPending}
+                >
+                  Cancel
+                </Button>
+              </DialogClose>
+              <Button
+                type="submit"
+                variant="destructive"
+                size="fit"
+                disabled={!canDelete}
+              >
+                {deleteInstance.isPending && <Spinner />}
+                Delete assistant
               </Button>
-            </DialogClose>
-            <Button
-              variant="destructive"
-              className="h-11 pointer-fine:h-9"
-              disabled={
-                confirmText !== CONFIRM_TEXT || deleteInstance.isPending
-              }
-              onClick={() => void handleDelete()}
-            >
-              {deleteInstance.isPending && <Spinner />}
-              Delete assistant
-            </Button>
-          </DialogFooter>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
-    </SettingsSection>
+    </div>
   );
 }

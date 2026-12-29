@@ -26,14 +26,14 @@ export function UsageDailyTable({ daily }: UsageDailyTableProps) {
   const rows = expanded ? newestFirst : newestFirst.slice(0, COLLAPSED_DAYS);
 
   return (
-    <div className="mt-6">
-      <Table className="tabular-nums">
+    <div>
+      <Table className="text-detail tabular-nums">
         <TableHeader>
           <TableRow>
             <TableHead className="pl-0">Day</TableHead>
             <TableHead className="text-right">Messages</TableHead>
             <TableHead className="hidden text-right @xl:table-cell">
-              Tool calls
+              Steps
             </TableHead>
             <TableHead className="hidden text-right @xl:table-cell">
               Input
@@ -48,7 +48,7 @@ export function UsageDailyTable({ daily }: UsageDailyTableProps) {
           {rows.map((day) => (
             <TableRow key={day.date}>
               <TableCell className="pl-0">
-                {moment(day.date).format("MMM D")}
+                {moment(day.date).format("D MMM")}
               </TableCell>
               <TableCell className="text-right">
                 {formatCount(day.messages)}
@@ -72,7 +72,8 @@ export function UsageDailyTable({ daily }: UsageDailyTableProps) {
       {daily.length > COLLAPSED_DAYS && (
         <Button
           variant="ghost"
-          className="-mx-4 mt-2 h-11 pointer-fine:h-9"
+          size="fit"
+          className="-mx-4 mt-2"
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? "Show fewer days" : `Show all ${daily.length} days`}

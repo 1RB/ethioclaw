@@ -27,15 +27,16 @@ const PARTIAL = /^\d+ of \d+$/;
 export interface StateText {
   kind: "working" | "done" | "stopped" | "problem";
   text: string;
+  /** When it was decided, where that says something. */
+  time: string | null;
 }
 
-/** One line for what became of a request. `time` is when it was decided. */
+/** One line for what became of a request. */
 export function describeState(
   { status, error, slugs, app, resultNote }: Approval,
-  time: string | null,
+  decidedTime: string | null,
 ): StateText | null {
   const verb = VERBS[describeAction(slugs).split(" ")[0] ?? ""] ?? OTHER;
-  const at = time ? `, ${time}` : "";
 
   if (error === INTERRUPTED_MESSAGE) {
     const was =
@@ -45,6 +46,7 @@ export function describeState(
     return {
       kind: "problem",
       text: `I can't tell if ${was}. Check ${app.name} before trying again.`,
+      time: null,
     };
   }
 
@@ -52,30 +54,35 @@ export function describeState(
     case "pending":
       return null;
     case "executing":
-      return { kind: "working", text: `${verb.doing}…` };
+      return { kind: "working", text: `${verb.doing}…`, time: null };
     case "approved": {
       const target = resultNote
         ? verb.done === "Sent"
           ? ` to ${resultNote}`
           : `: ${resultNote}`
         : "";
-      return { kind: "done", text: `${verb.done}${target}${at}` };
+      return { kind: "done", text: `${verb.done}${target}`, time: decidedTime };
     }
     case "failed":
       if (error && resultNote && PARTIAL.test(resultNote)) {
-        return { kind: "problem", text: error };
+        return { kind: "problem", text: error, time: null };
       }
       return {
         kind: "problem",
         text: `Didn't ${verb.base}${error ? `: ${error}` : ""}`,
+        time: null,
       };
     case "denied":
-      return { kind: "stopped", text: `Skipped${at}` };
+      return { kind: "stopped", text: "Skipped", time: decidedTime };
     case "withdrawn":
-      return { kind: "stopped", text: "Withdrawn, you changed your message" };
+      return {
+        kind: "stopped",
+        text: "Withdrawn, you changed your message",
+        time: null,
+      };
     case "replaced":
-      return { kind: "stopped", text: "Replaced" };
+      return { kind: "stopped", text: "Replaced", time: null };
     case "expired":
-      return { kind: "stopped", text: "Expired" };
+      return { kind: "stopped", text: "Expired", time: null };
   }
 }

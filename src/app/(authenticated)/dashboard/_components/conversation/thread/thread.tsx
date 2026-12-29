@@ -150,7 +150,9 @@ export function Thread({ assistantName }: { assistantName: string }) {
 
   return (
     <>
-      <div className={cn("absolute inset-0", hasBar && "[--waiting-bar:3rem]")}>
+      <div
+        className={cn("absolute inset-0", hasBar && "[--waiting-bar:3.5rem]")}
+      >
         <div
           ref={scrollerRef}
           role="log"
@@ -159,7 +161,8 @@ export function Thread({ assistantName }: { assistantName: string }) {
           tabIndex={0}
           className={cn(
             "scroll-pt-chat-header scroll-pb-composer h-full overflow-x-hidden overflow-y-auto overscroll-contain outline-none [overflow-anchor:none]",
-            isLifted ? "thread-fade-high" : "thread-fade",
+            isLifted || hasBar ? "thread-fade-high" : "thread-fade",
+            isLifted && hasBar && "[--fade-lift:7rem]",
           )}
         >
           <div
@@ -220,7 +223,7 @@ export function Thread({ assistantName }: { assistantName: string }) {
         {jumpButton && !hasBar && (
           <div
             className={cn(
-              "bottom-composer pointer-events-none absolute inset-x-0 z-20 mx-auto mb-3 flex max-w-[46rem] justify-end px-2 md:px-4",
+              "bottom-composer pointer-events-none absolute inset-x-0 z-20 mx-auto mb-3 flex max-w-[46rem] justify-end px-3 md:px-4",
               isLifted && "-translate-y-12",
             )}
           >
@@ -231,7 +234,7 @@ export function Thread({ assistantName }: { assistantName: string }) {
       {hasBar && (
         <div
           className={cn(
-            "pointer-events-none absolute inset-x-0 bottom-(--composer) z-20 mx-auto flex w-full max-w-[46rem] items-center gap-2 px-2 md:px-4",
+            "pointer-events-none absolute inset-x-0 bottom-(--composer) z-20 mx-auto flex w-full max-w-[46rem] items-center gap-2 px-3 pb-2 md:px-4",
             isLifted && "-translate-y-12",
           )}
         >

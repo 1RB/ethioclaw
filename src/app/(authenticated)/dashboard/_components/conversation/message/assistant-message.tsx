@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { MoreButton } from "../actions/more-button";
 import { ReactionBadge } from "../actions/reaction-badge";
-import { useComposerUi } from "../store/use-composer-ui";
 import { useConversation } from "../store/use-conversation";
 import type { ThreadItem } from "../contract";
 import type { ReplyBlock as Block } from "./get-reply-blocks";
@@ -15,6 +13,7 @@ import { hasReaction } from "./has-reaction";
 import { ReplyBlock } from "./reply-block";
 import { RunNote } from "./run-note";
 import { TextBubble } from "./text-bubble";
+import { WorkSummary } from "./work-summary";
 
 interface AssistantMessageProps {
   message: ThreadItem;
@@ -39,6 +38,15 @@ export function AssistantMessage({
   );
   const note = isRunning ? null : getRunNote(message, blocks.length === 0);
   const hasNote = isStopping || note !== null;
+  // Two footnotes for one reply would be one too many
+  const isOneLine = note !== null && !note.action && summary !== null;
+  const summaryLine = summary && (
+    <WorkSummary
+      messageId={message.id}
+      text={summary}
+      className={isOneLine ? undefined : "mt-1 px-1 py-0.5"}
+    />
+  );
   const lastBubble = blocks.filter(({ type }) => type === "bubble").pop();
 
   // The first bubble takes the place of the working one, which was already there.
@@ -90,27 +98,25 @@ export function AssistantMessage({
       })}
 
       {hasNote && (
-        <div data-block className={blocks.length > 0 ? "pt-1.5" : undefined}>
+        <div
+          data-block
+          className={cn(
+            "flex flex-wrap items-center gap-x-1.5",
+            blocks.length > 0 && "pt-1.5",
+          )}
+        >
           <RunNote replyId={message.id} note={note} />
+          {isOneLine && (
+            <>
+              <span aria-hidden className="text-muted-foreground text-detail">
+                ·
+              </span>
+              {summaryLine}
+            </>
+          )}
         </div>
       )}
-      {summary && (
-        <button
-          type="button"
-          onClick={() =>
-            useComposerUi.setState({
-              sheet: {
-                type: "steps",
-                target: { messageId: message.id, bubbleKey: "" },
-              },
-            })
-          }
-          className="press text-muted-foreground hover:text-foreground focus-visible:ring-ring text-detail relative mt-1 flex max-w-full items-center gap-0.5 rounded-sm px-1 py-0.5 text-left outline-none after:absolute after:-inset-x-1 after:-inset-y-3 focus-visible:ring-2"
-        >
-          <span className="min-w-0 truncate">{summary}</span>
-          <ChevronRight className="size-3.5 shrink-0" />
-        </button>
-      )}
+      {!isOneLine && summaryLine}
       {hasReaction(message, "") && (
         <div className="relative mt-4 h-2 w-12">
           <ReactionBadge message={message} bubbleKey="" />

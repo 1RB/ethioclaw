@@ -1,20 +1,23 @@
 import { Skeleton } from "~/components/ui/skeleton";
+import { SettingsCard } from "../../settings/_components/settings-card";
+import { SettingsList } from "../../settings/_components/settings-list";
 
 export function MemoryListSkeleton() {
   return (
     <div>
-      <div className="mb-4 flex flex-col gap-2 @xl:flex-row @xl:items-center @xl:justify-between">
+      <div className="mb-3 flex h-5 items-center px-4">
         <Skeleton className="h-4 w-24" />
-        <Skeleton className="h-11 w-full @xl:w-64 pointer-fine:h-9" />
       </div>
-      <ul className="divide-border border-border divide-y border-t">
-        {Array.from({ length: 5 }, (_, i) => (
-          <li key={i} className="space-y-2 py-4">
-            <Skeleton className="h-4 w-4/5" />
-            <Skeleton className="h-3 w-24" />
-          </li>
-        ))}
-      </ul>
+      <SettingsCard>
+        <SettingsList>
+          {Array.from({ length: 5 }, (_, i) => (
+            <li key={i} className="space-y-2 px-4 py-4">
+              <Skeleton className="h-4 w-4/5" />
+              <Skeleton className="h-3 w-24" />
+            </li>
+          ))}
+        </SettingsList>
+      </SettingsCard>
     </div>
   );
 }

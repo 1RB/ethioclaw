@@ -1,6 +1,11 @@
-import { Blocks, SquareTerminal } from "lucide-react";
+import { Blocks, Globe, SquareTerminal, type LucideIcon } from "lucide-react";
 import { LogoImage } from "~/components/core/logo-image";
 import type { AppRef } from "~/server/api/routers/trustclaw/agent/approvals/describe-app";
+
+const ICONS: Record<string, LucideIcon> = {
+  Browser: Globe,
+  "Code sandbox": SquareTerminal,
+};
 
 interface AppIconProps {
   app: AppRef;
@@ -20,7 +25,7 @@ export function AppIcon({ app, size = 18 }: AppIconProps) {
       />
     );
   }
-  const Icon = app.name === "Code sandbox" ? SquareTerminal : Blocks;
+  const Icon = ICONS[app.name] ?? Blocks;
   return (
     <Icon
       aria-hidden

@@ -2,8 +2,8 @@ import { trpcServer, HydrateClient } from "~/clients/trpc/server";
 import { ErrorBoundary } from "~/components/core/error-boundary";
 import { HydrationGate } from "~/components/core/hydration-gate";
 import { requireInstance } from "../_components/require-instance";
-import { PageFrame } from "../_components/shell/page-frame";
 import { AddMemoryForm } from "./_components/add-memory-form";
+import { MemoryFrame } from "./_components/memory-frame";
 import { MemoryList } from "./_components/memory-list";
 import { MemoryListSkeleton } from "./_components/memory-list.skeleton";
 
@@ -15,19 +15,14 @@ export default async function Page() {
 
   return (
     <HydrateClient>
-      <PageFrame
-        title="Memory"
-        description="Facts your assistant keeps between conversations, so you don't have to repeat yourself. It also keeps a short summary of older conversation, which isn't listed here."
-      >
+      <MemoryFrame>
         <ErrorBoundary>
-          <div className="space-y-10">
-            <AddMemoryForm />
-            <HydrationGate fallback={<MemoryListSkeleton />}>
-              <MemoryList />
-            </HydrationGate>
-          </div>
+          <AddMemoryForm />
+          <HydrationGate fallback={<MemoryListSkeleton />}>
+            <MemoryList />
+          </HydrationGate>
         </ErrorBoundary>
-      </PageFrame>
+      </MemoryFrame>
     </HydrateClient>
   );
 }

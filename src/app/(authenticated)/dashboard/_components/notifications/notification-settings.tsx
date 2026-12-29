@@ -59,7 +59,10 @@ export function NotificationSettings() {
         />
       </Label>
       {hint && (
-        <p id="notifications-hint" className="text-muted-foreground text-sm">
+        <p
+          id="notifications-hint"
+          className="text-muted-foreground text-detail"
+        >
           {hint}
         </p>
       )}

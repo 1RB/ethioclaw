@@ -44,11 +44,11 @@ export function SampleChat() {
   );
 
   return (
-    <figure className="border-border bg-background -mx-2 flex h-[41rem] min-w-0 flex-col overflow-hidden rounded-[1.75rem] border text-[clamp(1rem,0.85rem+0.5vw,1.375rem)] sm:mx-0 md:h-[clamp(38rem,31rem+12vw,46rem)]">
+    <figure className="border-border bg-background -mx-2 flex h-[43rem] min-w-0 flex-col overflow-hidden rounded-[1.75rem] border text-[clamp(1rem,0.85rem+0.5vw,1.375rem)] sm:mx-0 md:h-[clamp(38rem,31rem+12vw,46rem)]">
       <figcaption className="border-border shrink-0 border-b px-4 py-3 text-base/6 md:px-6">
-        <span className="font-semibold">Sample conversation.</span>{" "}
+        <span className="font-semibold">Sample.</span>{" "}
         <span className="text-muted-foreground">
-          Tap anything, nothing is really sent.
+          Tap anything, nothing is sent.
         </span>
       </figcaption>
       <div

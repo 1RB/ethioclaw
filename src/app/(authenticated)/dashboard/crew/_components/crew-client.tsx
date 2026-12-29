@@ -11,6 +11,8 @@ import {
 } from "~/server/api/routers/assistant/saveCrewMember.schema";
 import { PageFrame } from "../../_components/shell/page-frame";
 import { useRemovedIds } from "../../_components/undo/use-removed-ids";
+import { SettingsCard } from "../../settings/_components/settings-card";
+import { SettingsList } from "../../settings/_components/settings-list";
 import { CrewEditor } from "./crew-editor";
 import { CrewEmpty } from "./crew-empty";
 import { CrewListSkeleton } from "./crew-list.skeleton";
@@ -40,7 +42,8 @@ export function CrewClient() {
       action={
         <Button
           variant="ghost"
-          className="text-signal hover:text-signal text-row h-11 px-3"
+          size="fit"
+          className="text-signal hover:text-signal px-3"
           disabled={isFull}
           aria-describedby={isFull ? "crew-full" : undefined}
           onClick={() => edit(BLANK_CREW_MEMBER)}
@@ -67,15 +70,17 @@ export function CrewClient() {
       ) : crew.length === 0 ? (
         <CrewEmpty onPick={edit} />
       ) : (
-        <ul className="border-border *:border-border grid border-t *:border-b">
-          {crew.map((member) => (
-            <CrewRow
-              key={member.id}
-              member={member}
-              onEdit={() => edit(member)}
-            />
-          ))}
-        </ul>
+        <SettingsCard>
+          <SettingsList>
+            {crew.map((member) => (
+              <CrewRow
+                key={member.id}
+                member={member}
+                onEdit={() => edit(member)}
+              />
+            ))}
+          </SettingsList>
+        </SettingsCard>
       )}
       <CrewEditor open={open} onOpenChange={setOpen} draft={draft} />
     </PageFrame>

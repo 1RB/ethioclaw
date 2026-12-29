@@ -60,11 +60,7 @@ export function LoadMore({
       {isFetchingNextPage ? (
         <Spinner className="text-muted-foreground" />
       ) : (
-        <Button
-          variant="outline"
-          className="h-11 pointer-fine:h-9"
-          onClick={onLoadMore}
-        >
+        <Button variant="outline" size="fit" onClick={onLoadMore}>
           {isFetchNextPageError ? "Try again" : "Load more"}
         </Button>
       )}

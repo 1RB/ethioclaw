@@ -5,6 +5,7 @@ import { trpc, type RouterOutputs } from "~/clients/trpc";
 import { trpcToastOnError } from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
+import { cn } from "~/lib/utils";
 import { BriefSchedule } from "../../automations/_components/brief-schedule";
 import { formatSchedule } from "../../automations/_components/format-schedule";
 import { getRunTime } from "../../automations/_components/get-run-time";
@@ -18,6 +19,8 @@ import { getTaskRowId } from "./get-task-row-id";
 import { TaskTitle } from "./task-title";
 
 const MAX_QUOTED = 80;
+/** Up to here the title of the open row says all of it. */
+const MAX_TITLE = 200;
 
 const shorten = (text: string, length: number) =>
   text.length > length ? `${text.slice(0, length).trimEnd()}…` : text;
@@ -44,6 +47,8 @@ export function TaskRow({ task, dailyCheck, now, timezone }: TaskRowProps) {
   });
 
   const isBrief = task.kind === "brief";
+  const isLong =
+    !isBrief && (task.prompt.length > MAX_TITLE || task.prompt.includes("\n"));
   const name = isBrief ? "Morning brief" : task.prompt;
   const isEnabled = toggleTask.isPending
     ? toggleTask.variables.enabled
@@ -78,6 +83,7 @@ export function TaskRow({ task, dailyCheck, now, timezone }: TaskRowProps) {
       title={
         <TaskTitle
           name={name}
+          isLong={isLong}
           isOff={!isEnabled}
           hasFailed={task.lastError !== null}
           time={
@@ -88,9 +94,7 @@ export function TaskRow({ task, dailyCheck, now, timezone }: TaskRowProps) {
             ) : (
               runAt && (
                 <>
-                  {formatDay(runAt, now, timezone)}
-                  <br />
-                  {dailyCheck && "around "}
+                  {formatDay(runAt, now, timezone)} {dailyCheck && "around "}
                   {moment.tz(runAt, timezone).format("h:mm A")}
                 </>
               )
@@ -104,9 +108,11 @@ export function TaskRow({ task, dailyCheck, now, timezone }: TaskRowProps) {
           <BriefSchedule />
         ) : (
           <>
-            <p className="text-row max-h-60 overflow-y-auto break-words whitespace-pre-wrap">
-              {task.prompt}
-            </p>
+            {isLong && (
+              <p className="text-row max-h-60 overflow-y-auto break-words whitespace-pre-wrap">
+                {task.prompt}
+              </p>
+            )}
             <label className="flex min-h-11 items-center justify-between gap-4">
               <span className="text-row">
                 {schedule}
@@ -135,31 +141,36 @@ export function TaskRow({ task, dailyCheck, now, timezone }: TaskRowProps) {
             </p>
           )
         )}
-        <div className="flex gap-2">
-          {/* The assistant doesn't see those that are off */}
-          {isEnabled && !isBrief && (
+        {/* The brief has its switch for this, and would only come back as off */}
+        {!isBrief && (
+          <div className="flex gap-2">
+            {/* The assistant doesn't see those that are off */}
+            {isEnabled && (
+              <Button
+                variant="outline"
+                size="fit"
+                onClick={() =>
+                  prefill(
+                    `Change “${shorten(task.prompt, MAX_QUOTED)}” (${schedule}) to `,
+                  )
+                }
+              >
+                Change…
+              </Button>
+            )}
             <Button
-              variant="outline"
-              size="touch"
-              className="rounded-full"
-              onClick={() =>
-                prefill(
-                  `Change “${shorten(task.prompt, MAX_QUOTED)}” (${schedule}) to `,
-                )
-              }
+              variant="ghost"
+              size="fit"
+              className={cn(
+                "text-destructive hover:text-destructive px-3",
+                !isEnabled && "-ml-3",
+              )}
+              onClick={handleDelete}
             >
-              Change…
+              Delete
             </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="touch"
-            className="text-destructive hover:text-destructive rounded-full"
-            onClick={handleDelete}
-          >
-            Delete
-          </Button>
-        </div>
+          </div>
+        )}
       </div>
     </Row>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
 import { ChevronUp } from "lucide-react";
 import type { RouterOutputs } from "~/clients/trpc";
 import { Button } from "~/components/ui/button";
@@ -19,6 +20,20 @@ export function KeptPanel({ panel, now }: KeptPanelProps) {
   const id = `panel-${panel.id}`;
   const isOpen = useOpenRow(({ openId }) => openId === id);
   const ref = useRowRef<HTMLLIElement>(id);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const isToggledRef = useRef(false);
+
+  // The tile and Close take each other's place, so the focus goes along
+  useLayoutEffect(() => {
+    if (!isToggledRef.current) return;
+    isToggledRef.current = false;
+    toggleRef.current?.focus({ preventScroll: true });
+  }, [isOpen]);
+
+  const handleToggle = () => {
+    isToggledRef.current = true;
+    useOpenRow.getState().toggle(id);
+  };
 
   return (
     <li
@@ -29,18 +44,25 @@ export function KeptPanel({ panel, now }: KeptPanelProps) {
         <div className="transition-opacity duration-160 starting:opacity-0">
           <PanelCard panel={panel} now={now} />
           <Button
+            ref={toggleRef}
             variant="ghost"
-            size="touch"
+            size="fit"
+            aria-expanded
             aria-label={`Close ${panel.title}`}
-            className="text-muted-foreground mx-auto flex rounded-full"
-            onClick={() => useOpenRow.getState().toggle(id)}
+            className="text-muted-foreground mt-1 -ml-3 px-3 font-normal"
+            onClick={handleToggle}
           >
-            <ChevronUp />
             Close
+            <ChevronUp />
           </Button>
         </div>
       ) : (
-        <PanelTile panel={panel} id={id} now={now} />
+        <PanelTile
+          panel={panel}
+          now={now}
+          buttonRef={toggleRef}
+          onOpen={handleToggle}
+        />
       )}
     </li>
   );

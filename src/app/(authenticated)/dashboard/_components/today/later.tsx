@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { trpc } from "~/clients/trpc";
-import { Button } from "~/components/ui/button";
 import { LoadMore } from "../../activity/_components/load-more";
+import { cn } from "~/lib/utils";
 import { DoorSection } from "../shell/door-section";
+import { ROW_SURFACE } from "../shell/row-surface";
 import { useOpenRow } from "../shell/use-open-row";
 import { useRowRef } from "../shell/use-row-ref";
 import { useRemovedIds } from "../undo/use-removed-ids";
@@ -15,6 +16,7 @@ import { useIsShown } from "../use-is-shown";
 import { BriefOffer } from "./brief-offer";
 import { getTaskRowId } from "./get-task-row-id";
 import { SectionError } from "./section-error";
+import { ShowMoreButton } from "./show-more-button";
 import { TaskRow } from "./task-row";
 
 const INITIAL_COUNT = 5;
@@ -107,17 +109,11 @@ export function Later({ dailyCheck, now, timezone }: LaterProps) {
           )}
         </ul>
         {tasks.length > INITIAL_COUNT && !isFurtherDown && (
-          <Button
-            variant="ghost"
-            size="touch"
-            className="-ml-3 rounded-full"
-            aria-expanded={showAll}
-            onClick={() => setShowAll(!showAll)}
-          >
-            {showAll
-              ? "Show fewer"
-              : `Show ${tasks.length - INITIAL_COUNT} more`}
-          </Button>
+          <ShowMoreButton
+            hiddenCount={tasks.length - INITIAL_COUNT}
+            isExpanded={showAll}
+            onToggle={() => setShowAll(!showAll)}
+          />
         )}
         {isAll && (
           <LoadMore
@@ -130,7 +126,7 @@ export function Later({ dailyCheck, now, timezone }: LaterProps) {
         <button
           type="button"
           onClick={() => prefill("Remind me to ")}
-          className="text-row text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-control flex min-h-13 w-full items-center gap-3 text-left transition-colors outline-none focus-visible:ring-2"
+          className={cn(ROW_SURFACE, "text-muted-foreground")}
         >
           <Plus aria-hidden className="size-4 shrink-0" />
           Add a reminder

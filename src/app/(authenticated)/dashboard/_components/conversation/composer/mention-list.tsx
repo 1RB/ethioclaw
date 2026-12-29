@@ -37,31 +37,36 @@ export function MentionList({ id, mentions }: MentionListProps) {
         </button>
       )}
       {matches.length > 0 && (
-        <ul id={id} role="listbox" aria-label="Crew">
-          {matches.map((member, i) => (
-            <li
-              key={member.id}
-              id={`${id}-${i}`}
-              role="option"
-              aria-selected={i === activeIndex}
-              // Keeps focus in the textarea
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => pick(member.name)}
-              className={cn(
-                "hover:bg-accent rounded-control flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2",
-                i === activeIndex && "bg-accent",
-              )}
-            >
-              <span aria-hidden className="text-base">
-                {member.emoji}
-              </span>
-              <span className="font-medium">{member.name}</span>
-              <span className="text-muted-foreground min-w-0 truncate">
-                {member.role}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <>
+          <p className="text-muted-foreground text-label px-3 pt-2 pb-1">
+            Hand this to
+          </p>
+          <ul id={id} role="listbox" aria-label="Crew">
+            {matches.map((member, i) => (
+              <li
+                key={member.id}
+                id={`${id}-${i}`}
+                role="option"
+                aria-selected={i === activeIndex}
+                // Keeps focus in the textarea
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(member.name)}
+                className={cn(
+                  "hover:bg-accent rounded-control flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2",
+                  i === activeIndex && "bg-accent",
+                )}
+              >
+                <span aria-hidden className="text-base">
+                  {member.emoji}
+                </span>
+                <span className="font-medium">{member.name}</span>
+                <span className="text-muted-foreground min-w-0 truncate">
+                  {member.role}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );

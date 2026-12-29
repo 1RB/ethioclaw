@@ -19,7 +19,7 @@ export function ApprovalEditor({ calls, onChange }: ApprovalEditorProps) {
       .filter(({ isEditable }) => isEditable)
       .map(({ key, value }, i, editable) => {
         const fieldId = `${id}-${call}-${key.join("-")}`;
-        const isBody = isCode || label === "Body" || value.includes("\n");
+        const isBody = isCode || label === "Message" || value.includes("\n");
         return (
           <div key={fieldId}>
             <label
@@ -34,9 +34,9 @@ export function ApprovalEditor({ calls, onChange }: ApprovalEditorProps) {
               rows={1}
               spellCheck={!isCode}
               className={cn(
-                "rounded-control bg-background min-h-11 resize-none text-base shadow-none md:text-base pointer-fine:text-[15px]",
+                "min-h-11 resize-none",
                 isBody && "min-h-36",
-                isCode && "font-mono pointer-fine:text-[13px]",
+                isCode && "pointer-fine:text-detail font-mono",
               )}
               onChange={(event) =>
                 onChange({ call, key, value: event.target.value })

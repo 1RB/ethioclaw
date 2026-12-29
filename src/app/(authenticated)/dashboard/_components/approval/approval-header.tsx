@@ -18,16 +18,20 @@ export function ApprovalHeader({
 }: ApprovalHeaderProps) {
   return (
     <header>
-      <p className="text-muted-foreground text-detail flex items-center gap-2">
+      <p className="text-muted-foreground text-detail flex items-center gap-1.5">
         {site ? (
           <Lock aria-hidden className="size-4 shrink-0" />
         ) : (
           <AppIcon app={app} />
         )}
-        <span className={site ? "break-words" : "truncate"}>
+        <span className={site ? "min-w-0 break-words" : "truncate"}>
           {site ?? app.name}
         </span>
-        {isEdited && <span className="ml-auto shrink-0">Edited by you</span>}
+        {isEdited && (
+          <span className="shrink-0">
+            <span aria-hidden>· </span>Edited by you
+          </span>
+        )}
       </p>
       <h3 className="text-card-title mt-2 tracking-normal text-pretty break-words">
         {title}

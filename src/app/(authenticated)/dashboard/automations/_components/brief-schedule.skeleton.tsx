@@ -2,14 +2,18 @@ import { Skeleton } from "~/components/ui/skeleton";
 
 export function BriefScheduleSkeleton() {
   return (
-    <div className="space-y-5">
-      <div className="flex items-start justify-between gap-4">
-        <Skeleton className="h-10 flex-1" />
-        <Skeleton className="h-5 w-8 rounded-full" />
+    <div role="status" aria-label="Loading">
+      <Skeleton className="h-10 w-full" />
+      <div className="mt-5 grid gap-4 @xl:grid-cols-[10rem_1fr]">
+        {["time", "timezone"].map((field) => (
+          <div key={field} className="space-y-2">
+            <Skeleton className="h-3.5 w-20" />
+            <Skeleton className="rounded-control h-11 w-full" />
+          </div>
+        ))}
       </div>
-      <div className="grid gap-4 @xl:grid-cols-[10rem_1fr]">
-        <Skeleton className="h-11 w-full" />
-        <Skeleton className="h-11 w-full" />
+      <div className="mt-3 flex h-11 items-center">
+        <Skeleton className="h-4 w-32" />
       </div>
     </div>
   );

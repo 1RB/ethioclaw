@@ -3,6 +3,7 @@
 import { trpc, type RouterOutputs } from "~/clients/trpc";
 import { Button } from "~/components/ui/button";
 import { useRemovedIds } from "../../_components/undo/use-removed-ids";
+import { SettingsList } from "./settings-list";
 import { SettingsSection } from "./settings-section";
 import { getSiteId, signOutOfSite } from "./sign-out-of-site";
 import { SignedInSiteRow } from "./signed-in-site-row";
@@ -27,9 +28,9 @@ export function SignedInSites({ sites }: SignedInSitesProps) {
   return (
     <SettingsSection
       title="Signed-in sites"
-      description="Your assistant's own browser stays signed in to these, so it doesn't have to ask each time."
+      description="Its browser is signed in here now."
     >
-      <ul className="divide-border divide-y">
+      <SettingsList>
         {sites.map((site) => (
           <SignedInSiteRow
             key={site.site}
@@ -37,12 +38,12 @@ export function SignedInSites({ sites }: SignedInSitesProps) {
             onSignOut={() => handleSignOut(site.site)}
           />
         ))}
-      </ul>
+      </SettingsList>
       {sites.length > 1 && (
         <Button
           variant="outline"
-          size="touch"
-          className="mt-3"
+          size="fit"
+          className="mt-2"
           onClick={() => handleSignOut(null)}
         >
           Sign out everywhere

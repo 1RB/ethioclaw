@@ -1,11 +1,10 @@
 import Link from "next/link";
+import { LINK } from "~/components/account/link-class";
+import { cn } from "~/lib/utils";
 
 export function SignInLink() {
   return (
-    <Link
-      href="/login"
-      className="text-row focus-visible:ring-ring mt-3 flex h-11 w-fit items-center rounded-sm font-medium underline underline-offset-2 outline-none focus-visible:ring-2"
-    >
+    <Link href="/login" className={cn(LINK, "text-row mt-3")}>
       Back to sign in
     </Link>
   );

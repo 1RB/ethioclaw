@@ -1,15 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { trpc } from "~/clients/trpc";
 import { ErrorDisplay } from "~/components/core/error-display";
 import { Button } from "~/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
+import { cn } from "~/lib/utils";
 import { LoadMore } from "../../activity/_components/load-more";
-import { ToolkitGrid } from "./toolkit-grid";
+import { ToolkitList } from "./toolkit-list";
+import { ToolkitListSkeleton } from "./toolkit-list.skeleton";
 import { ToolkitSearch } from "./toolkit-search";
-import { ToolkitsClientSkeleton } from "./toolkits-client.skeleton";
 
 type Filter = "all" | "connected";
 
@@ -19,6 +20,8 @@ const MIN_SEARCH_LENGTH = 3;
 export function ToolkitsClient() {
   const [typed, setTyped] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  // What was tapped is gone then, so what took its place gets the focus
+  const [wasFiltered, setWasFiltered] = useState(false);
   const term = typed.trim();
   const search = term.length >= MIN_SEARCH_LENGTH ? term : undefined;
   const showsConnectedFirst = filter === "all" && !search;
@@ -63,113 +66,110 @@ export function ToolkitsClient() {
     (item) => !shownAbove.has(item.slug),
   );
 
+  const showFilter = (next: Filter) => {
+    setFilter(next);
+    setWasFiltered(true);
+  };
+
   return (
-    <Tabs
-      value={filter}
-      onValueChange={(value) => {
-        if (value === "all" || value === "connected") setFilter(value);
-      }}
-      className="block"
-    >
-      <div className="pb-3">
-        <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
-          <TabsList className="h-12.5! p-0.5! pointer-fine:h-9!">
-            <TabsTrigger value="all" className="px-[min(1rem,5vw)]">
-              All
-            </TabsTrigger>
-            <TabsTrigger value="connected" className="px-[min(1rem,5vw)]">
-              Connected
-            </TabsTrigger>
-          </TabsList>
-          <ToolkitSearch
-            onSearch={setTyped}
-            isLoading={isFetching && !isFetchingNextPage && !isLoading}
-          />
-        </div>
+    <div className="space-y-6">
+      <div>
+        <ToolkitSearch
+          onSearch={(next) => {
+            setTyped(next);
+            setWasFiltered(false);
+          }}
+          isLoading={isFetching && !isFetchingNextPage && !isLoading}
+        />
         {term && !search && (
-          <p className="text-muted-foreground text-row mt-2" role="status">
+          <p
+            className="text-muted-foreground text-detail mt-2 px-4"
+            role="status"
+          >
             Type at least {MIN_SEARCH_LENGTH} letters to search.
           </p>
         )}
       </div>
 
-      <TabsContent value={filter}>
-        {isLoading || connected.isLoading ? (
-          <ToolkitsClientSkeleton />
-        ) : error && !data ? (
-          <ErrorDisplay
-            message="Apps couldn't be loaded."
-            retryText="Try again"
-            onRetry={() => void refetch()}
-          />
-        ) : (
-          <div
-            className={
-              isPlaceholderData
-                ? "opacity-60 transition-opacity"
-                : "transition-opacity"
-            }
-          >
-            {connectedItems.length > 0 && (
-              <section className="mt-3 mb-10">
-                <h2 className="text-section">Connected</h2>
-                <div className="mt-1">
-                  <ToolkitGrid toolkits={connectedItems} />
-                </div>
-                {connected.hasNextPage && (
-                  <Button
-                    variant="ghost"
-                    className="-mx-4 mt-2 h-11"
-                    onClick={() => setFilter("connected")}
-                  >
-                    See all connected apps
-                  </Button>
-                )}
-              </section>
-            )}
-            {connectedItems.length > 0 && items.length > 0 && (
-              <h2 className="text-section mb-1">More apps</h2>
-            )}
-            {items.length > 0 ? (
-              <ToolkitGrid toolkits={items} />
-            ) : isFetching ||
-              hasNextPage ||
-              connectedItems.length > 0 ? null : search ? (
-              <p className="text-muted-foreground text-row py-10 break-words">
-                No app matches &ldquo;{search}&rdquo;. Check the spelling, or
-                try the company&apos;s name.
-              </p>
-            ) : filter === "connected" ? (
-              <div className="py-10">
-                <h2 className="text-section">No apps connected yet</h2>
-                <p className="text-muted-foreground text-row mt-1 max-w-prose">
-                  Email and calendar are good first choices. They&apos;re what
-                  the morning brief reads.
-                </p>
+      {filter === "connected" && (
+        <Button
+          autoFocus
+          variant="ghost"
+          size="fit"
+          className="-ml-1 px-3"
+          onClick={() => showFilter("all")}
+        >
+          <ArrowLeft />
+          All apps
+        </Button>
+      )}
+
+      {isLoading || connected.isLoading ? (
+        <ToolkitListSkeleton />
+      ) : error && !data ? (
+        <ErrorDisplay
+          message="Apps couldn't be loaded."
+          retryText="Try again"
+          onRetry={() => void refetch()}
+        />
+      ) : (
+        <div
+          className={cn(
+            "transition-opacity",
+            isPlaceholderData && "opacity-60",
+          )}
+        >
+          {connectedItems.length > 0 && (
+            <section className="mb-8" aria-labelledby="connected-apps">
+              <h2 id="connected-apps" className="text-section mb-3 px-4">
+                Connected
+              </h2>
+              <ToolkitList toolkits={connectedItems} />
+              {connected.hasNextPage && (
                 <Button
-                  variant="outline"
-                  className="mt-4 h-11 pointer-fine:h-9"
-                  onClick={() => setFilter("all")}
+                  autoFocus={wasFiltered}
+                  variant="ghost"
+                  size="fit"
+                  className="mt-2"
+                  onClick={() => showFilter("connected")}
                 >
-                  Browse apps
+                  See all connected apps
                 </Button>
-              </div>
-            ) : (
-              <ErrorDisplay
-                message="No apps are available right now."
-                retryText="Check again"
-                onRetry={() => void refetch()}
-              />
-            )}
-            <LoadMore
-              hasNextPage={hasNextPage && !isPlaceholderData}
-              isFetchingNextPage={isFetchingNextPage}
-              isFetchNextPageError={isFetchNextPageError}
-              onLoadMore={() => void fetchNextPage()}
+              )}
+            </section>
+          )}
+          {connectedItems.length > 0 && items.length > 0 && (
+            <h2 className="text-section mb-3 px-4">More apps</h2>
+          )}
+          {items.length > 0 ? (
+            <ToolkitList toolkits={items} />
+          ) : isFetching ||
+            hasNextPage ||
+            connectedItems.length > 0 ? null : search ? (
+            <p className="text-muted-foreground text-row px-4 break-words">
+              {filter === "connected"
+                ? `No connected app matches “${search}”.`
+                : `No app matches “${search}”. Check the spelling, or try the company's name.`}
+            </p>
+          ) : filter === "connected" ? (
+            <p className="text-muted-foreground text-row px-4">
+              No apps are connected anymore.
+            </p>
+          ) : (
+            <ErrorDisplay
+              message="No apps are available right now."
+              retryText="Check again"
+              onRetry={() => void refetch()}
             />
-          </div>
-        )}
-      </TabsContent>
-    </Tabs>
+          )}
+          <LoadMore
+            hasNextPage={hasNextPage && !isPlaceholderData}
+            isFetchingNextPage={isFetchingNextPage}
+            isFetchNextPageError={isFetchNextPageError}
+            onLoadMore={() => void fetchNextPage()}
+          />
+        </div>
+      )}
+    </div>
   );
 }

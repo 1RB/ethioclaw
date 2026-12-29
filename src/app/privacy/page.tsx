@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" lastUpdated="December 25, 2026">
+    <LegalLayout title="Privacy Policy" lastUpdated="December 30, 2026">
       <p>
         EthioClaw (&ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;)
         operates the EthioClaw platform (the &ldquo;Service&rdquo;). This
@@ -87,9 +87,9 @@ export default function PrivacyPage() {
         GitHub, and others. Composio, the service we use to connect apps, holds
         the access and refresh tokens for them. We never see or store your
         password for a third-party service. You can disconnect any app at any
-        time on the Apps page, and deleting your assistant disconnects all of
-        them where possible. To also withdraw the permission you gave, use the
-        settings of that service, such as{" "}
+        time in Settings, under Apps, and deleting your assistant disconnects
+        all of them where possible. To also withdraw the permission you gave,
+        use the settings of that service, such as{" "}
         <a href="https://myaccount.google.com/connections">
           your Google Account
         </a>

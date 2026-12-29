@@ -4,13 +4,14 @@ export const WRITING_STYLES = [
   {
     value: "professional",
     label: "Professional",
-    example: "Your 3 pm is now on Thursday. Should I tell Priya?",
+    example:
+      "Your 3 pm meeting has been moved to Thursday. Shall I inform Priya?",
   },
   {
     value: "friendly",
     label: "Friendly",
     example:
-      "All set, your 3 pm is on Thursday now. Want me to let Priya know?",
+      "Done! Your 3 pm is on Thursday now. Shall I let Priya know so she isn't waiting?",
   },
   {
     value: "playful",

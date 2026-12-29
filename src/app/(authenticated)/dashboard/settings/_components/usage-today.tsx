@@ -25,11 +25,10 @@ export function UsageToday() {
 
   const isFull = data.percent === 100;
   return (
-    <div className="mb-6">
-      <div className="text-row flex items-baseline justify-between gap-4">
-        <span id="usage-today">Today&apos;s limit</span>
-        <span className="font-medium tabular-nums">{data.percent}% used</span>
-      </div>
+    <div>
+      <p id="usage-today" className="text-row font-medium tabular-nums">
+        {data.percent}% of your limit used
+      </p>
       <Progress
         value={data.percent}
         aria-labelledby="usage-today"

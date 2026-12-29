@@ -1,23 +1,19 @@
 "use client";
 
 import moment from "moment-timezone";
+import { ChevronRight } from "lucide-react";
 import { trpc } from "~/clients/trpc";
 import { cn } from "~/lib/utils";
 import { formatDay } from "../format-time";
 import { DoorLink } from "../shell/door-link";
 import { DoorSection } from "../shell/door-section";
+import { ROW_SURFACE } from "../shell/row-surface";
 import { TODAY_PATH } from "../shell/screens";
 import { useIsShown } from "../use-is-shown";
 import { SectionError } from "./section-error";
 import { useShowInThread } from "./use-show-in-thread";
 
 const MAX_SHOWN = 5;
-
-const NOTES = {
-  done: null,
-  failed: null,
-  uncertain: "It may have gone through",
-} as const;
 
 interface ChangesProps {
   now: number;
@@ -50,22 +46,15 @@ export function Changes({ now, timezone }: ChangesProps) {
             <button
               type="button"
               onClick={() => show(messageId)}
-              className="focus-visible:ring-ring rounded-control flex min-h-13 w-full items-baseline gap-3 py-2.5 text-left outline-none focus-visible:ring-2"
+              className={ROW_SURFACE}
             >
-              <span className="min-w-0 flex-1">
-                <span
-                  className={cn(
-                    "text-row line-clamp-2 break-words",
-                    state === "failed" && "text-destructive",
-                  )}
-                >
-                  {text}
-                </span>
-                {NOTES[state] && (
-                  <span className="text-muted-foreground text-detail block">
-                    {NOTES[state]}
-                  </span>
+              <span
+                className={cn(
+                  "line-clamp-2 min-w-0 flex-1 break-words",
+                  state === "failed" && "text-destructive",
                 )}
+              >
+                {text}
               </span>
               <time
                 dateTime={moment(at).toISOString()}
@@ -75,6 +64,10 @@ export function Changes({ now, timezone }: ChangesProps) {
                   ? moment.tz(at, timezone).format("h:mm A")
                   : formatDay(at, now, timezone)}
               </time>
+              <ChevronRight
+                aria-hidden
+                className="text-muted-foreground size-4 shrink-0"
+              />
             </button>
           </li>
         ))}

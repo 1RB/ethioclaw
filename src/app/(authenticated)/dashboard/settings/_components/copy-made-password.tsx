@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { trpc } from "~/clients/trpc";
 import {
   showErrorToast,
@@ -8,6 +8,7 @@ import {
   trpcToastOnError,
 } from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
+import { useCopied } from "./use-copied";
 
 interface CopyMadePasswordProps {
   id: string;
@@ -16,6 +17,7 @@ interface CopyMadePasswordProps {
 
 /** For a password that was made up for them, which they have nowhere else. */
 export function CopyMadePassword({ id, site }: CopyMadePasswordProps) {
+  const { isCopied, showCopied } = useCopied();
   const getPassword = trpc.assistant.getMadePassword.useMutation({
     onError: trpcToastOnError,
     // Nothing keeps it here once it is copied.
@@ -33,6 +35,7 @@ export function CopyMadePassword({ id, site }: CopyMadePasswordProps) {
           ),
         }),
       ]);
+      showCopied();
       showSuccessToast("Password copied");
     } catch {
       const wasFound = await asked.then(
@@ -52,7 +55,11 @@ export function CopyMadePassword({ id, site }: CopyMadePasswordProps) {
       disabled={getPassword.isPending}
       onClick={() => void handleCopy()}
     >
-      <KeyRound className="size-4.5" />
+      {isCopied ? (
+        <Check className="size-4.5" />
+      ) : (
+        <Copy className="size-4.5" />
+      )}
     </Button>
   );
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { ROW_SURFACE } from "./row-surface";
 
 interface DoorLinkProps {
   href: string;
@@ -9,10 +10,7 @@ interface DoorLinkProps {
 /** A line of a door that leads to a page behind it. */
 export function DoorLink({ href, children }: DoorLinkProps) {
   return (
-    <Link
-      href={href}
-      className="text-row focus-visible:ring-ring rounded-control flex min-h-13 items-center gap-3 py-2 outline-none focus-visible:ring-2"
-    >
+    <Link href={href} className={ROW_SURFACE}>
       <span className="min-w-0 flex-1">{children}</span>
       <ChevronRight
         aria-hidden

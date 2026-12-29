@@ -79,12 +79,12 @@ export function NewPasswordForm({ link, onInvalidLink }: NewPasswordFormProps) {
                   className={FIELD}
                 />
               </FormControl>
-              <FormMessage role="alert" className="w-full" />
+              <FormMessage role="alert" className="text-row w-full" />
             </FormItem>
           )}
         />
         {errors.root && (
-          <p role="alert" className="text-destructive text-sm">
+          <p role="alert" className="text-destructive text-row">
             {errors.root.message}
           </p>
         )}

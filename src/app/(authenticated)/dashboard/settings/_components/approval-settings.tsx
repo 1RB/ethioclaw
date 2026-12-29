@@ -7,9 +7,9 @@ import {
   showSuccessToast,
   trpcToastOnError,
 } from "~/components/core/toast-notifications";
-import { Label } from "~/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
+import { RadioGroup } from "~/components/ui/radio-group";
 import { AutoModeDialog } from "./auto-mode-dialog";
+import { RadioRow } from "./radio-row";
 
 type ApprovalMode = NonNullable<
   RouterInputs["trustclaw"]["updateSettings"]["approvalMode"]
@@ -66,21 +66,10 @@ export function ApprovalSettings({
           if (value === "auto") setConfirming(true);
           else void handleChange("ask");
         }}
-        className="gap-1"
+        className="gap-0"
       >
         {MODES.map((mode) => (
-          <Label
-            key={mode.value}
-            className="flex cursor-pointer items-start gap-3 py-2 leading-normal"
-          >
-            <RadioGroupItem value={mode.value} className="mt-0.5" />
-            <span>
-              <span className="text-row block font-medium">{mode.label}</span>
-              <span className="text-muted-foreground text-row mt-0.5 block font-normal">
-                {mode.description}
-              </span>
-            </span>
-          </Label>
+          <RadioRow key={mode.value} {...mode} />
         ))}
       </RadioGroup>
       <AutoModeDialog

@@ -3,14 +3,20 @@
 import { useState } from "react";
 import { trpc } from "~/clients/trpc";
 import { ErrorDisplay } from "~/components/core/error-display";
-import { Input } from "~/components/ui/input";
 import { useRemovedIds } from "../../_components/undo/use-removed-ids";
 import { LoadMore } from "../../activity/_components/load-more";
+import { SettingsCard } from "../../settings/_components/settings-card";
+import { SettingsList } from "../../settings/_components/settings-list";
 import { MemoryListSkeleton } from "./memory-list.skeleton";
 import { MemoryRow } from "./memory-row";
+import { MemorySearch } from "./memory-search";
+
+/** From here on it doesn't fit on one screen. */
+const LONG_LIST = 10;
 
 export function MemoryList() {
-  const [search, setSearch] = useState("");
+  // Null until something was typed, so the field can't go away from under it
+  const [search, setSearch] = useState<string | null>(null);
   const removedIds = useRemovedIds(({ ids }) => ids);
   const {
     data,
@@ -46,18 +52,20 @@ export function MemoryList() {
   );
   if (memories.length === 0) {
     return (
-      <div className="border-border border-t py-8">
-        <h2 className="text-section">No memories yet</h2>
+      <SettingsCard>
+        <p className="text-row font-medium">No memories yet</p>
         <p className="text-muted-foreground text-row mt-1 max-w-prose">
           Add something, or tell your assistant &ldquo;remember
           that&hellip;&rdquo;. Good first things: your job, the people you
           mention often, how you like to be written to.
         </p>
-      </div>
+      </SettingsCard>
     );
   }
 
-  const term = search.trim().toLowerCase();
+  const hasSearch =
+    memories.length > LONG_LIST || hasNextPage || search !== null;
+  const term = (search ?? "").trim().toLowerCase();
   const matches = term
     ? memories.filter((memory) => memory.content.toLowerCase().includes(term))
     : memories;
@@ -70,40 +78,45 @@ export function MemoryList() {
       : "memories";
 
   return (
-    <section>
-      <div className="mb-4 flex flex-col gap-2 @xl:flex-row @xl:items-center @xl:justify-between">
-        <p className="text-muted-foreground text-row" role="status">
-          {matches.length} {noun}
-          {hasNextPage && " so far, more to load"}
-        </p>
-        <Input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search memories"
-          aria-label="Search memories"
-          className="h-11 @xl:w-64 pointer-fine:h-9"
-        />
+    <section aria-labelledby="memories">
+      <div className="mb-3 flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
+        <h2 id="memories" className="text-section px-4">
+          <span role="status">
+            {matches.length} {noun}
+            {hasNextPage && " so far, more to load"}
+          </span>
+        </h2>
+        {hasSearch && (
+          <MemorySearch value={search ?? ""} onChange={setSearch} />
+        )}
       </div>
-      {matches.length === 0 ? (
-        <p className="border-border text-muted-foreground text-row border-t py-6 break-words">
-          {hasNextPage
-            ? "No match yet. Checking older memories."
-            : `Nothing matches "${search.trim()}". Try a different word.`}
-        </p>
-      ) : (
-        <ul className="divide-border border-border divide-y border-t">
-          {matches.map((memory) => (
-            <MemoryRow key={memory.id} memory={memory} />
-          ))}
-        </ul>
-      )}
+      <SettingsCard>
+        {matches.length === 0 ? (
+          <p className="text-muted-foreground text-row break-words">
+            {hasNextPage
+              ? "No match yet. Checking older memories."
+              : `Nothing matches “${search?.trim()}”. Try a different word.`}
+          </p>
+        ) : (
+          <SettingsList>
+            {matches.map((memory) => (
+              <MemoryRow key={memory.id} memory={memory} />
+            ))}
+          </SettingsList>
+        )}
+      </SettingsCard>
       <LoadMore
         hasNextPage={hasNextPage}
         isFetchingNextPage={isFetchingNextPage}
         isFetchNextPageError={isFetchNextPageError}
         onLoadMore={() => void fetchNextPage()}
       />
+      {!hasNextPage && (
+        <p className="text-muted-foreground text-detail mt-3 max-w-prose px-4">
+          Your assistant also keeps a short summary of older messages, which
+          isn&apos;t shown here.
+        </p>
+      )}
     </section>
   );
 }

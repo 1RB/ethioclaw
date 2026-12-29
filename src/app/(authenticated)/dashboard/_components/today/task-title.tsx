@@ -6,22 +6,37 @@ interface TaskTitleProps {
   name: string;
   isOff?: boolean;
   hasFailed?: boolean;
+  /** The open row shows the name in full by itself, so it stays short here. */
+  isLong?: boolean;
 }
 
-export function TaskTitle({ time, name, isOff, hasFailed }: TaskTitleProps) {
+export function TaskTitle({
+  time,
+  name,
+  isOff,
+  hasFailed,
+  isLong,
+}: TaskTitleProps) {
   return (
-    <span className="grid grid-cols-[5.25rem_minmax(0,1fr)] items-baseline gap-x-3">
-      <span className="text-muted-foreground text-detail tabular-nums">
-        {time}
+    <>
+      <span
+        className={cn(
+          "line-clamp-2 break-words",
+          isOff && "text-muted-foreground",
+          !isLong && "group-data-[state=open]:line-clamp-none",
+        )}
+      >
+        {name}
       </span>
-      <span className={cn(isOff && "text-muted-foreground")}>
-        <span className="line-clamp-2 break-words">{name}</span>
+      <span className="text-muted-foreground text-detail block tabular-nums empty:hidden">
+        {time}
         {hasFailed && (
-          <span className="text-destructive text-detail block">
+          <span className="text-destructive group-data-[state=open]:hidden">
+            {time && " · "}
             The last run failed
           </span>
         )}
       </span>
-    </span>
+    </>
   );
 }

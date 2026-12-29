@@ -14,7 +14,7 @@ export function JumpButton({ newCount, onClick }: JumpButtonProps) {
         newCount > 0 ? `Go to the end, ${newCount} new` : "Go to the end"
       }
       onClick={onClick}
-      className="press glass text-foreground focus-visible:ring-ring pointer-events-auto relative flex size-11 shrink-0 items-center justify-center rounded-full transition-[opacity,scale] duration-150 outline-none focus-visible:ring-2 starting:scale-90 starting:opacity-0"
+      className="press glass bg-popover text-foreground focus-visible:ring-ring pointer-events-auto relative flex size-11 shrink-0 items-center justify-center rounded-full backdrop-filter-none transition-[opacity,scale] duration-150 outline-none focus-visible:ring-2 starting:scale-90 starting:opacity-0"
     >
       <ArrowDown className="size-5" />
       {newCount > 0 && (

@@ -24,7 +24,7 @@ export function SearchSide() {
       className="animate-pane-in flex h-full flex-col px-2"
     >
       <form
-        className="flex h-15 shrink-0 items-center gap-1 pr-1.5 pl-3"
+        className="mt-1.5 flex h-15 shrink-0 items-center gap-1 pr-1.5 pl-3"
         onSubmit={(event) => {
           event.preventDefault();
           goTo((picked ?? -1) + 1);

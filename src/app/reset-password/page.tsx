@@ -1,5 +1,5 @@
 import { type Metadata } from "next";
-import { ErrorDisplay } from "~/components/core/error-display";
+import { AccountPageError } from "~/components/account/account-page-error";
 import { isEmailConfigured } from "~/server/email/is-email-configured";
 import { NewPasswordPage } from "./_components/new-password-page";
 import { findResetLink, type ResetLink } from "./find-reset-link";
@@ -21,15 +21,7 @@ export default async function Page({ searchParams }: PageProps) {
   try {
     if (typeof token === "string" && token) link = await findResetLink(token);
   } catch {
-    return (
-      <div className="h-dvh">
-        <ErrorDisplay
-          message="We can't reach the server right now. Check your connection and try again."
-          retryText="Try again"
-          onRetry="refresh"
-        />
-      </div>
-    );
+    return <AccountPageError title="We can't check this link right now" />;
   }
 
   return (

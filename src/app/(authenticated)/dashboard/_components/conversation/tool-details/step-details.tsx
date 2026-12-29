@@ -19,10 +19,10 @@ export function StepDetails({ entry }: { entry: ToolLogEntry }) {
   return (
     <div className="space-y-4">
       {entry.error && (
-        <p className="text-destructive text-sm break-words">{entry.error}</p>
+        <p className="text-destructive text-row break-words">{entry.error}</p>
       )}
       {calls.length > 1 && (
-        <ul className="divide-border divide-y text-sm">
+        <ul className="divide-border text-row divide-y">
           {calls.map((call, i) => (
             <li key={i} className="py-2">
               <div className="flex justify-between gap-4">
@@ -47,7 +47,7 @@ export function StepDetails({ entry }: { entry: ToolLogEntry }) {
         <ToolDetailsSection key={title} title={title} value={value} />
       ))}
       {entry.status === "executing" && (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-muted-foreground text-row">
           Still running. The result will appear here.
         </p>
       )}

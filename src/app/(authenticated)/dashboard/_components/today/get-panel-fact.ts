@@ -9,13 +9,18 @@ export function getPanelFact([block]: PanelBlock[]): string | null {
       return `${done} of ${block.items.length} done`;
     }
     case "progress":
-      return `${formatNumber(block.value)} of ${formatNumber(block.max)}`;
-    case "stats":
-      return block.items[0]?.value ?? null;
+      return `${block.label} ${formatNumber(block.value)} of ${formatNumber(block.max)}`;
+    case "stats": {
+      const [first, ...others] = block.items;
+      if (!first) return null;
+      return others.length > 0 ? `${first.label} ${first.value}` : first.value;
+    }
     case "list":
       return block.items.length === 1
         ? "1 item"
         : `${block.items.length} items`;
+    case "table":
+      return block.rows.length === 1 ? "1 row" : `${block.rows.length} rows`;
     default:
       return null;
   }

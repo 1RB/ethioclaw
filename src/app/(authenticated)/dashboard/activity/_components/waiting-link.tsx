@@ -13,11 +13,9 @@ export function WaitingLink() {
   return (
     <Link
       href="/dashboard/today"
-      className="raised rounded-panel focus-visible:ring-ring text-row flex min-h-13 items-center justify-between gap-3 px-4 font-medium transition-colors outline-none focus-visible:ring-2"
+      className="raised rounded-panel focus-visible:ring-ring text-row flex min-h-13 items-center justify-between gap-3 px-4 font-medium outline-none focus-visible:ring-2"
     >
-      {count === 1
-        ? "1 request is waiting for you"
-        : `${count} requests are waiting for you`}
+      {count === 1 ? "1 thing waits for you" : `${count} things wait for you`}
       <ChevronRight aria-hidden className="text-muted-foreground size-4" />
     </Link>
   );

@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { trpc } from "~/clients/trpc";
 import type { RouterOutputs } from "~/clients/trpc";
-import { Button } from "~/components/ui/button";
 import { DoorSection } from "../shell/door-section";
 import { lastingClient } from "../undo/lasting-client";
 import { removeWithUndo } from "../undo/remove-with-undo";
 import { useRemovedIds } from "../undo/use-removed-ids";
 import { useAskAssistant } from "../use-ask-assistant";
+import { ShowMoreButton } from "./show-more-button";
 import { ToDoItem } from "./to-do-item";
 
 type Suggestion =
@@ -58,15 +58,11 @@ export function ToDoList({ suggestions }: { suggestions: Suggestion[] }) {
         ))}
       </ul>
       {open.length > INITIAL_COUNT && (
-        <Button
-          variant="ghost"
-          size="touch"
-          className="mt-1"
-          aria-expanded={showAll}
-          onClick={() => setShowAll(!showAll)}
-        >
-          {showAll ? "Show fewer" : `Show ${open.length - INITIAL_COUNT} more`}
-        </Button>
+        <ShowMoreButton
+          hiddenCount={open.length - INITIAL_COUNT}
+          isExpanded={showAll}
+          onToggle={() => setShowAll(!showAll)}
+        />
       )}
     </DoorSection>
   );

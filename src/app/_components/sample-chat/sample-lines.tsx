@@ -32,10 +32,7 @@ export function SampleLines({
             <RotateCcw aria-hidden />
             Again
           </Button>
-          <Button
-            asChild
-            className="h-11 rounded-full px-[1em] text-[1em] shadow-none"
-          >
+          <Button asChild className="h-11 rounded-full px-[1em] text-[1em]">
             <a href="#message">Now write your own</a>
           </Button>
         </>

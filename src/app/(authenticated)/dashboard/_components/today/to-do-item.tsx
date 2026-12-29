@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, X } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import type { RouterOutputs } from "~/clients/trpc";
 import { Button } from "~/components/ui/button";
 import {
@@ -8,6 +8,9 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "~/components/ui/collapsible";
+import { cn } from "~/lib/utils";
+import { ROW_HOVER } from "../shell/row-surface";
+import { useOpenRow } from "../shell/use-open-row";
 
 interface ToDoItemProps {
   suggestion: RouterOutputs["assistant"]["getOverview"]["suggestions"][number];
@@ -15,54 +18,65 @@ interface ToDoItemProps {
   onDismiss: () => void;
 }
 
+/** A row that also has its action beside it. What that sends is inside. */
 export function ToDoItem({ suggestion, onRun, onDismiss }: ToDoItemProps) {
   const { title, detail, actionLabel, prompt } = suggestion;
+  const id = `suggestion-${suggestion.id}`;
+  const isOpen = useOpenRow(({ openId }) => openId === id);
+
+  const chevron = (
+    <ChevronDown
+      aria-hidden
+      className="text-muted-foreground ml-1 inline size-3.5 align-[-0.15em] transition-[rotate] duration-160 group-data-[state=open]:rotate-180"
+    />
+  );
 
   return (
-    <li className="pt-3 pb-2">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="text-row font-medium break-words">{title}</p>
-          {detail && (
-            <p className="text-muted-foreground text-detail mt-0.5 break-words">
-              {detail}
-            </p>
-          )}
-        </div>
-        <Button
-          variant="ghost"
-          size="icon-touch"
-          className="text-muted-foreground -mt-2.5 -mr-3"
-          aria-label={`Dismiss: ${title}`}
-          onClick={onDismiss}
-        >
-          <X className="size-4.5!" />
-        </Button>
-      </div>
-      <Collapsible>
-        <div className="mt-2 flex flex-wrap items-center gap-x-3">
+    <li>
+      <Collapsible
+        open={isOpen}
+        onOpenChange={() => useOpenRow.getState().toggle(id)}
+        className={cn(
+          "rounded-panel -mx-3 px-3",
+          isOpen ? "raised my-1" : ROW_HOVER,
+        )}
+      >
+        {/* A long action goes below the words instead of squeezing them */}
+        <div className="flex flex-wrap items-center gap-x-3 py-1">
+          <CollapsibleTrigger className="group focus-visible:ring-ring rounded-control min-h-13 min-w-0 flex-[1_1_10rem] py-1.5 text-left outline-none focus-visible:ring-2">
+            <span className="text-row block font-medium break-words">
+              {title}
+              {!detail && chevron}
+            </span>
+            {detail && (
+              <span className="text-muted-foreground text-detail block break-words">
+                {detail}
+                {chevron}
+              </span>
+            )}
+          </CollapsibleTrigger>
           <Button
             variant="outline"
-            className="rounded-control text-row h-11 max-w-full shadow-none pointer-fine:h-9"
+            size="fit"
+            className="my-1 max-w-full"
             onClick={onRun}
           >
             <span className="truncate">{actionLabel}</span>
           </Button>
-          <CollapsibleTrigger
-            aria-label={`What "${actionLabel}" sends for: ${title}`}
-            className="group text-muted-foreground hover:text-foreground focus-visible:ring-ring text-detail flex min-h-11 items-center gap-1 rounded-md px-1 transition-colors outline-none focus-visible:ring-2"
-          >
-            What this sends
-            <ChevronRight
-              aria-hidden
-              className="size-3.5 transition-transform group-data-[state=open]:rotate-90"
-            />
-          </CollapsibleTrigger>
         </div>
-        <CollapsibleContent>
-          <p className="raised text-detail rounded-control mt-1 mb-2 px-3 py-2.5 break-words whitespace-pre-wrap">
-            {prompt}
+        <CollapsibleContent className="pt-1 pb-2 transition-opacity duration-160 starting:opacity-0">
+          <p className="text-muted-foreground text-detail break-words whitespace-pre-wrap">
+            Sends: {prompt}
           </p>
+          <Button
+            variant="ghost"
+            size="fit"
+            className="text-muted-foreground mt-1 -ml-3 px-3 font-normal"
+            aria-label={`Dismiss: ${title}`}
+            onClick={onDismiss}
+          >
+            Dismiss
+          </Button>
         </CollapsibleContent>
       </Collapsible>
     </li>

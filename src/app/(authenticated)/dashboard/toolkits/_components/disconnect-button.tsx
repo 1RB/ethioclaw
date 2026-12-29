@@ -36,7 +36,8 @@ export function DisconnectButton({ toolkit, name }: DisconnectButtonProps) {
       trigger={
         <Button
           variant="ghost"
-          className="text-muted-foreground -mr-3 ml-auto h-11 pointer-fine:h-9"
+          size="fit"
+          className="text-muted-foreground -mr-3 ml-auto px-3"
           aria-label={`${name} is connected. Disconnect`}
         >
           Disconnect
@@ -46,11 +47,10 @@ export function DisconnectButton({ toolkit, name }: DisconnectButtonProps) {
       description={
         <>
           {isEmail
-            ? "I can't read or send your email until you connect it again."
-            : `I can't use ${name} until you connect it again.`}
+            ? "Your assistant can't read or send your email until you connect it again."
+            : `Your assistant can't use ${name} until you connect it again.`}
           {isGoogle && (
-            <>
-              {" "}
+            <span className="mt-2 block">
               Google may keep the permission until you remove it in{" "}
               <a
                 href="https://myaccount.google.com/connections"
@@ -61,7 +61,7 @@ export function DisconnectButton({ toolkit, name }: DisconnectButtonProps) {
                 your Google Account
               </a>
               .
-            </>
+            </span>
           )}
         </>
       }

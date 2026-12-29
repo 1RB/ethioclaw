@@ -551,7 +551,7 @@ export function Composer({ userId, assistantName }: ComposerProps) {
       case "talk":
         openVoice();
         return;
-      case "mention": {
+      case "crew": {
         const next = joinText(shown, "@");
         change(next);
         focusComposer();

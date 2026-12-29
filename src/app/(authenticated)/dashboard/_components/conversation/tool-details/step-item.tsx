@@ -19,16 +19,22 @@ const STATUS = {
   stopped: { icon: Minus, label: "Not done" },
 } as const;
 
+interface StepItemProps {
+  entry: ToolLogEntry;
+  /** Then it is what they came for, so it is open already. */
+  isOnly: boolean;
+}
+
 /** One step, which opens in place to what was sent and what came back. */
-export function StepItem({ entry }: { entry: ToolLogEntry }) {
+export function StepItem({ entry, isOnly }: StepItemProps) {
   const { title, running, detail } = describeStep(entry);
   const { icon: Icon, label } = STATUS[entry.status];
   const note = entry.error ?? detail;
 
   return (
     <li>
-      <Collapsible>
-        <CollapsibleTrigger className="group focus-visible:ring-ring flex min-h-11 w-full items-start gap-3 rounded-md py-2.5 text-left outline-none focus-visible:ring-2">
+      <Collapsible defaultOpen={isOnly}>
+        <CollapsibleTrigger className="group focus-visible:ring-ring rounded-control flex min-h-11 w-full items-start gap-3 py-2.5 text-left outline-none focus-visible:ring-2">
           <span className="text-muted-foreground mt-1 shrink-0">
             <Icon className="size-4" />
             <span className="sr-only">{label}</span>

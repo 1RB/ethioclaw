@@ -126,7 +126,7 @@ export function ResetRequestForm({
                   }}
                 />
               )}
-              <FormMessage role="alert" />
+              <FormMessage role="alert" className="text-row" />
             </FormItem>
           )}
         />
@@ -134,7 +134,7 @@ export function ResetRequestForm({
           <p
             role="alert"
             className={cn(
-              "text-destructive text-sm",
+              "text-destructive text-row",
               isWide && "md:order-last md:col-span-full",
             )}
           >

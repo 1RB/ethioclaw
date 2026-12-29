@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { trpc } from "~/clients/trpc";
@@ -26,7 +27,17 @@ import {
 } from "~/server/api/routers/assistant/setBriefSchedule.schema";
 import { TimezoneSelect } from "../../settings/_components/timezone-select";
 
+const isSame = (a: SetBriefScheduleInput, b: SetBriefScheduleInput) =>
+  a.enabled === b.enabled &&
+  a.time === b.time &&
+  a.timezone === b.timezone &&
+  a.weekdaysOnly === b.weekdaysOnly;
+
+/** Off, it is set up and turned on with one button. On, each change saves itself. */
 export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
+  const isOn = schedule.enabled;
+  const wasOnRef = useRef(isOn);
+  const powerRef = useRef<HTMLButtonElement>(null);
   const utils = trpc.useUtils();
   const form = useForm<SetBriefScheduleInput>({
     resolver: zodResolver(setBriefScheduleInput),
@@ -36,6 +47,8 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
     resetOptions: { keepDirtyValues: true },
   });
   const setBriefSchedule = trpc.assistant.setBriefSchedule.useMutation({
+    // One after the other, so an older change never lands on a newer one
+    scope: { id: "brief-schedule" },
     onError: trpcToastOnError,
     onSuccess: async () => {
       void utils.trustclaw.getCronJobs.invalidate();
@@ -44,52 +57,66 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
     },
   });
 
+  const { isPending } = setBriefSchedule;
+  const isTurningOff = isPending && !setBriefSchedule.variables.enabled;
+
+  // The switch and the button take each other's place
+  useEffect(() => {
+    if (isPending || wasOnRef.current === isOn) return;
+    wasOnRef.current = isOn;
+    if (document.activeElement === document.body) {
+      powerRef.current?.focus({ preventScroll: true });
+    }
+  }, [isOn, isPending]);
+
   const handleSubmit = async (values: SetBriefScheduleInput) => {
+    if (!isPending && isSame(values, schedule)) return;
     try {
       await setBriefSchedule.mutateAsync(values);
-      form.reset(values);
-      showSuccessToast(
-        values.enabled === schedule.enabled
-          ? "Brief schedule saved"
-          : values.enabled
-            ? "Morning brief is on"
-            : "Morning brief is off",
-      );
+      // Unless something was changed meanwhile, which saves itself
+      if (isSame({ ...form.getValues(), enabled: values.enabled }, values)) {
+        form.reset(values);
+      }
+      if (values.enabled !== isOn) {
+        showSuccessToast(
+          values.enabled ? "Morning brief is on" : "Morning brief is off",
+        );
+      }
     } catch {
       // trpcToastOnError already told the user
-      form.resetField("enabled");
+      if (isOn) form.reset(schedule);
     }
+  };
+  const handleTurnOn = form.handleSubmit((values) =>
+    handleSubmit({ ...values, enabled: true }),
+  );
+  const handleTurnOff = form.handleSubmit(
+    (values) => handleSubmit({ ...values, enabled: false }),
+    () => handleSubmit({ ...schedule, enabled: false }),
+  );
+  const saveIfOn = () => {
+    if (isOn) void form.handleSubmit(handleSubmit)();
   };
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)}>
-        <FormField
-          control={form.control}
-          name="enabled"
-          render={({ field }) => (
-            <FormItem className="flex items-start justify-between gap-4">
-              <p className="text-muted-foreground text-row max-w-prose min-w-0">
-                A short summary of your day from the apps you&apos;ve connected,
-                sent to you in the conversation.
-              </p>
-              <FormControl>
-                <Switch
-                  aria-label="Morning brief"
-                  className="relative mt-0.5 after:absolute after:-inset-3.5"
-                  checked={field.value}
-                  disabled={setBriefSchedule.isPending}
-                  onCheckedChange={(checked) => {
-                    field.onChange(checked);
-                    void form.handleSubmit(handleSubmit, () =>
-                      form.resetField("enabled"),
-                    )();
-                  }}
-                />
-              </FormControl>
-            </FormItem>
+      <form onSubmit={handleTurnOn}>
+        <div className="flex items-start justify-between gap-4">
+          <p className="text-muted-foreground text-row max-w-prose min-w-0">
+            A short summary of your day from the apps you&apos;ve connected,
+            sent to you in the conversation.
+          </p>
+          {isOn && (
+            <Switch
+              ref={powerRef}
+              aria-label="Morning brief"
+              className="relative mt-0.5 after:absolute after:-inset-3.5"
+              checked={!isTurningOff}
+              disabled={isTurningOff}
+              onCheckedChange={() => void handleTurnOff()}
+            />
           )}
-        />
+        </div>
         <div className="mt-5 grid gap-4 @xl:grid-cols-[10rem_1fr]">
           <FormField
             control={form.control}
@@ -98,7 +125,15 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
               <FormItem>
                 <FormLabel>Time</FormLabel>
                 <FormControl>
-                  <Input type="time" className="h-11" {...field} />
+                  <Input
+                    type="time"
+                    className="h-11"
+                    {...field}
+                    onBlur={() => {
+                      field.onBlur();
+                      saveIfOn();
+                    }}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -111,14 +146,20 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
               <FormItem className="min-w-0">
                 <FormLabel>Time zone</FormLabel>
                 <FormControl>
-                  <TimezoneSelect {...field} />
+                  <TimezoneSelect
+                    {...field}
+                    onChange={(event) => {
+                      field.onChange(event);
+                      saveIfOn();
+                    }}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
             )}
           />
         </div>
-        <div className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
+        <div className="mt-3 flex min-h-11 items-center gap-3">
           <FormField
             control={form.control}
             name="weekdaysOnly"
@@ -127,26 +168,30 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
                 <FormControl>
                   <Checkbox
                     checked={field.value}
-                    onCheckedChange={(checked) =>
-                      field.onChange(checked === true)
-                    }
+                    onCheckedChange={(checked) => {
+                      field.onChange(checked === true);
+                      saveIfOn();
+                    }}
                   />
                 </FormControl>
                 <FormLabel className="py-4">Weekdays only</FormLabel>
               </FormItem>
             )}
           />
-          {form.formState.isDirty && (
-            <Button
-              type="submit"
-              className="h-11 pointer-fine:h-9"
-              disabled={setBriefSchedule.isPending}
-            >
-              {setBriefSchedule.isPending && <Spinner />}
-              Save schedule
-            </Button>
-          )}
+          {isOn && isPending && <Spinner className="text-muted-foreground" />}
         </div>
+        {!isOn && (
+          <Button
+            ref={powerRef}
+            type="submit"
+            size="fit"
+            className="mt-2 w-full"
+            disabled={isPending}
+          >
+            {isPending && <Spinner />}
+            Turn on morning brief
+          </Button>
+        )}
       </form>
     </Form>
   );

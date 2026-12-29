@@ -6,11 +6,10 @@ import { cn } from "~/lib/utils";
 /**
  * The page melts away under it, without an edge. Over a sky that is all.
  * Elsewhere there is a little of the page's colour too, so the words can be read.
- * A section says with `data-bar` what it needs: "clear", or "dark" where it is
- * dark in both themes.
+ * A section that is a sky says so with `data-bar="clear"`.
  */
 export function LandingHeader({ children }: { children: ReactNode }) {
-  const [bar, setBar] = useState("clear");
+  const [isOverSky, setIsOverSky] = useState(true);
 
   useEffect(() => {
     let below: Element | null = null;
@@ -21,7 +20,7 @@ export function LandingHeader({ children }: { children: ReactNode }) {
           if (isIntersecting) below = target;
           else if (below === target) below = null;
         }
-        setBar(below?.getAttribute("data-bar") ?? "");
+        setIsOverSky(below !== null);
       },
       { rootMargin: "-4% 0px -95% 0px" },
     );
@@ -32,12 +31,7 @@ export function LandingHeader({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <header
-      className={cn(
-        "text-foreground sticky top-0 z-50 [@media(scripting:none)]:static",
-        bar === "dark" && "dark",
-      )}
-    >
+    <header className="text-foreground sticky top-0 z-50 [@media(scripting:none)]:static">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-28"
@@ -48,7 +42,7 @@ export function LandingHeader({ children }: { children: ReactNode }) {
         <div
           className={cn(
             "from-background/80 via-background/65 absolute inset-0 bg-linear-to-b via-50% to-transparent transition-opacity duration-300",
-            bar === "clear" && "opacity-0",
+            isOverSky && "opacity-0",
           )}
         />
       </div>

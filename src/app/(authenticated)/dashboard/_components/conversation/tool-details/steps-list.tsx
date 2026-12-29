@@ -39,7 +39,11 @@ export function StepsList({ replyId }: StepsListProps) {
   return (
     <ol className="divide-border divide-y">
       {data.steps.map((step) => (
-        <StepItem key={step.toolCallId} entry={toToolEntry(step, isRunning)} />
+        <StepItem
+          key={step.toolCallId}
+          entry={toToolEntry(step, isRunning)}
+          isOnly={data.steps.length === 1}
+        />
       ))}
     </ol>
   );

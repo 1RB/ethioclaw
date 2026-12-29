@@ -104,7 +104,7 @@ export const SECTION_TEXTS: Record<
   websites: {
     title: "Sites and passwords",
     description:
-      "Where your assistant can sign in with its own browser. It never sees a password.",
+      "Where your assistant can sign in with its own browser. Passwords are encrypted, and it never sees them.",
   },
   notifications: {
     title: "Notifications",
@@ -122,11 +122,11 @@ export const SECTION_TEXTS: Record<
   },
   usage: {
     title: "Model and usage",
-    description: "Which AI model answers you, and how much it has done.",
+    description: "How much of today is left, and which AI model answers you.",
   },
   account: {
     title: "Account",
-    description: "Who is signed in here.",
+    description: "Log out, or delete your assistant.",
   },
 };
 

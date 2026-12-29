@@ -29,7 +29,7 @@ export function TimezoneSelect({
       <select
         value={value}
         className={cn(
-          "border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 h-11 w-full min-w-0 appearance-none truncate rounded-md border pr-9 pl-3 text-base transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:opacity-50 pointer-fine:text-sm",
+          "border-input dark:bg-input/30 [&_option]:bg-popover [&_option]:text-popover-foreground [&_optgroup]:bg-popover [&_optgroup]:text-popover-foreground focus-visible:border-ring focus-visible:ring-ring/50 rounded-control pointer-fine:text-row h-11 w-full min-w-0 appearance-none truncate border bg-transparent pr-9 pl-3 text-base transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:opacity-50",
           className,
         )}
         {...props}
@@ -48,7 +48,7 @@ export function TimezoneSelect({
           </optgroup>
         ))}
       </select>
-      <ChevronDown className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" />
+      <ChevronDown className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 opacity-50" />
     </div>
   );
 }

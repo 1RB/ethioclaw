@@ -48,7 +48,8 @@ export function TimezoneOffer({ savedTimezone }: { savedTimezone: string }) {
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           type="button"
-          className="h-11 max-w-full pointer-fine:h-9"
+          size="fit"
+          className="max-w-full"
           disabled={updateSettings.isPending}
           onClick={() => void handleChoose(offer)}
         >
@@ -58,7 +59,7 @@ export function TimezoneOffer({ savedTimezone }: { savedTimezone: string }) {
         <Button
           type="button"
           variant="ghost"
-          className="h-11 pointer-fine:h-9"
+          size="fit"
           disabled={updateSettings.isPending}
           onClick={() => void handleChoose(CHOSEN_UTC)}
         >

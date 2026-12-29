@@ -25,7 +25,7 @@ export function ConnectionActions({ connections }: ConnectionActionsProps) {
         connected.has(toolkit) ? (
           <p
             key={toolkit}
-            className="text-muted-foreground flex h-11 items-center gap-2 px-1 text-sm md:h-9"
+            className="text-muted-foreground text-row flex h-11 items-center gap-2 px-1 pointer-fine:h-9"
           >
             <Check className="size-4" />
             <span>
@@ -33,7 +33,7 @@ export function ConnectionActions({ connections }: ConnectionActionsProps) {
             </span>
           </p>
         ) : (
-          <Button key={toolkit} asChild className="h-11 md:h-9">
+          <Button key={toolkit} asChild size="fit">
             <Link href={redirectUrl} target="_blank" rel="noopener noreferrer">
               <span>
                 Connect <span className="capitalize">{toolkit}</span>

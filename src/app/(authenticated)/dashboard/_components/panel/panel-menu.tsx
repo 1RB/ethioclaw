@@ -14,7 +14,7 @@ import { lastingClient } from "../undo/lasting-client";
 import { removeWithUndo } from "../undo/remove-with-undo";
 import { useAskAssistant } from "../use-ask-assistant";
 
-const ITEM = "text-row h-11 w-full justify-start font-normal pointer-fine:h-9";
+const ITEM = "w-full justify-start font-normal";
 
 interface PanelMenuProps {
   panel: RouterOutputs["assistant"]["listPanels"][number];
@@ -60,7 +60,12 @@ export function PanelMenu({ panel, onTogglePin }: PanelMenuProps) {
       <PopoverContent align="end" className="rounded-control w-64 p-1">
         {refreshPrompt && (
           <>
-            <Button variant="ghost" className={ITEM} onClick={handleRefresh}>
+            <Button
+              variant="ghost"
+              size="fit"
+              className={ITEM}
+              onClick={handleRefresh}
+            >
               <RefreshCw />
               Refresh
             </Button>
@@ -71,6 +76,7 @@ export function PanelMenu({ panel, onTogglePin }: PanelMenuProps) {
         )}
         <Button
           variant="ghost"
+          size="fit"
           className={ITEM}
           onClick={() => {
             setOpen(false);
@@ -82,6 +88,7 @@ export function PanelMenu({ panel, onTogglePin }: PanelMenuProps) {
         </Button>
         <Button
           variant="ghost"
+          size="fit"
           className={`${ITEM} text-destructive hover:text-destructive`}
           onClick={handleDelete}
         >

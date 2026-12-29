@@ -5,18 +5,13 @@ import {
   showSuccessToast,
   trpcToastOnError,
 } from "~/components/core/toast-notifications";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
+import { RadioGroup } from "~/components/ui/radio-group";
 import {
   allowedModelSchema,
   getUsedModel,
   type AllowedModel,
 } from "~/server/api/routers/trustclaw/allowed-models.schema";
+import { RadioRow } from "./radio-row";
 import { SettingsSection } from "./settings-section";
 
 const MODELS: { value: AllowedModel; label: string; description: string }[] = [
@@ -58,33 +53,18 @@ export function ModelSettings({ currentModel }: { currentModel: string }) {
   };
 
   return (
-    <SettingsSection
-      title="Model"
-      description="The AI model that powers your assistant."
-    >
-      <Select
+    <SettingsSection title="Model" headingId="model">
+      <RadioGroup
+        aria-labelledby="model"
         value={selected}
         disabled={updateSettings.isPending}
         onValueChange={(value) => void handleChange(value)}
+        className="gap-0"
       >
-        <SelectTrigger aria-label="Model" className="h-11! w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {MODELS.map((model) => (
-            <SelectItem
-              key={model.value}
-              value={model.value}
-              className="min-h-11 pointer-fine:min-h-9"
-            >
-              <span>{model.label}</span>
-              <span className="text-muted-foreground ml-2">
-                {model.description}
-              </span>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        {MODELS.map((model) => (
+          <RadioRow key={model.value} {...model} />
+        ))}
+      </RadioGroup>
     </SettingsSection>
   );
 }

@@ -8,7 +8,7 @@ import { useClock } from "../today/use-clock";
 import { useRemovedIds } from "../undo/use-removed-ids";
 import { PanelCard } from "./panel-card";
 
-const FRAME = "border-border rounded-panel w-full border p-4";
+const FRAME = "border-border bg-card rounded-panel w-full border p-4";
 
 interface LivePanelProps {
   panelId: string;
@@ -41,7 +41,7 @@ export function LivePanel({ panelId }: LivePanelProps) {
         <p className="text-muted-foreground text-row">
           This panel couldn&apos;t be loaded.
         </p>
-        <Button variant="outline" size="touch" onClick={() => void refetch()}>
+        <Button variant="outline" size="fit" onClick={() => void refetch()}>
           Try again
         </Button>
       </div>

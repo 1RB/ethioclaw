@@ -10,8 +10,8 @@ export function formatDayAndTime(date: Date, now: number, timezone: string) {
     nextDay: "[tomorrow at] h:mm A",
     nextWeek: "dddd [at] h:mm A",
     lastDay: "[yesterday at] h:mm A",
-    lastWeek: "dddd, MMMM D [at] h:mm A",
-    sameElse: "MMMM D, YYYY [at] h:mm A",
+    lastWeek: "dddd, D MMMM [at] h:mm A",
+    sameElse: "D MMMM YYYY [at] h:mm A",
   });
 }
 

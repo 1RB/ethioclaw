@@ -5,10 +5,9 @@ import { describeApp } from "../trustclaw/agent/approvals/describe-app";
 const BUILT_IN_TITLES: Record<string, string> = {
   memory_save: "Saved to memory",
   memory_search: "Looked through memory",
-  schedule: "Managed scheduled tasks",
-  panel_save: "Updated a panel",
-  panel_list: "Checked your panels",
-  suggest_action: "Added a to-do",
+  panel_save: "Updated a list or tracker",
+  panel_list: "Checked your lists and trackers",
+  suggest_action: "Suggested something",
   brief_publish: "Published your brief",
   delegate: "Handed work to the crew",
   read_file: "Read a file",
@@ -53,6 +52,26 @@ const SILENT_TOOLS = new Set([
   "approve_request",
 ]);
 
+/** Null for a call to an app. */
+function getBuiltInTitle(
+  toolName: string,
+  input: Record<string, unknown>,
+): string | null {
+  if (toolName === "schedule") {
+    if (input.action === "create") return "Scheduled a task";
+    return input.action === "delete"
+      ? "Deleted a scheduled task"
+      : "Checked the scheduled tasks";
+  }
+  return Object.hasOwn(BUILT_IN_TITLES, toolName)
+    ? (BUILT_IN_TITLES[toolName] ?? null)
+    : null;
+}
+
+export function isBuiltInTool(toolName: string): boolean {
+  return getBuiltInTitle(toolName, {}) !== null;
+}
+
 export function isSilentTool(toolName: string): boolean {
   return SILENT_TOOLS.has(toolName);
 }
@@ -69,8 +88,7 @@ export function describeToolUse(
   toolName: string,
   input: Record<string, unknown>,
 ): ToolUseDescription {
-  const builtIn =
-    Object.hasOwn(BUILT_IN_TITLES, toolName) && BUILT_IN_TITLES[toolName];
+  const builtIn = getBuiltInTitle(toolName, input);
   if (!builtIn) {
     const { slugs } = classifyToolCall(toolName, input);
     return { title: buildTitle(slugs, input), detail: describeApp(slugs).name };

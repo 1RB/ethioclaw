@@ -19,14 +19,14 @@ export function ToolDetailsSection({ title, value }: ToolDetailsSectionProps) {
   return (
     <section>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">{title}</h3>
+        <h3 className="text-row font-medium">{title}</h3>
         <CopyButton text={text} label={`Copy ${title.toLowerCase()}`} />
       </div>
-      <pre className="bg-muted mt-1 rounded-lg p-3 font-mono text-xs leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">
+      <pre className="bg-muted rounded-control mt-1 p-3 font-mono text-xs leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">
         {text.slice(0, MAX_SHOWN)}
       </pre>
       {text.length > MAX_SHOWN && (
-        <p className="text-muted-foreground mt-2 text-xs">
+        <p className="text-muted-foreground text-detail mt-2">
           Showing the first part. Copy to get all of it.
         </p>
       )}

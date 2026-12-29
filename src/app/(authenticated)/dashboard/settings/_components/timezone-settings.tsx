@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { trpc } from "~/clients/trpc";
 import {
   showSuccessToast,
@@ -8,6 +9,7 @@ import {
 import { Button } from "~/components/ui/button";
 import { CHOSEN_UTC } from "./account-timezone";
 import { SettingsCard } from "./settings-card";
+import { TimeThere } from "./time-there";
 import { TimezoneSelect } from "./timezone-select";
 import { useDeviceTimezone } from "./use-device-timezone";
 
@@ -16,6 +18,7 @@ export function TimezoneSettings({
 }: {
   currentTimezone: string;
 }) {
+  const timeId = useId();
   const deviceTimezone = useDeviceTimezone();
   const utils = trpc.useUtils();
   const current = currentTimezone === CHOSEN_UTC ? "UTC" : currentTimezone;
@@ -46,14 +49,18 @@ export function TimezoneSettings({
     <SettingsCard>
       <TimezoneSelect
         aria-label="Time zone"
+        aria-describedby={timeId}
+        className="pointer-fine:h-9"
         value={selected}
         disabled={updateSettings.isPending}
         onChange={(event) => void handleChange(event.target.value)}
       />
+      <TimeThere id={timeId} timezone={selected} />
       {deviceTimezone && deviceTimezone !== selected && (
         <Button
           variant="ghost"
-          className="text-row mt-1 -ml-3 h-auto min-h-11 max-w-full px-3 text-left whitespace-normal pointer-fine:min-h-9"
+          size="fit"
+          className="mt-1 -ml-3 px-3"
           disabled={updateSettings.isPending}
           onClick={() => void handleChange(deviceTimezone)}
         >

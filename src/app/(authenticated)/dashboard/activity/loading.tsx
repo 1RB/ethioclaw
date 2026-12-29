@@ -3,10 +3,7 @@ import { ActivityListSkeleton } from "./_components/activity-list.skeleton";
 
 export default function Loading() {
   return (
-    <PageFrame
-      title="Everything it did"
-      description="What your assistant has done, and how it went."
-    >
+    <PageFrame title="Everything it did">
       <ActivityListSkeleton />
     </PageFrame>
   );

@@ -14,6 +14,8 @@ export interface VoiceState {
   /** The last spoken reply. It stays up until the person says something. */
   answer: string;
   problem: string | null;
+  /** The problem is with hearing them, not with what came of it. */
+  isDeaf: boolean;
 }
 
 interface VoiceSessionOptions {
@@ -41,7 +43,7 @@ export class VoiceSession {
 
     const recognition = createRecognition();
     if (!recognition) {
-      this.pause("This browser can't turn speech into text.");
+      this.pause("This browser can't turn speech into text.", true);
       return;
     }
     this.recognition = recognition;
@@ -67,7 +69,7 @@ export class VoiceSession {
         this.wait();
         this.options.onHeard(text);
       } else if (problem) {
-        this.pause(problem);
+        this.pause(problem, true);
       } else if (++this.emptyTurns < MAX_EMPTY_TURNS) {
         this.listen();
       } else {
@@ -80,7 +82,7 @@ export class VoiceSession {
     try {
       recognition.start();
     } catch {
-      this.pause(describeSpeechError("unknown"));
+      this.pause(describeSpeechError("unknown"), true);
     }
   }
 
@@ -126,9 +128,9 @@ export class VoiceSession {
     }
   }
 
-  pause(problem: string | null = null) {
+  pause(problem: string | null = null, isDeaf = false) {
     this.release();
-    this.options.onChange({ phase: "paused", problem });
+    this.options.onChange({ phase: "paused", problem, isDeaf });
   }
 
   end() {

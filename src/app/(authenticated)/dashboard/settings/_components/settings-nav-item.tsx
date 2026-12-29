@@ -35,7 +35,7 @@ export function SettingsNavItem({
       }}
       className={cn(
         "text-row focus-visible:ring-ring active:bg-accent flex min-h-13 items-center gap-3 px-4 transition-colors duration-100 outline-none focus-visible:ring-2 focus-visible:ring-inset",
-        "lg:hover:bg-foreground/6 lg:min-h-11 lg:rounded-lg lg:px-2.5 lg:pointer-fine:min-h-10",
+        "lg:hover:bg-foreground/6 lg:rounded-control lg:min-h-11 lg:px-2.5 lg:pointer-fine:min-h-10",
         isCurrent && "lg:bg-foreground/9 lg:font-medium",
       )}
     >

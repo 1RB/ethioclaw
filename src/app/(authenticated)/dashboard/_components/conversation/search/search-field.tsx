@@ -7,6 +7,7 @@ const MAX_QUERY = 100;
 interface SearchFieldProps {
   search: MessageSearch;
   className?: string;
+  hasClear?: boolean;
   onFocus?: () => void;
   onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
   /** At its end, such as which match is shown. */
@@ -16,6 +17,7 @@ interface SearchFieldProps {
 export function SearchField({
   search: { inputRef, typed, type },
   className,
+  hasClear = true,
   onFocus,
   onKeyDown,
   children,
@@ -43,7 +45,7 @@ export function SearchField({
         className="text-bubble placeholder:text-muted-foreground h-full min-w-0 flex-1 bg-transparent px-2.5 outline-none [&::-webkit-search-cancel-button]:hidden"
       />
       {children}
-      {typed !== "" && (
+      {hasClear && typed !== "" && (
         <button
           type="button"
           aria-label="Clear"

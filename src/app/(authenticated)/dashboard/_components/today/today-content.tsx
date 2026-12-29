@@ -7,7 +7,6 @@ import { Kept } from "./kept";
 import { Later } from "./later";
 import { SectionError } from "./section-error";
 import { ToDoList } from "./to-do-list";
-import { useIsFirstDay } from "./use-is-first-day";
 import { Waiting } from "./waiting";
 
 interface TodayContentProps {
@@ -17,6 +16,8 @@ interface TodayContentProps {
   dailyCheck: string | null;
   now: number;
   timezone: string;
+  /** Null until that is known. */
+  isFirstDay: boolean | null;
 }
 
 /** A part with nothing to show isn't there, and each one loads and fails alone. */
@@ -26,9 +27,8 @@ export function TodayContent({
   dailyCheck,
   now,
   timezone,
+  isFirstDay,
 }: TodayContentProps) {
-  const isFirstDay = useIsFirstDay(overview?.brief !== null);
-
   return (
     <div className="space-y-9 *:empty:hidden">
       {!overview && (

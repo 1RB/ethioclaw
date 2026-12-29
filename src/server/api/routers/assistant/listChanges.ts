@@ -26,18 +26,28 @@ export const listChanges = protectedProcedure
 
     const seen = new Set<string>();
     return messages
-      .flatMap(({ id: messageId, createdAt: at, record }) =>
-        (["done", "failed", "uncertain"] as const).flatMap((state) =>
-          (record?.[state] ?? []).map(({ toolCallId, text }) => ({
-            // A crew member can change several things in one call
-            id: `${toolCallId} ${text}`,
-            text,
-            state,
-            messageId,
-            at,
-          })),
-        ),
-      )
+      .flatMap(({ id: messageId, createdAt: at, record, parts }) => {
+        // Suggestions have a section of their own, and change nothing yet
+        const suggestions = new Set(
+          parts.flatMap((part) =>
+            part.type === "dynamic-tool" && part.toolName === "suggest_action"
+              ? [part.toolCallId]
+              : [],
+          ),
+        );
+        return (["done", "failed", "uncertain"] as const).flatMap((state) =>
+          (record?.[state] ?? [])
+            .filter(({ toolCallId }) => !suggestions.has(toolCallId))
+            .map(({ toolCallId, text }) => ({
+              // A crew member can change several things in one call
+              id: `${toolCallId} ${text}`,
+              text,
+              state,
+              messageId,
+              at,
+            })),
+        );
+      })
       .reverse()
       .filter(({ id }) => !seen.has(id) && seen.add(id))
       .slice(0, MAX_CHANGES);

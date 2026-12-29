@@ -8,7 +8,7 @@ import { auth } from "~/server/auth";
 import { db } from "~/server/clients/db";
 import { isEmailConfigured } from "~/server/email/is-email-configured";
 import { getHelloOrigin } from "~/server/hello/get-hello-origin";
-import { ErrorDisplay } from "~/components/core/error-display";
+import { AccountPageError } from "~/components/account/account-page-error";
 
 interface PageProps {
   searchParams: Promise<{
@@ -34,15 +34,7 @@ export default async function Page({ searchParams }: PageProps) {
   try {
     session = await auth.api.getSession({ headers: await headers() });
   } catch {
-    return (
-      <div className="h-dvh">
-        <ErrorDisplay
-          message="We can't reach the server right now. Check your connection and try again."
-          retryText="Try again"
-          onRetry="refresh"
-        />
-      </div>
-    );
+    return <AccountPageError title="We can't sign you in right now" />;
   }
 
   if (session) {

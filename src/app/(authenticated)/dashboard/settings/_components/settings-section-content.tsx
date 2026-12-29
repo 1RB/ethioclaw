@@ -13,10 +13,12 @@ import { AssistantNameForm } from "./assistant-name-form";
 import { ModelSettings } from "./model-settings";
 import { SettingsCard } from "./settings-card";
 import type { SettingsSectionName } from "./settings-pages";
+import { SettingsSection } from "./settings-section";
 import { SettingsSkeleton } from "./settings.skeleton";
 import { TelegramSettings } from "./telegram-settings";
 import { TimezoneSettings } from "./timezone-settings";
-import { UsageSettings } from "./usage-settings";
+import { UsageOverTime } from "./usage-over-time";
+import { UsageToday } from "./usage-today";
 import { WebsitesSettings } from "./websites-settings";
 import { WritingStyleField } from "./writing-style-field";
 
@@ -81,10 +83,15 @@ export function SettingsSectionContent({
       return (
         <div className="space-y-8">
           <ErrorBoundary>
+            <SettingsSection title="Today">
+              <UsageToday />
+            </SettingsSection>
+          </ErrorBoundary>
+          <ErrorBoundary>
             <ModelSettings currentModel={instance.anthropicModel} />
           </ErrorBoundary>
           <ErrorBoundary>
-            <UsageSettings />
+            <UsageOverTime />
           </ErrorBoundary>
         </div>
       );

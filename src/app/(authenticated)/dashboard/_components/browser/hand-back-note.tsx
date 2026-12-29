@@ -30,7 +30,7 @@ export function HandBackNote({ isBusy, onCancel, onDone }: HandBackNoteProps) {
         aria-label="A note for the assistant"
         placeholder="What should I know or do next?"
         onChange={(event) => setNote(event.target.value)}
-        className="rounded-control max-h-40 text-base shadow-none md:text-base"
+        className="max-h-40"
       />
       <div className="flex justify-end gap-2">
         <Button

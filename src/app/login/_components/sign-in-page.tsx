@@ -5,10 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AccountForm } from "~/components/account/account-form";
 import { AccountPage } from "~/components/account/account-page";
+import { openAccountPanel } from "~/components/account/account-panel-store";
 import { HelloSignIn } from "~/components/account/hello-sign-in";
+import { LINK } from "~/components/account/link-class";
 import { openConversation } from "~/components/account/open-conversation";
 import { ResetRequestForm } from "~/components/account/reset-request-form";
 import { ResetSent } from "~/components/account/reset-sent";
+import { useAccountPanel } from "~/components/account/use-account-panel";
 import { useAccountRequest } from "~/components/account/use-account-request";
 import { useHello } from "~/components/account/use-hello";
 import {
@@ -22,9 +25,6 @@ const FORGOT_TITLES: Record<ForgotStep, string> = {
   sent: "Check your email",
 };
 
-const LINK =
-  "text-foreground focus-visible:ring-ring flex h-11 items-center rounded-sm font-medium underline underline-offset-2 outline-none focus-visible:ring-2";
-
 interface SignInPageProps {
   canResetPassword: boolean;
   /** See `getHelloOrigin`. */
@@ -33,6 +33,7 @@ interface SignInPageProps {
 
 /** Signing in without a message to send. */
 export function SignInPage({ canResetPassword, helloOrigin }: SignInPageProps) {
+  useAccountPanel();
   const router = useRouter();
   const contentRef = useRef<HTMLDivElement>(null);
   const { isBusy, submit } = useAccountRequest(() => openConversation(router));
@@ -94,9 +95,17 @@ export function SignInPage({ canResetPassword, helloOrigin }: SignInPageProps) {
             </button>
           ) : (
             <>
-              New to EthioClaw?
-              <Link href="/login?mode=register" className={LINK}>
-                Start here
+              New here?
+              <Link
+                href="/login?mode=register"
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+                  event.preventDefault();
+                  openAccountPanel("register");
+                }}
+                className={LINK}
+              >
+                Create an account
               </Link>
             </>
           )}

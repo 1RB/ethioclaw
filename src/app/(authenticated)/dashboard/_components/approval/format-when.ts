@@ -19,7 +19,7 @@ const eventTime = z.object({
   timezone: z.string().optional(),
 });
 
-const DAY = "ddd, MMM D, YYYY";
+const DAY = "ddd, D MMM YYYY";
 const HAS_TIME = /T\d{2}:\d{2}/;
 const HAS_OFFSET = /(Z|[+-]\d{2}:?\d{2})$/;
 

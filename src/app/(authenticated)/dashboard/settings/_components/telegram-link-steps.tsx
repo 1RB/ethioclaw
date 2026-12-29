@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import {
@@ -9,6 +8,7 @@ import {
 } from "~/components/core/toast-notifications";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
+import { useCopied } from "./use-copied";
 
 interface TelegramLinkStepsProps {
   token: string;
@@ -21,15 +21,8 @@ export function TelegramLinkSteps({
   botUsername,
   minutesLeft,
 }: TelegramLinkStepsProps) {
-  const [copied, setCopied] = useState(false);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
+  const { isCopied, showCopied } = useCopied();
   const command = `/start ${token}`;
-
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    };
-  }, []);
 
   const handleCopy = async () => {
     try {
@@ -38,10 +31,8 @@ export function TelegramLinkSteps({
       showErrorToast("Couldn't copy. Select the command and copy it by hand.");
       return;
     }
-    setCopied(true);
+    showCopied();
     showSuccessToast("Copied");
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => setCopied(false), 2000);
   };
 
   return (
@@ -60,16 +51,19 @@ export function TelegramLinkSteps({
         on Telegram within {minutesLeft}{" "}
         {minutesLeft === 1 ? "minute" : "minutes"}.
       </p>
-      <div className="bg-muted flex items-center gap-2 rounded-md py-1 pr-1 pl-3">
+      <div className="bg-muted rounded-control flex items-center gap-2 py-1 pr-1 pl-3">
         <code className="text-row min-w-0 flex-1 break-all">{command}</code>
         <Button
           variant="ghost"
-          size="icon"
-          className="size-11"
+          size="icon-touch"
           aria-label="Copy command"
           onClick={() => void handleCopy()}
         >
-          {copied ? <Check /> : <Copy />}
+          {isCopied ? (
+            <Check className="size-4.5" />
+          ) : (
+            <Copy className="size-4.5" />
+          )}
         </Button>
       </div>
       <p className="text-muted-foreground text-row flex items-center gap-2">

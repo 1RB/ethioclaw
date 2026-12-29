@@ -15,10 +15,7 @@ export default async function Page() {
 
   return (
     <HydrateClient>
-      <PageFrame
-        title="Everything it did"
-        description="What your assistant has done, and how it went."
-      >
+      <PageFrame title="Everything it did">
         <ErrorBoundary>
           <HydrationGate fallback={<ActivityListSkeleton />}>
             <ActivityList />

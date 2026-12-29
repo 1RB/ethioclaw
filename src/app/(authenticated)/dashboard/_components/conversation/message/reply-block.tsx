@@ -24,7 +24,8 @@ export function ReplyBlock({ message, block }: ReplyBlockProps) {
   switch (block.type) {
     case "card":
       return (
-        <div className="group/bubble relative max-w-[40rem]">
+        // Once it is decided all of it opens, so nothing may lie on it
+        <div className="group/bubble relative max-w-[40rem] has-data-decided:flex has-data-decided:items-start has-data-decided:pointer-fine:gap-1">
           <MessageGestures
             message={message}
             bubbleKey=""
@@ -33,7 +34,7 @@ export function ReplyBlock({ message, block }: ReplyBlockProps) {
           >
             <ApprovalCard id={block.approvalId} />
           </MessageGestures>
-          <div className="absolute top-2 right-2">
+          <div className="absolute top-2 right-2 group-has-data-decided/bubble:static group-has-data-decided/bubble:mt-2">
             <HoverActions
               message={message}
               bubbleKey=""

@@ -25,7 +25,7 @@ const STOPPED: Partial<Record<CardStatus, string>> = {
 };
 
 const BUTTON =
-  "h-auto min-h-11 rounded-[0.75em] px-[1em] py-[0.5em] text-[1em] leading-[1.4] shadow-none";
+  "h-auto min-h-11 rounded-[0.75em] px-[1em] py-[0.5em] text-[1em] leading-[1.4]";
 
 /** The app's approval card, from waiting until it was sent, skipped or replaced. */
 export function SampleCard({
@@ -91,25 +91,28 @@ export function SampleCard({
               </SampleCardField>
             ))}
             {body && (
-              <SampleCardField label="Body">
-                {isEditing ? (
-                  <textarea
-                    autoFocus
-                    aria-label="Body"
-                    rows={3}
-                    value={draft}
-                    onChange={({ target }) => setDraft(target.value)}
-                    className="border-input focus-visible:ring-ring -mx-[0.4em] -my-px block field-sizing-content w-[calc(100%+0.8em)] resize-none rounded-[0.4em] border bg-transparent px-[calc(0.4em-1px)] text-[1em]! outline-none focus-visible:ring-2"
-                  />
-                ) : (
-                  draft
-                )}
-              </SampleCardField>
+              <div className="pt-[0.6em] leading-[1.5] [overflow-wrap:anywhere]">
+                <dt className="sr-only">Message</dt>
+                <dd>
+                  {isEditing ? (
+                    <textarea
+                      autoFocus
+                      aria-label="Message"
+                      rows={3}
+                      value={draft}
+                      onChange={({ target }) => setDraft(target.value)}
+                      className="border-input focus-visible:ring-ring -mx-[0.4em] -my-px block field-sizing-content w-[calc(100%+0.8em)] resize-none rounded-[0.4em] border bg-transparent px-[calc(0.4em-1px)] text-[1em]! outline-none focus-visible:ring-2"
+                    />
+                  ) : (
+                    draft
+                  )}
+                </dd>
+              </div>
             )}
           </dl>
           <div className="mt-[1em] flex flex-wrap gap-[0.5em]">
             <Button
-              className={cn(BUTTON, "min-w-32 flex-1")}
+              className={cn(BUTTON, "min-w-32 flex-1 md:min-w-36 md:flex-none")}
               disabled={!isPending}
               onClick={() => decide(true)}
             >

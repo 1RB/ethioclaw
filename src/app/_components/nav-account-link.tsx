@@ -11,7 +11,7 @@ export function NavAccountLink() {
   const isSignedIn = useIsSignedIn();
 
   return (
-    <Button asChild className="h-11 rounded-full px-5 shadow-none">
+    <Button asChild size="touch" className="text-row rounded-full px-5">
       {isSignedIn ? (
         <Link href="/dashboard">Open</Link>
       ) : (

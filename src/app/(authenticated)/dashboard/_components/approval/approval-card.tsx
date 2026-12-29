@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { trpc } from "~/clients/trpc";
 import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
 import { useConversation } from "../conversation/store/use-conversation";
 import { focusRegion } from "../shell/focus-region";
 import { ApprovalCardSkeleton } from "./approval-card.skeleton";
@@ -43,14 +44,20 @@ export function ApprovalCard({ id, onDecided }: ApprovalCardProps) {
     focusRegion(cardRef.current);
   }, [isPending]);
 
-  if (isLoading) return <ApprovalCardSkeleton />;
+  if (isLoading) {
+    return (
+      <ApprovalCardSkeleton
+        isDecided={liveStatus !== undefined && liveStatus !== "pending"}
+      />
+    );
+  }
   if (!data) {
     return (
-      <div className="border-border text-row rounded-panel flex w-full flex-wrap items-center justify-between gap-3 border p-4">
+      <div className="border-border bg-card text-row rounded-panel flex w-full flex-wrap items-center justify-between gap-3 border p-4">
         <p className="text-muted-foreground">
           This request couldn&apos;t be loaded.
         </p>
-        <Button variant="outline" size="touch" onClick={() => void refetch()}>
+        <Button variant="outline" size="fit" onClick={() => void refetch()}>
           Try again
         </Button>
       </div>
@@ -61,9 +68,13 @@ export function ApprovalCard({ id, onDecided }: ApprovalCardProps) {
     <article
       ref={cardRef}
       aria-label={data.title}
-      className="border-border bg-card rounded-panel focus-visible:ring-ring @container w-full min-w-0 border p-4 outline-none focus-visible:ring-2"
+      data-decided={isPending ? undefined : ""}
+      className={cn(
+        "border-border bg-card rounded-panel focus-visible:ring-ring @container w-full min-w-0 border px-4 outline-none focus-visible:ring-2",
+        isPending ? "py-4" : "py-3",
+      )}
     >
-      {data.status === "pending" ? (
+      {isPending ? (
         <PendingApproval
           approval={data}
           onDecide={() => {

@@ -32,6 +32,7 @@ export function MoreControl({ isDisabled, canTalk, onPick }: MoreControlProps) {
   const openedAtRef = useRef(-Infinity);
   /** With a finger or a mouse, whoever was writing goes on writing. */
   const keepsFieldRef = useRef(false);
+  const isByKeyRef = useRef(false);
   // Asked for ahead, so that the chips don't push the rest down as it opens.
   const { data: panels } = trpc.assistant.listPanels.useQuery();
   const close = () => setIsOpen(false);
@@ -51,6 +52,7 @@ export function MoreControl({ isDisabled, canTalk, onPick }: MoreControlProps) {
           aria-disabled={isDisabled}
           onMouseDown={keepFocus}
           onClick={({ detail }) => {
+            isByKeyRef.current = detail === 0;
             keepsFieldRef.current =
               detail > 0 &&
               document.activeElement instanceof HTMLTextAreaElement;
@@ -86,7 +88,13 @@ export function MoreControl({ isDisabled, canTalk, onPick }: MoreControlProps) {
         onPointerDownOutside={(event) => event.preventDefault()}
         onFocusOutside={keepOpenForToasts}
         onOpenAutoFocus={(event) => {
-          if (keepsFieldRef.current) event.preventDefault();
+          // Only the keyboard starts at the first one
+          if (isByKeyRef.current) return;
+          event.preventDefault();
+          if (keepsFieldRef.current) return;
+          if (event.target instanceof HTMLElement) {
+            event.target.focus({ preventScroll: true });
+          }
         }}
         onCloseAutoFocus={(event) => {
           if (keepsFieldRef.current) event.preventDefault();
@@ -98,7 +106,7 @@ export function MoreControl({ isDisabled, canTalk, onPick }: MoreControlProps) {
           canTalk={canTalk}
           onPick={(action) => {
             // It moves the focus to the field, so nothing may take it back
-            if (action === "mention") keepsFieldRef.current = true;
+            if (action === "crew") keepsFieldRef.current = true;
             flushSync(close);
             onPick(action);
           }}

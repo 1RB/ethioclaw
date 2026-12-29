@@ -1,7 +1,6 @@
 import { type Metadata } from "next";
 import moment from "moment";
-import { EthioClawBrand } from "~/app/_components/ethioclaw-brand";
-import { SiteFooter } from "~/app/_components/site-footer";
+import { SitePage } from "~/app/_components/site-page";
 import { getSystemStatus } from "~/lib/system-status";
 import { StatusRow } from "./_components/status-row";
 
@@ -20,19 +19,24 @@ const SUMMARY = {
 
 export default async function StatusPage() {
   const { overall, services, region, timestamp } = await getSystemStatus();
+  const checkedAt = moment.utc(timestamp).format("D MMM YYYY, HH:mm:ss [UTC]");
+  const isPaused =
+    overall === "degraded" && services.models.message === "Paused";
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="border-border border-b">
-        <div className="mx-auto flex h-16 max-w-6xl items-center px-5 md:px-8">
-          <EthioClawBrand size="md" logoLink="/" className="min-h-11" />
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-14 md:py-20">
-        <h1 className="text-3xl md:text-4xl">{SUMMARY[overall]}</h1>
-        <p className="text-muted-foreground mt-3 text-sm">
-          Checked {moment.utc(timestamp).format("MMM D, YYYY, HH:mm:ss")} UTC
-          {region !== "unknown" && `, region ${region}`}
+    <SitePage>
+      <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-10 md:py-20">
+        <h1 className="text-3xl md:text-4xl">
+          {isPaused ? "Replies are paused right now" : SUMMARY[overall]}
+        </h1>
+        <p className="text-muted-foreground text-row mt-3">
+          <time
+            dateTime={timestamp}
+            title={region === "unknown" ? checkedAt : `${checkedAt}, ${region}`}
+          >
+            Checked just now.
+          </time>{" "}
+          Reload to check again.
         </p>
         <ul className="divide-border border-border mt-10 divide-y border-y">
           <StatusRow
@@ -52,7 +56,6 @@ export default async function StatusPage() {
           />
         </ul>
       </main>
-      <SiteFooter />
-    </div>
+    </SitePage>
   );
 }

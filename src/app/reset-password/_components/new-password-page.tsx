@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { AccountPage } from "~/components/account/account-page";
+import { LINK } from "~/components/account/link-class";
 import { ResetRequestForm } from "~/components/account/reset-request-form";
 import { ResetSent } from "~/components/account/reset-sent";
+import { cn } from "~/lib/utils";
 import type { ResetLink } from "../find-reset-link";
 import { NewPasswordForm } from "./new-password-form";
 import { SignInLink } from "./sign-in-link";
@@ -61,12 +64,18 @@ export function NewPasswordPage({
 
   if (!canResetPassword) {
     return (
-      <AccountPage title="Reset your password">
+      <AccountPage title="Password reset is off">
         <div className="-mt-2 space-y-3">
           {isOver && <p>{isOver}</p>}
-          <p>Resetting a password by email isn&rsquo;t available here.</p>
+          <p>
+            This site can&rsquo;t send email, so it can&rsquo;t reset a
+            password. If your browser saved it, look in its password settings.
+          </p>
         </div>
         <SignInLink />
+        <Link href="/login?mode=register" className={cn(LINK, "text-row")}>
+          Create a new account
+        </Link>
       </AccountPage>
     );
   }

@@ -1,28 +1,21 @@
 "use client";
 
 import {
-  AtSign,
   AudioLines,
   Blocks,
   Camera,
-  ChevronRight,
   File,
   Image as ImageIcon,
-  Settings,
-  Sunrise,
+  Users,
 } from "lucide-react";
 import type { RouterOutputs } from "~/clients/trpc";
 import { cn } from "~/lib/utils";
-import { SETTINGS_PATH, TODAY_PATH } from "../../shell/screens";
+import { TODAY_PATH } from "../../shell/screens";
 import { useShell } from "../../shell/shell-context";
 
-const PLACES = [
-  { path: TODAY_PATH, label: "Today", icon: Sunrise },
-  { path: "/dashboard/toolkits", label: "Apps", icon: Blocks },
-  { path: SETTINGS_PATH, label: "Settings", icon: Settings },
-] as const;
+const APPS_PATH = "/dashboard/toolkits";
 
-export type MoreAction = "photos" | "camera" | "files" | "talk" | "mention";
+export type MoreAction = "photos" | "camera" | "files" | "talk" | "crew";
 
 interface MoreMenuProps {
   pinned: RouterOutputs["assistant"]["listPanels"];
@@ -31,23 +24,24 @@ interface MoreMenuProps {
   onLeave: () => void;
 }
 
-/** What is behind the +: things to add, and where to go, within reach of a thumb. */
+/** What is behind the +: things to add, and what else can help, within reach of a thumb. */
 export function MoreMenu({ pinned, canTalk, onPick, onLeave }: MoreMenuProps) {
   const { openDoor, openPage } = useShell();
-  const open = (path: (typeof PLACES)[number]["path"]) => {
-    onLeave();
-    if (path === TODAY_PATH || path === SETTINGS_PATH) openDoor(path);
-    else openPage(path);
-  };
-  const tools = [
-    { action: "photos", label: "Photos", icon: ImageIcon },
-    { action: "camera", label: "Camera", icon: Camera },
-    { action: "files", label: "Files", icon: File },
+  const tiles = [
+    { id: "photos", label: "Photos", icon: ImageIcon },
+    { id: "camera", label: "Camera", icon: Camera },
+    { id: "files", label: "Files", icon: File },
     ...(canTalk
-      ? [{ action: "talk", label: "Talk", icon: AudioLines } as const]
+      ? [{ id: "talk", label: "Talk", icon: AudioLines } as const]
       : []),
-    { action: "mention", label: "Mention", icon: AtSign },
+    { id: "crew", label: "Crew", icon: Users },
+    { id: "apps", label: "Apps", icon: Blocks },
   ] as const;
+  const pick = (id: (typeof tiles)[number]["id"]) => {
+    if (id !== "apps") return onPick(id);
+    onLeave();
+    openPage(APPS_PATH);
+  };
 
   return (
     // Pressed with the keyboard up, it stays up
@@ -55,17 +49,15 @@ export function MoreMenu({ pinned, canTalk, onPick, onLeave }: MoreMenuProps) {
       className="flex flex-col gap-3"
       onMouseDown={(event) => event.preventDefault()}
     >
-      <div className="flex flex-wrap gap-2">
-        {tools.map(({ action, label, icon: Icon }) => (
+      <div className="grid grid-cols-3 gap-2">
+        {tiles.map(({ id, label, icon: Icon }) => (
           <button
-            key={action}
+            key={id}
             type="button"
-            onClick={() => onPick(action)}
+            onClick={() => pick(id)}
             className={cn(
-              "press bg-muted hover:bg-accent focus-visible:ring-ring text-detail rounded-panel flex h-16 flex-1 basis-14 flex-col items-center justify-center gap-1.5 outline-none focus-visible:ring-2",
-              // All five of them make two rows, of three and two
-              canTalk && "pointer-coarse:basis-[30%]",
-              action === "camera" && "pointer-fine:hidden",
+              "press bg-foreground/5 hover:bg-foreground/10 focus-visible:ring-ring text-detail rounded-control flex h-16 min-w-0 flex-col items-center justify-center gap-1.5 outline-none focus-visible:ring-2",
+              id === "camera" && "pointer-fine:hidden",
             )}
           >
             <Icon aria-hidden className="size-5.5" />
@@ -96,30 +88,6 @@ export function MoreMenu({ pinned, canTalk, onPick, onLeave }: MoreMenuProps) {
           ))}
         </ul>
       )}
-
-      <nav
-        aria-label="More"
-        className="bg-muted rounded-panel @container overflow-hidden"
-      >
-        {PLACES.map(({ path, label, icon: Icon }) => (
-          <button
-            key={path}
-            type="button"
-            onClick={() => open(path)}
-            className="text-row border-border hover:bg-accent active:bg-accent focus-visible:ring-ring flex min-h-13 w-full items-center gap-3 border-b px-4 text-left transition-colors duration-100 outline-none last:border-b-0 focus-visible:ring-2 focus-visible:ring-inset"
-          >
-            <Icon
-              aria-hidden
-              className="text-muted-foreground size-5 shrink-0 @max-[9rem]:hidden"
-            />
-            <span className="flex-1">{label}</span>
-            <ChevronRight
-              aria-hidden
-              className="text-muted-foreground size-4 shrink-0 @max-[12rem]:hidden"
-            />
-          </button>
-        ))}
-      </nav>
     </div>
   );
 }

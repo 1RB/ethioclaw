@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { ActingFace } from "~/components/core/cat/acting-face";
@@ -30,6 +30,8 @@ const LABELS = {
   paused: { title: "Paused", hint: "Tap to talk" },
 } as const;
 
+const DEAF = { title: "I can't hear you", hint: "Tap to try again" };
+
 interface VoiceScreenProps {
   onClose: () => void;
 }
@@ -42,13 +44,16 @@ export function VoiceScreen({ onClose }: VoiceScreenProps) {
     ({ cards }) =>
       (turn.approvalId && cards[turn.approvalId]?.messageId) ?? null,
   );
-  const { phase, heard, answer, problem, handleTap } = useVoiceSession({
+  const { phase, heard, answer, problem, isDeaf, handleTap } = useVoiceSession({
     ...turn,
     onSend: (text) => send({ text }),
     onStop: () => void stop().catch(showTrpcErrorToast),
   });
   const tapRef = useRef<HTMLButtonElement>(null);
-  const { title, hint } = LABELS[phase];
+  // The focus set as it opens counts as visible, also after a tap
+  const [hasKeyboard, setHasKeyboard] = useState(false);
+  const { title, hint } =
+    problem && isDeaf && phase === "paused" ? DEAF : LABELS[phase];
   const step = useConversation(({ run }) => run?.act ?? null);
   const act = problem
     ? "problem"
@@ -83,6 +88,7 @@ export function VoiceScreen({ onClose }: VoiceScreenProps) {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton={false}
+        onKeyUp={() => setHasKeyboard(true)}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           tapRef.current?.focus();
@@ -93,7 +99,7 @@ export function VoiceScreen({ onClose }: VoiceScreenProps) {
           if (document.activeElement !== document.body) return;
           focusRegion(document.querySelector("main"));
         }}
-        className="pt-safe inset-0 flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:max-w-none"
+        className="pt-safe bg-background inset-0 flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:max-w-none"
       >
         <div className="flex justify-end pt-2">
           <DialogClose asChild>
@@ -112,7 +118,7 @@ export function VoiceScreen({ onClose }: VoiceScreenProps) {
           ref={tapRef}
           type="button"
           onClick={handleTap}
-          className="focus-visible:ring-ring rounded-panel mx-auto flex min-h-0 w-full max-w-[34rem] flex-1 flex-col items-center justify-center outline-none focus-visible:ring-2"
+          className="group/tap mx-auto flex min-h-0 w-full max-w-[34rem] flex-1 flex-col items-center justify-center outline-none"
         >
           <ActingFace
             size={128}
@@ -122,33 +128,47 @@ export function VoiceScreen({ onClose }: VoiceScreenProps) {
               "ring-signal/0 ring-offset-background ring-4 ring-offset-4 transition-[opacity,box-shadow] duration-200",
               phase === "listening" && "ring-signal",
               phase === "paused" && "opacity-60",
+              hasKeyboard && "group-focus-visible/tap:ring-ring",
             )}
           />
           <DialogTitle asChild aria-live="polite" className="mt-8 text-xl">
             <span>{title}</span>
           </DialogTitle>
-          <DialogDescription asChild className="mt-1.5 text-base">
-            <span>{hint}</span>
-          </DialogDescription>
+          {problem ? (
+            <>
+              <DialogDescription
+                asChild
+                className="text-destructive mt-1.5 max-w-[22rem] text-base text-balance"
+              >
+                <span role="alert">{problem}</span>
+              </DialogDescription>
+              <span className="text-muted-foreground text-row mt-3">
+                {hint}
+              </span>
+            </>
+          ) : (
+            <DialogDescription asChild className="mt-1.5 text-base">
+              <span>{hint}</span>
+            </DialogDescription>
+          )}
         </button>
 
         <div className="mx-auto flex h-48 w-full max-w-[34rem] shrink-0 flex-col items-center gap-4 text-center">
-          {problem ? (
-            <p role="alert" className="text-destructive text-base">
-              {problem}
-            </p>
-          ) : (
-            <p
-              className={cn(
-                "min-h-0 overflow-y-auto text-base leading-relaxed break-words whitespace-pre-line",
-                phase === "thinking" && "text-muted-foreground",
-              )}
-            >
-              {heard || answer}
-            </p>
-          )}
+          <p
+            className={cn(
+              "min-h-0 overflow-y-auto text-base leading-relaxed break-words whitespace-pre-line empty:hidden",
+              phase === "thinking" && "text-muted-foreground",
+            )}
+          >
+            {heard || answer}
+          </p>
           {turn.approvalId && phase !== "thinking" && (
-            <Button size="touch" className="shrink-0" onClick={review}>
+            <Button
+              variant={problem ? "outline" : "default"}
+              size="touch"
+              className="shrink-0"
+              onClick={review}
+            >
               Review in chat
             </Button>
           )}

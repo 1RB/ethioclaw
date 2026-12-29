@@ -1,5 +1,6 @@
 import type { Components } from "react-markdown";
 import { isHttpUrl } from "../../panel/is-http-url";
+import { TaskMark } from "./task-mark";
 
 const LINK =
   "text-bubble-link focus-visible:ring-ring rounded-sm underline decoration-1 underline-offset-2 outline-none [overflow-wrap:anywhere] focus-visible:ring-2";
@@ -26,13 +27,26 @@ export const MARKDOWN_COMPONENTS: Components = {
       {children}
     </ol>
   ),
-  li: ({ children }) => <li className="[&>p]:my-1">{children}</li>,
+  li: ({ children, className }) => (
+    <li
+      className={
+        className?.includes("task-list-item")
+          ? "relative -ml-5 list-none pl-6 [&>p]:my-1"
+          : "[&>p]:my-1"
+      }
+    >
+      {children}
+    </li>
+  ),
+  input: ({ checked }) => (
+    <TaskMark isDone={checked === true} className="text-bubble-them-muted" />
+  ),
   strong: ({ children }) => (
     <strong className="font-semibold">{children}</strong>
   ),
   hr: () => <hr className="border-input my-4" />,
   blockquote: ({ children }) => (
-    <blockquote className="bg-background/60 my-2 rounded-[0.875rem] px-3 py-2">
+    <blockquote className="bg-foreground/5 rounded-control my-2 px-3 py-2">
       {children}
     </blockquote>
   ),
@@ -52,14 +66,14 @@ export const MARKDOWN_COMPONENTS: Components = {
       </a>
     ) : null,
   code: ({ children }) => (
-    <code className="bg-background/70 rounded px-1 py-0.5 font-mono text-[0.875em] [overflow-wrap:anywhere]">
+    <code className="bg-foreground/7 rounded px-1 py-0.5 font-mono text-[0.875em] [overflow-wrap:anywhere]">
       {children}
     </code>
   ),
   pre: ({ children }) => (
     <pre
       tabIndex={0}
-      className="bg-background/70 focus-visible:ring-ring my-2 overflow-x-auto rounded-lg p-3 text-sm outline-none focus-visible:ring-2 [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[0.8125rem]/5 [&_code]:[overflow-wrap:normal]"
+      className="bg-foreground/5 focus-visible:ring-ring rounded-control my-2 overflow-x-auto p-3 outline-none focus-visible:ring-2 [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[0.8125rem]/5 [&_code]:[overflow-wrap:normal]"
     >
       {children}
     </pre>
@@ -69,7 +83,7 @@ export const MARKDOWN_COMPONENTS: Components = {
       tabIndex={0}
       className="focus-visible:ring-ring my-2 overflow-x-auto outline-none focus-visible:ring-2"
     >
-      <table className="w-full text-left text-sm [overflow-wrap:normal]">
+      <table className="text-row w-full text-left [overflow-wrap:normal]">
         {children}
       </table>
     </div>

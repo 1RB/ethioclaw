@@ -30,12 +30,16 @@ const BUTTONS = 'button, [role="button"]';
 
 /**
  * A quote or a photo in a bubble is a button that can still be held or swiped.
- * On a card, a press on a button is only ever for that button.
+ * On a card, a press on a button is only ever for that button, unless it is as
+ * large as the card.
  */
 function isControl(target: Element, el: HTMLElement): boolean {
+  const button = target.closest(BUTTONS);
   return (
     target.closest(FIELDS) !== null ||
-    (el.dataset.approvalId !== undefined && target.closest(BUTTONS) !== null)
+    (el.dataset.approvalId !== undefined &&
+      button !== null &&
+      !button.hasAttribute("data-holdable"))
   );
 }
 

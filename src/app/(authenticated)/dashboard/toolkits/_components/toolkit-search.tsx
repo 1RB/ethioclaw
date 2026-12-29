@@ -11,7 +11,7 @@ interface ToolkitSearchProps {
 
 export function ToolkitSearch({ onSearch, isLoading }: ToolkitSearchProps) {
   return (
-    <div className="text-muted-foreground relative w-full @xl:w-72">
+    <div className="text-muted-foreground relative w-full">
       <span className="absolute top-1/2 left-3 -translate-y-1/2">
         {isLoading ? <Spinner /> : <Search className="size-4" />}
       </span>

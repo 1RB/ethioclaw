@@ -22,10 +22,17 @@ interface TodayTitleProps {
   brief: RouterOutputs["assistant"]["getOverview"]["brief"];
   now: number;
   timezone: string;
+  /** Null until that is known. */
+  isFirstDay: boolean | null;
 }
 
 /** The date, and the one thing to know about it: from the brief, or what waits. */
-export function TodayTitle({ brief, now, timezone }: TodayTitleProps) {
+export function TodayTitle({
+  brief,
+  now,
+  timezone,
+  isFirstDay,
+}: TodayTitleProps) {
   const askAssistant = useAskAssistant();
   const { data: approvals } = trpc.assistant.listApprovals.useQuery();
   const isOpen = useOpenRow(({ openId }) => openId === ROW_ID);
@@ -58,9 +65,9 @@ export function TodayTitle({ brief, now, timezone }: TodayTitleProps) {
       >
         {title}
       </h1>
-      <div className="mt-2 -ml-2 flex flex-wrap items-center">
+      <div className="mt-2 -ml-2 flex flex-wrap items-center empty:hidden">
         {brief && madeAt && (
-          <CollapsibleTrigger className="group text-muted-foreground hover:text-foreground focus-visible:ring-ring text-detail flex min-h-11 items-center gap-1 rounded-full px-2 transition-colors outline-none focus-visible:ring-2">
+          <CollapsibleTrigger className="group text-muted-foreground hover:text-foreground focus-visible:ring-ring text-detail rounded-control flex min-h-11 items-center gap-1 px-2 transition-colors outline-none focus-visible:ring-2">
             {isOpen
               ? "Close the brief"
               : `Read the brief from ${madeAt.format(isCurrent ? "h:mm A" : "dddd D MMMM")}`}
@@ -70,10 +77,11 @@ export function TodayTitle({ brief, now, timezone }: TodayTitleProps) {
             />
           </CollapsibleTrigger>
         )}
-        {!isCurrent && (
+        {!isCurrent && isFirstDay === false && (
           <Button
             variant="ghost"
-            className="text-detail h-11 rounded-full px-2"
+            size="fit"
+            className="text-detail px-2"
             onClick={() =>
               askAssistant({ text: "Catch me up", action: { type: "brief" } })
             }

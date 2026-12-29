@@ -63,7 +63,7 @@ export function AssistantNameForm({ name }: { name: string }) {
               <div className="flex gap-2">
                 <FormControl>
                   <Input
-                    className="h-11"
+                    className="h-11 pointer-fine:h-9"
                     autoComplete="off"
                     enterKeyHint="done"
                     {...field}
@@ -72,7 +72,7 @@ export function AssistantNameForm({ name }: { name: string }) {
                 <Button
                   type="submit"
                   variant="outline"
-                  className="h-11"
+                  size="fit"
                   disabled={!form.formState.isDirty || updateIdentity.isPending}
                 >
                   {updateIdentity.isPending && <Spinner />}

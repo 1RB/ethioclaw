@@ -58,12 +58,14 @@ export function SearchPanel() {
           <SearchField
             search={search}
             className="glass ease-spring-ui pointer-events-auto transition-[clip-path] duration-[410ms] [clip-path:inset(-24px_round_48px)] motion-reduce:transition-none starting:[clip-path:inset(0_0_0_calc(100%-2.75rem)_round_22px)]"
+            // Beside the X that closes it, a second one would look the same
+            hasClear={!isStepping}
             onFocus={() => setIsListOpen(true)}
           >
             {isStepping && (
               <p
                 role="status"
-                className="text-muted-foreground text-detail shrink-0 tabular-nums"
+                className="text-muted-foreground text-detail shrink-0 pr-4 tabular-nums"
               >
                 {position}
               </p>
@@ -98,12 +100,12 @@ export function SearchPanel() {
           <Button
             type="button"
             variant="ghost"
-            size="icon-touch"
-            aria-label="Close search"
-            className="glass pointer-events-auto rounded-full"
+            size={isStepping ? "icon-touch" : "touch"}
+            aria-label={isStepping ? "Close search" : undefined}
+            className="glass text-row pointer-events-auto rounded-full"
             onClick={close}
           >
-            <X />
+            {isStepping ? <X /> : "Cancel"}
           </Button>
         </div>
       </form>

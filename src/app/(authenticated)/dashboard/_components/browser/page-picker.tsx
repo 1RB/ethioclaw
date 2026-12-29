@@ -104,7 +104,7 @@ export function PagePicker({ picker, onPick }: PagePickerProps) {
             min={picker.min || undefined}
             max={picker.max || undefined}
             onChange={(event) => setValue(event.target.value)}
-            className="h-11 min-w-0 flex-1 text-base md:text-base"
+            className="h-11 flex-1"
           />
           <Button type="submit" size="touch">
             Set

@@ -91,12 +91,12 @@ export function useMessageSearch() {
 
   return {
     inputRef,
-    /** Such as "3 of 12", or null if nothing was found. */
+    /** Such as "12 found" or "3 of 12", or null if nothing was. */
     position:
       hits.length === 0
         ? null
         : picked === null
-          ? total
+          ? `${total} found`
           : `${picked + 1} of ${total}`,
     typed,
     type,

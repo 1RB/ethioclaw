@@ -14,6 +14,7 @@ import { ApprovalCalls } from "./approval-calls";
 import { ApprovalDetails } from "./approval-details";
 import { ApprovalEditor } from "./approval-editor";
 import { ApprovalHeader } from "./approval-header";
+import { ApproveButton } from "./approve-button";
 import { CoveredSiteNote } from "./covered-site-note";
 import { getOnlySite } from "./describe-sites";
 import { describeVerb } from "./describe-verb";
@@ -31,6 +32,9 @@ interface PendingApprovalProps {
   onDecide: () => void;
   onDecided?: (decision: Decision) => void;
 }
+
+/** A tap this soon was still meant for what stood there before. */
+const CHANGED_MS = 400;
 
 const NO_EDITS: ApprovalEdit[] = [];
 
@@ -55,6 +59,7 @@ export function PendingApproval({
   const fieldsRef = useRef<HTMLDivElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
   const [isEditing, setIsEditing] = useState(false);
+  const changedAtRef = useRef(-Infinity);
   const isCramped = useMediaQuery("(width < 64rem), (pointer: coarse)");
   const edits = useCardDrafts(({ drafts }) => drafts[id]) ?? NO_EDITS;
   const { setDraft, clearDraft } = useCardDrafts.getState();
@@ -95,40 +100,48 @@ export function PendingApproval({
 
   const handleChange = (edit: ApprovalEdit) =>
     setDraft(id, [...edits.filter((other) => !isSamePlace(other, edit)), edit]);
+  const show = (isEditor: boolean) => {
+    changedAtRef.current = performance.now();
+    setIsEditing(isEditor);
+  };
+  const isSettled = () => performance.now() - changedAtRef.current > CHANGED_MS;
   const handleDecide = (decision: "approve" | "deny") => {
+    if (!isSettled()) return;
     onDecide();
     void decide(decision, { edits, secrets, shouldRemember });
   };
   // In place, the button that was pressed goes away with the focus on it
   const handleEdit = () => {
-    flushSync(() => setIsEditing(true));
+    if (!isSettled()) return;
+    flushSync(() => show(true));
     fieldsRef.current
       ?.querySelector("textarea")
       ?.focus({ preventScroll: true });
   };
   const handleCancel = () => {
+    if (!isSettled()) return;
     flushSync(() => {
       clearDraft(id);
-      setIsEditing(false);
+      show(false);
     });
     editRef.current?.focus({ preventScroll: true });
   };
 
   const editor = <ApprovalEditor calls={calls} onChange={handleChange} />;
   const approveButton = (
-    <Button
-      size="touch"
-      className="min-w-0 flex-1"
-      disabled={deciding !== null || isMissing}
-      onClick={() => handleDecide("approve")}
-    >
-      <span className="truncate">{verb}</span>
-    </Button>
+    <ApproveButton
+      verb={verb}
+      isApproving={deciding === "approve"}
+      isDisabled={deciding !== null || isMissing}
+      onApprove={() => handleDecide("approve")}
+    />
   );
   const cancelButton = (
     <Button
-      variant="ghost"
+      variant={isInPlace ? "outline" : "ghost"}
       size="touch"
+      // As wide as Edit and Skip together, which it takes the place of
+      className={isInPlace ? "min-w-34" : undefined}
       disabled={deciding !== null}
       onClick={handleCancel}
     >
@@ -158,11 +171,11 @@ export function PendingApproval({
         )}
       </div>
       {coveredSite && <CoveredSiteNote site={coveredSite} />}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         {isInPlace ? (
           <>
-            {cancelButton}
             {approveButton}
+            {cancelButton}
           </>
         ) : (
           <ApprovalButtons
@@ -184,7 +197,7 @@ export function PendingApproval({
                 ref={editRef}
                 variant="outline"
                 size="touch"
-                className="mb-2 shadow-none"
+                className="mb-2"
                 disabled={deciding !== null}
                 onClick={handleEdit}
               >
@@ -198,7 +211,7 @@ export function PendingApproval({
         // Swiping it away keeps the changes, only Cancel drops them
         <ResponsiveSheet
           open={isEditing}
-          onOpenChange={setIsEditing}
+          onOpenChange={show}
           title={title}
           size="full"
           footer={
@@ -208,7 +221,7 @@ export function PendingApproval({
                 <Button
                   size="touch"
                   className="min-w-0 flex-1"
-                  onClick={() => setIsEditing(false)}
+                  onClick={() => show(false)}
                 >
                   Done
                 </Button>

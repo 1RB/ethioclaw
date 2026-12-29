@@ -12,7 +12,7 @@ export function SectionError({ message, onRetry }: SectionErrorProps) {
       className="text-row flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
     >
       <p className="text-muted-foreground">{message}</p>
-      <Button variant="outline" size="touch" onClick={onRetry}>
+      <Button variant="outline" size="fit" onClick={onRetry}>
         Try again
       </Button>
     </div>

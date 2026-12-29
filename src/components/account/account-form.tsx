@@ -150,7 +150,7 @@ export function AccountForm({
                 role="alert"
                 className="flex flex-wrap items-center gap-x-1.5 empty:hidden"
               >
-                <FormMessage />
+                <FormMessage className="text-row" />
                 {isTaken && onSignInInstead && (
                   <button
                     type="button"
@@ -162,7 +162,7 @@ export function AccountForm({
                         focusPassword(element);
                       }
                     }}
-                    className="focus-visible:ring-ring relative rounded-sm text-sm font-medium underline underline-offset-2 outline-none after:absolute after:-inset-x-2 after:-inset-y-3 focus-visible:ring-2"
+                    className="focus-visible:ring-ring text-row relative rounded-sm font-medium underline underline-offset-2 outline-none after:absolute after:-inset-x-2 after:-inset-y-3 focus-visible:ring-2"
                   >
                     Sign in instead
                   </button>
@@ -216,7 +216,7 @@ export function AccountForm({
                   Forgot password?
                 </button>
               )}
-              <FormMessage role="alert" className="w-full" />
+              <FormMessage role="alert" className="text-row w-full" />
             </FormItem>
           )}
         />
@@ -224,7 +224,7 @@ export function AccountForm({
           <p
             role="alert"
             className={cn(
-              "text-destructive text-sm",
+              "text-destructive text-row",
               isWide && "md:order-last md:col-span-full",
             )}
           >

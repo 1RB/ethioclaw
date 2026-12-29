@@ -4,8 +4,8 @@ import { WideContainer } from "./wide-container";
 
 export function PanelSection() {
   return (
-    <section id="panels" className="scroll-mt-16 py-20 md:py-36">
-      <WideContainer className="grid items-end gap-12 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-20">
+    <section id="panels" className="scroll-mt-32 pb-20 md:pb-32">
+      <WideContainer className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:items-center lg:gap-20">
         <div className="lg:order-last">
           <DisplayHeading>Ask for a list, get one that works</DisplayHeading>
           <p className="text-muted-foreground mt-6 max-w-[30rem] text-lg leading-relaxed md:text-xl md:leading-relaxed">

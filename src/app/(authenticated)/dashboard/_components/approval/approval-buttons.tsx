@@ -1,5 +1,5 @@
 import { Button } from "~/components/ui/button";
-import { Spinner } from "~/components/ui/spinner";
+import { ApproveButton } from "./approve-button";
 
 interface ApprovalButtonsProps {
   verb: string;
@@ -27,21 +27,17 @@ export function ApprovalButtons({
 
   return (
     <>
-      <Button
-        size="touch"
-        className="min-w-0 flex-1 @max-[17rem]:basis-full"
-        disabled={isBusy || isIncomplete}
-        onClick={onApprove}
-      >
-        {deciding === "approve" && <Spinner />}
-        <span className="truncate">{verb}</span>
-      </Button>
+      <ApproveButton
+        verb={verb}
+        isApproving={deciding === "approve"}
+        isDisabled={isBusy || isIncomplete}
+        onApprove={onApprove}
+      />
       {onEdit && (
         <Button
           ref={editRef}
           variant="outline"
           size="touch"
-          className="shadow-none"
           disabled={isBusy}
           onClick={onEdit}
         >

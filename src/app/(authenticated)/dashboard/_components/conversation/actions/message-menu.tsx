@@ -56,7 +56,7 @@ interface MessageMenuProps {
 
 /**
  * On touch the bubble is lifted out of a thread that goes out of focus, with the reactions above
- * and the actions below. With a mouse or keyboard they open at the pointer or
+ * and the actions below. With a mouse all of it is one panel at the pointer or
  * control instead, and nothing is dimmed.
  */
 export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
@@ -83,7 +83,8 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
       listRef.current,
     ];
     if (!overlay || !content || !list) return;
-    const bar = barRef.current;
+    // With a mouse the reactions are inside of the list
+    const bar = isTouch ? barRef.current : null;
     const lifted = bubbleRef.current;
     const live = findBubble({ messageId, bubbleKey, approvalId, fileId });
     const area = getArea(overlay);
@@ -147,7 +148,7 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
       });
       // It is out of the thread, which has colors of its own on wide screens
       const colors = getComputedStyle(live);
-      for (const name of ["--bubble-them", "--background"]) {
+      for (const name of ["--bubble-them", "--background", "--card"]) {
         for (const part of [lifted, overlay]) {
           part.style.setProperty(name, colors.getPropertyValue(name));
         }
@@ -166,7 +167,7 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
       "--travel",
       `${Math.max(-MAX_TRAVEL, Math.min(travel, MAX_TRAVEL))}px`,
     );
-  }, [messageId, bubbleKey, approvalId, fileId]);
+  }, [isTouch, messageId, bubbleKey, approvalId, fileId]);
 
   // Everything is measured and set before the first paint.
   useLayoutEffect(() => {
@@ -306,6 +307,14 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
   const surface =
     "bg-popover text-popover-foreground border-border shadow-overlay pointer-events-auto fixed border transition-[opacity,scale] duration-[410ms] ease-spring-ui opacity-0 scale-92 group-data-open/menu:opacity-100 group-data-open/menu:scale-100 group-data-selecting/menu:pointer-events-none group-data-selecting/menu:opacity-0";
 
+  const reactions = (
+    <ReactionBar
+      message={message}
+      target={target}
+      onPick={() => dismiss({ keepsFocus: true })}
+    />
+  );
+
   return (
     <Dialog.Root
       open
@@ -378,7 +387,7 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
               className="ease-spring-ui data-selectable:selectable fixed translate-y-(--travel) scale-98 transition-[translate,scale] duration-[410ms] **:animate-none! group-data-open/menu:translate-y-0 group-data-open/menu:scale-100 data-cut:overflow-y-auto data-cut:overscroll-contain data-cut:mask-b-from-[calc(100%-32px)] data-cut:pb-8"
             />
           )}
-          {canReact && (
+          {canReact && isTouch && (
             <div
               ref={barRef}
               data-part
@@ -388,11 +397,7 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
                 isMine ? "origin-bottom-right" : "origin-bottom-left",
               )}
             >
-              <ReactionBar
-                message={message}
-                target={target}
-                onPick={() => dismiss({ keepsFocus: true })}
-              />
+              {reactions}
             </div>
           )}
           <div
@@ -404,7 +409,17 @@ export function MessageMenu({ menu, message, onClose }: MessageMenuProps) {
               isMine ? "origin-top-right" : "origin-top-left",
             )}
           >
-            <p className="text-muted-foreground text-label border-border shrink-0 border-b px-4 py-2 pointer-fine:mb-1">
+            {canReact && !isTouch && (
+              <div ref={barRef} className="shrink-0">
+                {reactions}
+              </div>
+            )}
+            <p
+              className={cn(
+                "text-muted-foreground text-label border-border shrink-0 border-b px-4 py-2 pointer-fine:mb-1",
+                canReact && !isTouch && "pt-1",
+              )}
+            >
               {formatExactTime(message.createdAt)}
             </p>
             {actions.map((action) => (

@@ -43,7 +43,7 @@ export function TelegramSettings() {
             trigger={
               <Button
                 variant="outline"
-                className="h-11 pointer-fine:h-9"
+                size="fit"
                 disabled={unlinkTelegram.isPending}
               >
                 Disconnect
@@ -59,20 +59,23 @@ export function TelegramSettings() {
       ) : link ? (
         <TelegramLinkSteps {...link} />
       ) : (
-        <div className="space-y-3">
-          {isExpired && (
-            <p role="status" className="text-row">
-              That link expired before it was used.
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-row font-medium">Not connected</p>
+            <p role="status" className="text-muted-foreground text-detail">
+              {isExpired
+                ? "That link expired before it was used."
+                : "You send one message to our bot to link it."}
             </p>
-          )}
+          </div>
           <Button
             variant="outline"
-            className="h-11 pointer-fine:h-9"
+            size="fit"
             disabled={isCreating}
             onClick={() => void createLink()}
           >
             {isCreating && <Spinner />}
-            {isExpired ? "Create a new link" : "Connect Telegram"}
+            {isExpired ? "Create a new link" : "Connect"}
           </Button>
         </div>
       )}

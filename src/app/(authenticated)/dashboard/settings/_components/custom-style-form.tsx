@@ -62,7 +62,7 @@ export function CustomStyleForm({ saved, onSaved }: CustomStyleFormProps) {
               <FormLabel className="sr-only">Your own writing style</FormLabel>
               <FormControl>
                 <Textarea
-                  className="max-h-72 min-h-24 md:text-base"
+                  className="max-h-72 min-h-24"
                   placeholder="Short sentences, a bit dry, no emoji. Say the answer first."
                   {...field}
                 />
@@ -73,7 +73,8 @@ export function CustomStyleForm({ saved, onSaved }: CustomStyleFormProps) {
         />
         <Button
           type="submit"
-          className="mt-2 h-11 pointer-fine:h-9"
+          size="fit"
+          className="mt-2"
           disabled={!form.formState.isDirty || updateIdentity.isPending}
         >
           {updateIdentity.isPending && <Spinner />}

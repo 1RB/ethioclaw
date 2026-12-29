@@ -32,7 +32,7 @@ export function CopyDraft({ text }: CopyDraftProps) {
     <button
       type="button"
       onClick={() => void handleCopy()}
-      className="press bg-background text-foreground focus-visible:ring-ring text-detail relative mt-2 mb-1 flex h-8 items-center gap-1.5 rounded-full px-3 font-medium outline-none after:absolute after:-inset-x-1 after:-inset-y-1.5 focus-visible:ring-2"
+      className="press bg-foreground/7 hover:bg-foreground/10 text-foreground focus-visible:ring-ring text-detail relative mt-2 mb-1 flex h-8 items-center gap-1.5 rounded-full px-3 font-medium outline-none after:absolute after:-inset-x-1 after:-inset-y-1.5 focus-visible:ring-2"
     >
       <Icon className="size-3.5" />
       <span aria-live="polite">{isCopied ? "Copied" : "Copy"}</span>

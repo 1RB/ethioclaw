@@ -76,12 +76,12 @@ function describeOwnChange(
       return describeSchedule(input, isDone);
     case "panel_save":
       return isDone
-        ? `Updated ${title ?? "a panel"}`
-        : `${title ?? "A panel"} may have been updated`;
+        ? `Updated ${title ?? "a list or tracker"}`
+        : `${title ?? "A list or tracker"} may have been updated`;
     case "suggest_action":
       return isDone
-        ? `Added a to-do: ${title ?? ""}`
-        : "A to-do may have been added";
+        ? `Suggested: ${title ?? "something to do"}`
+        : "A suggestion may have been added";
     case "brief_publish":
       return isDone
         ? "Published your brief"

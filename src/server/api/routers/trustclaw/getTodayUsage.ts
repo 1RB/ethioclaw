@@ -25,6 +25,6 @@ export const getTodayUsage = protectedProcedure
       reached: getReachedLimit(usage),
       startsAgainAt: getUsageReset(),
       startsAgain: describeReset(timezone),
-      goesUpOn: rise && moment.tz(rise, timezone).format("MMMM D"),
+      goesUpOn: rise && moment.tz(rise, timezone).format("D MMMM"),
     };
   });

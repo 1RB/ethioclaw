@@ -8,18 +8,14 @@ export function LogOutRow({ accountLabel }: { accountLabel: string }) {
   const { isPending, logOut } = useLogOut();
 
   return (
-    <div className="flex min-h-13 items-center gap-3">
-      <p className="min-w-0 flex-1 py-2">
-        <span className="text-row block">Signed in</span>
-        <span className="text-muted-foreground text-detail block truncate">
-          {accountLabel}
-        </span>
+    <div className="flex items-center justify-between gap-3">
+      <p className="text-row min-w-0 truncate font-medium" title={accountLabel}>
+        {accountLabel}
       </p>
       <Button
-        variant="ghost"
-        size="touch"
+        variant="outline"
+        size="fit"
         disabled={isPending}
-        className="-mr-4 rounded-full"
         onClick={() => void logOut()}
       >
         {isPending && <Spinner />}

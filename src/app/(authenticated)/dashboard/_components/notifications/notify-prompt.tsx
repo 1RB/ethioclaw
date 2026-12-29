@@ -62,8 +62,8 @@ export function NotifyPrompt({ reason }: NotifyPromptProps) {
       {device === "off" ? (
         <Button
           variant="outline"
-          size="touch"
-          className="text-row shrink shadow-none"
+          size="fit"
+          className="shrink"
           disabled={step === "asking"}
           onClick={() => void handleTurnOn()}
         >

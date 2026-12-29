@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cn } from "~/lib/utils";
 import { EthioClawBrand } from "./ethioclaw-brand";
+import { WideContainer } from "./wide-container";
 
 const LINKS = [
   { href: "/privacy", label: "Privacy" },
@@ -16,19 +17,12 @@ interface SiteFooterProps {
 export function SiteFooter({ isInSky }: SiteFooterProps) {
   return (
     <footer className={cn(isInSky && "absolute inset-x-0 bottom-0")}>
-      <div
-        className={cn(
-          "mx-auto flex flex-col gap-2 px-5 py-6 sm:flex-row sm:items-center sm:justify-between",
-          isInSky
-            ? "max-w-[112rem] px-[min(1.25rem,5.2vw)] pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-10"
-            : "max-w-6xl md:px-8",
-        )}
-      >
+      <WideContainer className="flex flex-col gap-2 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-between">
         <EthioClawBrand size="sm" />
         <nav
           aria-label="Footer"
           className={cn(
-            "-mx-3 flex flex-wrap text-sm",
+            "text-row -mx-3 flex flex-wrap",
             !isInSky && "text-muted-foreground",
           )}
         >
@@ -36,13 +30,13 @@ export function SiteFooter({ isInSky }: SiteFooterProps) {
             <Link
               key={href}
               href={href}
-              className="hover:text-foreground focus-visible:ring-ring flex h-11 items-center rounded-md px-3 transition-colors outline-none focus-visible:ring-2"
+              className="hover:text-foreground focus-visible:ring-ring rounded-control flex h-11 items-center px-3 transition-colors outline-none focus-visible:ring-2"
             >
               {label}
             </Link>
           ))}
         </nav>
-      </div>
+      </WideContainer>
     </footer>
   );
 }

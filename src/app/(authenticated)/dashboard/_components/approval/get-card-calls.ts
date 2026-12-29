@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { describeAction } from "~/server/api/routers/trustclaw/agent/approvals/describe-action";
+import type { FieldLook } from "./field-look";
 import { flattenArguments, humanizeKey, type Leaf } from "./flatten-arguments";
 import { formatWhen } from "./format-when";
 import { getBrowserCard } from "./get-browser-card";
@@ -11,6 +12,7 @@ export interface CardField {
   value: string;
   leaves: Leaf[];
   isCode: boolean;
+  look?: FieldLook;
 }
 
 export interface CardCall {
@@ -72,6 +74,13 @@ const isBlank = ({ leaves }: CardField) =>
 const isLong = ({ value }: CardField) =>
   value.length > 80 || value.includes("\n");
 
+/** Written by someone for someone, unlike code, a list or an address. */
+const isProse = ({ leaves, isCode, value }: CardField) =>
+  leaves.length === 1 &&
+  leaves[0]?.isEditable === true &&
+  !isCode &&
+  /\s/.test(value);
+
 function readCall(
   index: number,
   slug: string,
@@ -92,12 +101,12 @@ function readCall(
   const action = describeAction([slug]);
 
   if (kind) {
-    const fields = MAIN_FIELDS[kind].flatMap(({ label, keys }) => {
+    const fields = MAIN_FIELDS[kind].flatMap(({ label, keys, look }) => {
       const own = keys.flatMap((name) =>
         leaves.filter(({ key }) => key[0] === name),
       );
       if (own.length === 0) return [];
-      const field = toField(label, own);
+      const field = { ...toField(label, own), look };
       if (isBlank(field)) return [];
       return [
         label === "When"
@@ -127,10 +136,19 @@ function readCall(
       : main.length > MAX_OTHER_FIELDS
         ? [...main.slice(0, MAX_OTHER_FIELDS - 1), ...main.slice(-1)]
         : main;
+  // The one text that it is all about says itself what it is
+  const long = fields.filter(isLong);
+  const last = fields.at(-1);
+  const content =
+    last && long.length === 1 && long[0] === last && isProse(last)
+      ? last
+      : null;
   return {
     index,
     action,
-    fields,
+    fields: fields.map((field) =>
+      field === content ? { ...field, look: "text" } : field,
+    ),
     details: readable.filter((field) => !fields.includes(field)),
   };
 }

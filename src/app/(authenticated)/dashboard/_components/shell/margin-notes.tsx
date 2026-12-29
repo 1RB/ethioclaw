@@ -14,7 +14,7 @@ import { TODAY_PATH } from "./screens";
 import { useShell } from "./shell-context";
 
 interface Note {
-  rowId?: string;
+  rowId: string;
   title: string;
   detail: string;
   isUrgent?: boolean;
@@ -60,15 +60,16 @@ export function MarginNotes({
   if (!isHydrated) return null;
 
   const notes: Note[] = [];
-  const [approval] = approvals.slice(-1);
+  const approval = approvals.at(-1);
   if (approval) {
     notes.push({
+      rowId: "waiting",
       title:
         approvals.length === 1
           ? approval.title
           : `${approvals.length} things wait for you`,
       detail:
-        approvals.length === 1 ? "Waits for you" : `First: ${approval.title}`,
+        approvals.length === 1 ? "Waiting for you" : `First: ${approval.title}`,
       isUrgent: true,
     });
   }
@@ -110,13 +111,13 @@ export function MarginNotes({
         className="text-clock focus-visible:ring-ring rounded-control text-foreground/85 hover:text-foreground pointer-events-auto row-start-2 px-3 text-left whitespace-nowrap transition-colors outline-none focus-visible:ring-2"
       >
         <span className="block">{local.format("ddd")}</span>
-        <span className="block">{local.format("MMM D")}</span>
+        <span className="block">{local.format("D MMM")}</span>
         <span className="block">{local.format("h:mm A")}</span>
       </button>
       <div className="row-start-3 flex w-full max-w-64 min-w-0 flex-col items-start pt-4">
         {notes.map(({ rowId, title, detail, isUrgent }) => (
           <button
-            key={`${rowId} ${title}`}
+            key={rowId}
             type="button"
             onClick={() => openDoor(TODAY_PATH, rowId)}
             className="text-detail text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-control pointer-events-auto min-h-11 max-w-full px-3 py-1.5 text-left transition-colors outline-none focus-visible:ring-2"

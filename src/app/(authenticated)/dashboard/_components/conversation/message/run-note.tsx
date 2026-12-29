@@ -26,7 +26,7 @@ export function RunNote({ replyId, note }: RunNoteProps) {
 
   return (
     // Room for the button that mostly follows, so the thread moves once
-    <div className={cn("max-w-[40rem] space-y-2 px-1", !note && "min-h-18")}>
+    <div className={cn("max-w-[40rem] space-y-2 pl-1", !note && "min-h-18")}>
       <div role="status">
         <p
           key={note?.text}
@@ -38,7 +38,7 @@ export function RunNote({ replyId, note }: RunNoteProps) {
       {note?.action && (
         <Button
           variant="outline"
-          size="touch"
+          size="fit"
           disabled={isRetrying}
           onClick={() => void handleRetry()}
         >
