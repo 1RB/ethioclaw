@@ -74,11 +74,15 @@ const isBlank = ({ leaves }: CardField) =>
 const isLong = ({ value }: CardField) =>
   value.length > 80 || value.includes("\n");
 
+const CONTENT_KEY =
+  /^(body|text|message|content|description|markdown|markdown_text)$/i;
+
 /** Written by someone for someone, unlike code, a list or an address. */
 const isProse = ({ leaves, isCode, value }: CardField) =>
   leaves.length === 1 &&
   leaves[0]?.isEditable === true &&
   !isCode &&
+  CONTENT_KEY.test(leaves[0].key.at(-1) ?? "") &&
   /\s/.test(value);
 
 function readCall(
@@ -136,7 +140,8 @@ function readCall(
       : main.length > MAX_OTHER_FIELDS
         ? [...main.slice(0, MAX_OTHER_FIELDS - 1), ...main.slice(-1)]
         : main;
-  // The one text that it is all about says itself what it is
+  // The one text that it is all about says itself what it is. A name that says
+  // more, such as "Internal note", always stays.
   const long = fields.filter(isLong);
   const last = fields.at(-1);
   const content =

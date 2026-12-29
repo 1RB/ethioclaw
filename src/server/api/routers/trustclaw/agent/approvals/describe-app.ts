@@ -62,6 +62,9 @@ const WITHOUT_LOGO: Record<string, string> = {
 };
 
 function describeToolkit(slug: string): AppRef {
+  // Composio's own search. It needs no account.
+  if (/^COMPOSIO_SEARCH_(?!TOOLS$)/i.test(slug))
+    return { name: "Web", logo: null };
   const { toolkit, isCode } = splitSlug(slug);
   if (isCode) return { name: "Code sandbox", logo: null };
 
@@ -87,7 +90,10 @@ export function describeApp(slugs: string[]): AppRef {
   if (!first) return { name: "App", logo: null };
   if (!second) return first;
   return {
-    name: apps.size === 2 ? `${first.name} and ${second.name}` : `${apps.size} apps`,
+    name:
+      apps.size === 2
+        ? `${first.name} and ${second.name}`
+        : `${apps.size} apps`,
     logo: null,
   };
 }

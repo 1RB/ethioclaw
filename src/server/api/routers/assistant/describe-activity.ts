@@ -29,7 +29,10 @@ export function describeActivity({
     !classifyToolCall(toolName, input).needsApproval
   ) {
     return {
-      title: `Checked ${asked.detail ?? "an app"}`,
+      title:
+        asked.detail === "Web"
+          ? "Searched the web"
+          : `Checked ${asked.detail ?? "an app"}`,
       detail: asked.title,
     };
   }

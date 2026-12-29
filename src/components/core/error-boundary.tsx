@@ -2,10 +2,14 @@
 
 import { Component, type ReactNode } from "react";
 import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
 
 interface Props {
   children: ReactNode;
   fallback?: ReactNode;
+  /** For the default fallback. */
+  message?: string;
+  className?: string;
 }
 
 interface State {
@@ -33,9 +37,15 @@ export class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="flex flex-col items-start gap-3 py-4">
+        <div
+          className={cn(
+            "flex flex-col items-start gap-3 py-4",
+            this.props.className,
+          )}
+        >
           <p className="text-row text-pretty">
-            This part couldn&apos;t be shown. The rest still works.
+            {this.props.message ??
+              "This part couldn't be shown. The rest still works."}
           </p>
           <Button
             variant="outline"

@@ -82,6 +82,9 @@ export function describeStep(entry: ToolLogEntry): StepDescription {
     };
   }
   const running = describeRunning(entry);
+  if (entry.toolName === "schedule" && entry.status === "stopped") {
+    return { title: "Scheduled tasks", running, detail };
+  }
   const app = describeApp(
     classifyToolCall(entry.toolName, entry.args).slugs,
   ).name;

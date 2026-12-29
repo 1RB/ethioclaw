@@ -51,7 +51,10 @@ export default async function DashboardLayout({
         }
         dailyCheck={getDailyCheck()}
         conversation={
-          <ErrorBoundary>
+          <ErrorBoundary
+            message="The conversation couldn't be shown."
+            className="h-full items-center justify-center px-4 text-center"
+          >
             <HydrationGate fallback={<ConversationSkeleton />}>
               <Conversation
                 userId={userId}

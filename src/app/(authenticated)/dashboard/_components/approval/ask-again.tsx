@@ -6,20 +6,31 @@ import { useConversationActions } from "../conversation/store/use-conversation-a
 import { useDailyLimit } from "../conversation/store/use-daily-limit";
 import { focusRegion } from "../shell/focus-region";
 
+interface AskAgainProps {
+  approvalId: string;
+  /** Some of it was done, and must not be done twice. */
+  isPartlyDone: boolean;
+}
+
 /**
- * The way on after a request that failed, until they wrote something after it.
- * Not if it may have gone through: that status is another one here.
+ * The way on after a request that failed, until something else followed: their
+ * own words, a new request or a reply that is under way. Not if it may have
+ * gone through: that status is another one here.
  */
-export function AskAgain({ approvalId }: { approvalId: string }) {
+export function AskAgain({ approvalId, isPartlyDone }: AskAgainProps) {
   const { send } = useConversationActions();
   const isClosed = useDailyLimit() !== null;
-  const messageId = useConversation(({ cards, messages }) => {
+  const messageId = useConversation(({ cards, messages, run }) => {
     const card = cards[approvalId];
-    if (card?.status !== "failed" || !card.messageId) return null;
+    if (run || card?.status !== "failed" || !card.messageId) return null;
     const place = messages.findIndex(({ id }) => id === card.messageId);
-    const isOpen =
-      place >= 0 && !messages.slice(place).some(({ role }) => role === "user");
-    return isOpen ? card.messageId : null;
+    if (place < 0) return null;
+    const later = messages.slice(place + 1);
+    const hasNewCard = Object.values(cards).some((other) =>
+      later.some(({ id }) => id === other.messageId),
+    );
+    const isAnswered = later.some(({ role }) => role === "user");
+    return hasNewCard || isAnswered ? null : card.messageId;
   });
   if (!messageId || isClosed) return null;
 
@@ -31,12 +42,12 @@ export function AskAgain({ approvalId }: { approvalId: string }) {
       onClick={({ currentTarget }) => {
         focusRegion(currentTarget.closest("article"));
         send({
-          text: "Try again",
+          text: isPartlyDone ? "Try again only what failed" : "Try again",
           quote: { id: messageId, bubbleKey: "", approvalId },
         });
       }}
     >
-      Ask to try again
+      {isPartlyDone ? "Ask to try the rest again" : "Ask to try again"}
     </Button>
   );
 }

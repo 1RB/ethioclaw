@@ -6,6 +6,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "~/components/ui/collapsible";
+import { isPartlyDone } from "~/server/api/routers/trustclaw/agent/approvals/is-partly-done";
 import { formatClock, formatDay } from "../conversation/thread/format-moment";
 import { AppIcon } from "./app-icon";
 import { ApprovalCalls } from "./approval-calls";
@@ -71,7 +72,10 @@ export function DecidedApproval({ approval }: DecidedApprovalProps) {
           </div>
         </CollapsibleContent>
       </Collapsible>
-      <AskAgain approvalId={id} />
+      <AskAgain
+        approvalId={id}
+        isPartlyDone={approval.error !== null && isPartlyDone(approval.error)}
+      />
     </>
   );
 }

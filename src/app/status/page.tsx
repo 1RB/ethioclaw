@@ -19,7 +19,7 @@ const SUMMARY = {
 
 export default async function StatusPage() {
   const { overall, services, region, timestamp } = await getSystemStatus();
-  const checkedAt = moment.utc(timestamp).format("D MMM YYYY, HH:mm:ss [UTC]");
+  const checkedAt = moment.utc(timestamp).format("D MMM YYYY, HH:mm [UTC]");
   const isPaused =
     overall === "degraded" && services.models.message === "Paused";
 
@@ -32,9 +32,9 @@ export default async function StatusPage() {
         <p className="text-muted-foreground text-row mt-3">
           <time
             dateTime={timestamp}
-            title={region === "unknown" ? checkedAt : `${checkedAt}, ${region}`}
+            title={region === "unknown" ? undefined : region}
           >
-            Checked just now.
+            Checked {checkedAt}.
           </time>{" "}
           Reload to check again.
         </p>

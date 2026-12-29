@@ -37,6 +37,7 @@ const isSame = (a: SetBriefScheduleInput, b: SetBriefScheduleInput) =>
 export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
   const isOn = schedule.enabled;
   const wasOnRef = useRef(isOn);
+  const scheduleRef = useRef(schedule);
   const powerRef = useRef<HTMLButtonElement>(null);
   const utils = trpc.useUtils();
   const form = useForm<SetBriefScheduleInput>({
@@ -58,7 +59,13 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
   });
 
   const { isPending } = setBriefSchedule;
-  const isTurningOff = isPending && !setBriefSchedule.variables.enabled;
+  // A change meanwhile would get lost, or turn it on again
+  const isSwitching = isPending && setBriefSchedule.variables.enabled !== isOn;
+  const isTurningOff = isSwitching && isOn;
+
+  useEffect(() => {
+    scheduleRef.current = schedule;
+  }, [schedule]);
 
   // The switch and the button take each other's place
   useEffect(() => {
@@ -71,12 +78,12 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
 
   const handleSubmit = async (values: SetBriefScheduleInput) => {
     if (!isPending && isSame(values, schedule)) return;
+    // Whatever was changed meanwhile saves itself
+    const isLatest = () =>
+      isSame({ ...form.getValues(), enabled: values.enabled }, values);
     try {
       await setBriefSchedule.mutateAsync(values);
-      // Unless something was changed meanwhile, which saves itself
-      if (isSame({ ...form.getValues(), enabled: values.enabled }, values)) {
-        form.reset(values);
-      }
+      if (isLatest()) form.reset(values, { keepDirtyValues: false });
       if (values.enabled !== isOn) {
         showSuccessToast(
           values.enabled ? "Morning brief is on" : "Morning brief is off",
@@ -84,7 +91,9 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
       }
     } catch {
       // trpcToastOnError already told the user
-      if (isOn) form.reset(schedule);
+      if (isOn && isLatest()) {
+        form.reset(scheduleRef.current, { keepDirtyValues: false });
+      }
     }
   };
   const handleTurnOn = form.handleSubmit((values) =>
@@ -95,7 +104,7 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
     () => handleSubmit({ ...schedule, enabled: false }),
   );
   const saveIfOn = () => {
-    if (isOn) void form.handleSubmit(handleSubmit)();
+    if (isOn && !isTurningOff) void form.handleSubmit(handleSubmit)();
   };
 
   return (
@@ -117,69 +126,71 @@ export function BriefForm({ schedule }: { schedule: SetBriefScheduleInput }) {
             />
           )}
         </div>
-        <div className="mt-5 grid gap-4 @xl:grid-cols-[10rem_1fr]">
-          <FormField
-            control={form.control}
-            name="time"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Time</FormLabel>
-                <FormControl>
-                  <Input
-                    type="time"
-                    className="h-11"
-                    {...field}
-                    onBlur={() => {
-                      field.onBlur();
-                      saveIfOn();
-                    }}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="timezone"
-            render={({ field }) => (
-              <FormItem className="min-w-0">
-                <FormLabel>Time zone</FormLabel>
-                <FormControl>
-                  <TimezoneSelect
-                    {...field}
-                    onChange={(event) => {
-                      field.onChange(event);
-                      saveIfOn();
-                    }}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-        <div className="mt-3 flex min-h-11 items-center gap-3">
-          <FormField
-            control={form.control}
-            name="weekdaysOnly"
-            render={({ field }) => (
-              <FormItem className="flex items-center">
-                <FormControl>
-                  <Checkbox
-                    checked={field.value}
-                    onCheckedChange={(checked) => {
-                      field.onChange(checked === true);
-                      saveIfOn();
-                    }}
-                  />
-                </FormControl>
-                <FormLabel className="py-4">Weekdays only</FormLabel>
-              </FormItem>
-            )}
-          />
-          {isOn && isPending && <Spinner className="text-muted-foreground" />}
-        </div>
+        <fieldset disabled={isSwitching} className="min-w-0">
+          <div className="mt-5 grid gap-4 @xl:grid-cols-[10rem_1fr]">
+            <FormField
+              control={form.control}
+              name="time"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Time</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="time"
+                      className="h-11"
+                      {...field}
+                      onBlur={() => {
+                        field.onBlur();
+                        saveIfOn();
+                      }}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="timezone"
+              render={({ field }) => (
+                <FormItem className="min-w-0">
+                  <FormLabel>Time zone</FormLabel>
+                  <FormControl>
+                    <TimezoneSelect
+                      {...field}
+                      onChange={(event) => {
+                        field.onChange(event);
+                        saveIfOn();
+                      }}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+          <div className="mt-3 flex min-h-11 items-center gap-3">
+            <FormField
+              control={form.control}
+              name="weekdaysOnly"
+              render={({ field }) => (
+                <FormItem className="flex items-center">
+                  <FormControl>
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={(checked) => {
+                        field.onChange(checked === true);
+                        saveIfOn();
+                      }}
+                    />
+                  </FormControl>
+                  <FormLabel className="py-4">Weekdays only</FormLabel>
+                </FormItem>
+              )}
+            />
+            {isOn && isPending && <Spinner className="text-muted-foreground" />}
+          </div>
+        </fieldset>
         {!isOn && (
           <Button
             ref={powerRef}

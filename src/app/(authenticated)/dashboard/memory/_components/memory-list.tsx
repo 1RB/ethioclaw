@@ -111,12 +111,6 @@ export function MemoryList() {
         isFetchNextPageError={isFetchNextPageError}
         onLoadMore={() => void fetchNextPage()}
       />
-      {!hasNextPage && (
-        <p className="text-muted-foreground text-detail mt-3 max-w-prose px-4">
-          Your assistant also keeps a short summary of older messages, which
-          isn&apos;t shown here.
-        </p>
-      )}
     </section>
   );
 }

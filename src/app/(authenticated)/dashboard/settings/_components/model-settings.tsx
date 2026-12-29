@@ -30,6 +30,8 @@ const MODELS: { value: AllowedModel; label: string; description: string }[] = [
 export function ModelSettings({ currentModel }: { currentModel: string }) {
   const utils = trpc.useUtils();
   const updateSettings = trpc.trustclaw.updateSettings.useMutation({
+    // The last choice wins
+    scope: { id: "model" },
     onError: trpcToastOnError,
     onSuccess: () => utils.trustclaw.getInstance.invalidate(),
   });
@@ -43,7 +45,7 @@ export function ModelSettings({ currentModel }: { currentModel: string }) {
 
   const handleChange = async (value: string) => {
     const model = allowedModelSchema.safeParse(value);
-    if (!model.success || model.data === current) return;
+    if (!model.success || model.data === selected) return;
     try {
       await updateSettings.mutateAsync({ anthropicModel: model.data });
       showSuccessToast("Model updated");
@@ -57,7 +59,7 @@ export function ModelSettings({ currentModel }: { currentModel: string }) {
       <RadioGroup
         aria-labelledby="model"
         value={selected}
-        disabled={updateSettings.isPending}
+        aria-busy={updateSettings.isPending}
         onValueChange={(value) => void handleChange(value)}
         className="gap-0"
       >

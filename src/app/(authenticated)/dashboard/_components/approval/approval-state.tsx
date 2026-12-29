@@ -18,7 +18,13 @@ export function ApprovalStateLine({ kind, text, time }: StateText) {
       )}
     >
       <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-      <span className="min-w-0 break-words">
+      {/* What went wrong can be selected, also where the whole card is a button */}
+      <span
+        className={cn(
+          "min-w-0 break-words",
+          kind === "problem" && "relative z-10",
+        )}
+      >
         {text}
         {time && (
           <>

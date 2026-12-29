@@ -85,15 +85,26 @@ export default function PrivacyPage() {
       <p>
         We use OAuth to connect to third-party services such as Gmail, Notion,
         GitHub, and others. Composio, the service we use to connect apps, holds
-        the access and refresh tokens for them. We never see or store your
-        password for a third-party service. You can disconnect any app at any
-        time in Settings, under Apps, and deleting your assistant disconnects
-        all of them where possible. To also withdraw the permission you gave,
-        use the settings of that service, such as{" "}
+        the access and refresh tokens for them. When you connect an app this
+        way, we never see or store your password for it. You can disconnect any
+        app at any time in Settings, under Apps, and deleting your assistant
+        disconnects all of them where possible. To also withdraw the permission
+        you gave, use the settings of that service, such as{" "}
         <a href="https://myaccount.google.com/connections">
           your Google Account
         </a>
         .
+      </p>
+
+      <h3>Sites and Passwords</h3>
+      <p>
+        When your assistant uses its browser on a site, we store what it needs
+        to sign in there again: passwords you type on its private card or that
+        it makes for you, and the cookies and site data that keep it signed in.
+        They are stored encrypted, and our server opens them only to sign in or
+        to stay signed in. The AI model is never shown the passwords. You can
+        remove them in Settings, under Sites and passwords, and they are deleted
+        with your assistant.
       </p>
 
       <h3>Technical Information</h3>

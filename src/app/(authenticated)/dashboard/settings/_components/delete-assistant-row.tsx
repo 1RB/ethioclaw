@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { trpc } from "~/clients/trpc";
 import type { RouterOutputs } from "~/clients/trpc";
@@ -26,6 +26,7 @@ const CONFIRM_TEXT = "delete my assistant";
 export function DeleteAssistantRow() {
   const [open, setOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const utils = trpc.useUtils();
   const deleteInstance = trpc.trustclaw.deleteInstance.useMutation({
@@ -89,9 +90,10 @@ export function DeleteAssistantRow() {
           </DialogHeader>
           <form
             className="space-y-5"
+            // Done on the keyboard only closes it. Deleting takes the button.
             onSubmit={(event) => {
               event.preventDefault();
-              if (canDelete) void handleDelete();
+              inputRef.current?.blur();
             }}
           >
             <div className="space-y-2">
@@ -102,6 +104,7 @@ export function DeleteAssistantRow() {
                 Type <strong>{CONFIRM_TEXT}</strong> to confirm
               </Label>
               <Input
+                ref={inputRef}
                 id="confirm-delete"
                 className="h-11"
                 autoComplete="off"
@@ -125,10 +128,11 @@ export function DeleteAssistantRow() {
                 </Button>
               </DialogClose>
               <Button
-                type="submit"
+                type="button"
                 variant="destructive"
                 size="fit"
                 disabled={!canDelete}
+                onClick={() => void handleDelete()}
               >
                 {deleteInstance.isPending && <Spinner />}
                 Delete assistant

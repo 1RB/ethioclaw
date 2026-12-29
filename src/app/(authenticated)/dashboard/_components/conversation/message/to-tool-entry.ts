@@ -52,6 +52,14 @@ export function toToolEntry(
       error: "Skipped to read your message",
     };
   }
+  // The schedule tool, which asks about the real time first
+  if (part.output?.created === false) {
+    return {
+      ...entry,
+      status: "stopped",
+      error: "Nothing was scheduled yet",
+    };
+  }
   const error = part.output && getToolFailure(part.output);
   return {
     ...entry,
