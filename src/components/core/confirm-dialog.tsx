@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { Loader2 } from "lucide-react";
 import {
   AlertDialog as BaseAlertDialog,
   AlertDialogAction,
@@ -13,6 +12,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "~/components/ui/alert-dialog";
+import { Spinner } from "~/components/ui/spinner";
 
 interface AlertDialogProps {
   /** The element that opens the dialog when clicked */
@@ -63,18 +63,18 @@ export function AlertDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending} size="touch">
+          <AlertDialogCancel disabled={isPending} size="fit">
             {cancelLabel}
           </AlertDialogCancel>
           <AlertDialogAction
             variant={confirmVariant}
-            size="touch"
+            size="fit"
             disabled={isPending}
             onClick={handleConfirm}
           >
             {isPending ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Spinner />
                 {confirmLabel}
               </>
             ) : (

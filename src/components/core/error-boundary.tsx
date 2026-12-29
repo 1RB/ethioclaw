@@ -1,7 +1,6 @@
 "use client";
 
 import { Component, type ReactNode } from "react";
-import { AlertTriangle } from "lucide-react";
 import { Button } from "~/components/ui/button";
 
 interface Props {
@@ -11,7 +10,6 @@ interface Props {
 
 interface State {
   hasError: boolean;
-  error?: Error;
 }
 
 export class ErrorBoundary extends Component<Props, State> {
@@ -20,8 +18,8 @@ export class ErrorBoundary extends Component<Props, State> {
     this.state = { hasError: false };
   }
 
-  static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error };
+  static getDerivedStateFromError(): State {
+    return { hasError: true };
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
@@ -35,21 +33,14 @@ export class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="flex flex-col items-center justify-center gap-4 p-8 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-destructive/10">
-            <AlertTriangle className="h-5 w-5 text-destructive" />
-          </div>
-          <h2 className="text-lg font-bold tracking-tight">
-            Something went wrong
-          </h2>
-          <p className="text-muted-foreground max-w-xs text-sm leading-relaxed">
-            {this.state.error?.message ?? "An unexpected error occurred"}
+        <div className="flex flex-col items-start gap-3 py-4">
+          <p className="text-row text-pretty">
+            This part couldn&apos;t be shown. The rest still works.
           </p>
           <Button
             variant="outline"
-            onClick={() =>
-              this.setState({ hasError: false, error: undefined })
-            }
+            size="fit"
+            onClick={() => this.setState({ hasError: false })}
           >
             Try again
           </Button>

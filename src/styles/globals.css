@@ -509,6 +509,7 @@
 @utility sky {
   @media (min-width: 64rem) {
     --background: var(--sky-base);
+    --card: var(--air-bubble);
     --muted: color-mix(in oklab, var(--foreground) 6%, transparent);
     background-color: var(--sky-base);
     background-image:

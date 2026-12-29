@@ -67,9 +67,16 @@ export function ResponsiveSheet(props: ResponsiveSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        className="w-full gap-0 sm:max-w-md"
-        onOpenAutoFocus={() => {
+        // Floats, as the window of Settings does
+        className="rounded-panel inset-y-4 right-4 h-auto w-[calc(100%-2rem)] gap-0 overflow-hidden border sm:max-w-md"
+        onOpenAutoFocus={(event) => {
           openerRef.current = document.activeElement
+          const first =
+            event.target instanceof HTMLElement &&
+            event.target.querySelector<HTMLElement>("[data-autofocus]")
+          if (!first) return
+          event.preventDefault()
+          first.focus()
         }}
         onCloseAutoFocus={(event) => {
           // Radix only knows a trigger, and these sheets are opened by state
@@ -84,7 +91,7 @@ export function ResponsiveSheet(props: ResponsiveSheetProps) {
         }}
         {...(!description && { "aria-describedby": undefined })}
       >
-        <SheetHeader className="border-border border-b pr-14">
+        <SheetHeader className="pr-14">
           <SheetTitle className="break-words">{title}</SheetTitle>
           {description && (
             <SheetDescription className="break-words">
@@ -92,7 +99,7 @@ export function ResponsiveSheet(props: ResponsiveSheetProps) {
             </SheetDescription>
           )}
         </SheetHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-4">
           {children}
         </div>
         {footer && (
