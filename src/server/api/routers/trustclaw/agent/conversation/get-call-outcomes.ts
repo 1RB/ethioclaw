@@ -2,6 +2,7 @@ import { z } from "zod";
 import { formatSchedule } from "~/app/(authenticated)/dashboard/automations/_components/format-schedule";
 import { getToolFailure } from "../../../assistant/get-tool-failure";
 import { approveRequestOutput } from "../tools/approve-request.schema";
+import { changeSettingsOutput } from "../tools/change-settings.schema";
 import { describeAppChange } from "./describe-app-change";
 
 export interface CallOutcome {
@@ -45,6 +46,15 @@ function describeApproved(output: Record<string, unknown> | null) {
           },
         ],
   );
+}
+
+function describeSettings(output: Record<string, unknown> | null) {
+  if (output === null) {
+    const text = "Its settings may have changed";
+    return [{ kind: "uncertain" as const, text }];
+  }
+  const done = changeSettingsOutput.safeParse(output).data?.done ?? [];
+  return done.map((text) => ({ kind: "done" as const, text }));
 }
 
 function describeSchedule(
@@ -111,6 +121,7 @@ export function getCallOutcomes(
   output: Record<string, unknown> | null,
 ): CallOutcome[] {
   if (toolName === "approve_request") return describeApproved(output);
+  if (toolName === "change_settings") return describeSettings(output);
   const own = describeOwnChange(toolName, input, output !== null);
   if (own !== null) {
     if (output === null) return [{ kind: "uncertain", text: own }];

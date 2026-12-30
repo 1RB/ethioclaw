@@ -1,23 +1,14 @@
-import moment from "moment-timezone";
 import { getAssistantName, greeting } from "~/lib/greeting";
 import { db } from "~/server/clients/db";
 import { addMessage } from "./agent/conversation/add-message";
 import { applyWritingStyle } from "./apply-writing-style";
+import { findTimezone } from "./find-timezone";
 import { createIdentityPrompt } from "./rename-assistant";
 import { writingStyle } from "./updateIdentity.schema";
-import { ianaTimezone } from "./updateSettings.schema";
 import { WELCOME_ID_PREFIX } from "./welcome-id";
 
 /** The database default. Someone who chose UTC has "Etc/UTC". */
 const UNSET_TIMEZONE = "UTC";
-
-function isKnownTimezone(timezone: string | null): timezone is string {
-  // First the schema: moment throws for names such as "constructor".
-  return (
-    ianaTimezone.safeParse(timezone).success &&
-    moment.tz.zone(timezone ?? "") !== null
-  );
-}
 
 /** What someone chose who left the setup screens of an earlier version half-way. */
 function getSavedPrompts(
@@ -90,10 +81,11 @@ export async function ensureInstance(
       ],
       needsReply: false,
     });
-    if (isKnownTimezone(timezone)) {
+    const known = findTimezone(timezone);
+    if (known) {
       await tx.user.updateMany({
         where: { id: userId, timezone: UNSET_TIMEZONE },
-        data: { timezone },
+        data: { timezone: known },
       });
     }
     return instance;

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { trpc } from "~/clients/trpc";
 import { BrowserViewLayer } from "../browser/browser-view-layer";
+import { useAssistantName } from "../use-assistant-name";
 import { useOpenFromNotification } from "../notifications/use-open-from-notification";
 import { MessageActions } from "./actions/message-actions";
 import { MessageSheets } from "./actions/message-sheets";
@@ -29,9 +30,10 @@ interface ConversationProps {
 export function Conversation({
   userId,
   instanceId,
-  assistantName,
+  assistantName: initialName,
 }: ConversationProps) {
   const utils = trpc.useUtils();
+  const assistantName = useAssistantName(initialName);
   useEffect(() => connectEngine(instanceId, utils), [instanceId, utils]);
   // It only goes away together with the assistant, which may get a successor.
   useEffect(() => forgetEngine, []);

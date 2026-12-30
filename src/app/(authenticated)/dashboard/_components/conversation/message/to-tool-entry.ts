@@ -60,6 +60,10 @@ export function toToolEntry(
       error: "Nothing was scheduled yet",
     };
   }
+  // Its output is left out where it changed nothing
+  if (part.toolName === "change_settings" && part.output?.changed !== true) {
+    return { ...entry, status: "stopped", error: "Nothing was changed" };
+  }
   const error = part.output && getToolFailure(part.output);
   return {
     ...entry,

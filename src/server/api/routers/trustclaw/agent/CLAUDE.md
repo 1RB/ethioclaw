@@ -87,6 +87,7 @@ agent/
 ├── tool-effect.schema.ts       # read, change, held, skipped, ...
 ├── conversation/               # Rows, claims, turns, notes, reactions, the run loop
 ├── approvals/                  # Holding, running and withdrawing calls
+├── own-settings/               # What the assistant may change about itself, and whether they asked
 ├── telegram/                   # Delivering replies, once each
 ├── context/                    # What the model sees
 ├── compaction/                 # Memory flush and summaries
@@ -175,6 +176,7 @@ When real LLM usage is available (from `result.usage` after `streamText()`), tho
 - **react**: Put any one emoji on a message of theirs and go on. It is stored at once and sent as a `saved` event. Both go through `set-assistant-reaction.ts`, and `telegram/mirror-reaction.ts` shows them on the message in Telegram, which has only some emoji. A scheduled run has neither
 - **withdraw_request**: Take back a card before asking with a corrected one
 - **approve_request**: Do what waits on a card because their message says yes to it. The model only names the cards (`tools/approve-request.ts`). Something private that is still missing has to be typed on the card. Scheduled runs, crew members and `strict` turns don't have it
+- **change_settings**: Change its own name, writing style or model, or the user's time zone, because they ask for it. Whatever lands there is part of every later prompt, so it goes by their own words only: `own-settings/check-wish.ts` asks a separate model call that sees what they wrote or said in this turn, the few messages before it, and the changes. No answer means no. Scheduled runs, crew members and `strict` turns don't have it. Permissions, passwords, apps and deleting are never a tool: the prompt says where they are
 - **schedule**: Create/list/delete cron jobs (see `../../../app/api/cron/trustclaw/CLAUDE.md`). On a host that checks once a day, `create` returns `created: false` with the real time until the user accepted it (`acceptsDailyCheck`)
 
 ### File tools (`tools/files/`)
@@ -215,8 +217,8 @@ If Composio doesn't answer within 6 seconds, a conversation goes on without thes
 
 Built by `system-prompt.ts`. Sections:
 1. Soul prompt (personality/values - default or user-customized)
-2. Identity + user prompts (null for new assistants; written by `trustclaw.updateIdentity`)
-3. Custom tools description
+2. Identity + user prompts (null for new assistants; written by `save-identity.ts`, for Settings and `change_settings`)
+3. Custom tools description, its model, and which settings only the user can change
 4. Approvals, for their setting: in auto mode it acts and then says what it did, in ask mode it does everything else first
 5. Messaging guidelines
 6. Session continuity note (only when compaction summary exists)

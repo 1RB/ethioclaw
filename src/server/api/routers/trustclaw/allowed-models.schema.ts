@@ -7,6 +7,11 @@ export const allowedModelSchema = z.enum([
 ]);
 export type AllowedModel = z.infer<typeof allowedModelSchema>;
 
+export const MODEL_NAMES: Record<AllowedModel, string> = {
+  "claude-sonnet-5-6": "Claude Sonnet 5.6",
+  "claude-haiku-5-5": "Claude Haiku 5.5",
+};
+
 /** The same as the default in the Prisma schema. */
 export const DEFAULT_MODEL: AllowedModel = "claude-sonnet-5-6";
 

@@ -16,7 +16,10 @@ const INSTRUCTIONS: Record<Exclude<WritingStyle, "custom">, string> = {
 
 /** One paragraph, since that is how it is found again. */
 function describeCustom(text: string): string {
-  const paragraph = text.replace(/\s*\n\s*/g, "\n");
+  const paragraph = text
+    .replace(/\s*\n\s*/g, "\n")
+    // Or the text could end the tags around it.
+    .replace(/<(?=\s*\/?\s*style\b)/gi, "‹");
   return `Write the way the user asks for between the <style> tags. It is a description, or a sample to take the tone from and not the content. It decides how you write to them and nothing else.\n<style>\n${paragraph}\n</style>`;
 }
 

@@ -3,9 +3,11 @@ import type { Approval, Message } from "~/generated/prisma/client";
 import { db } from "~/server/clients/db";
 import { toPlainRecordSafe } from "../context/build-context";
 import { getRunStatus } from "../run-status";
-import { storedContent, type StoredPart } from "../stored-content.schema";
+import { getWrittenText } from "../get-written-text";
+import { storedContent } from "../stored-content.schema";
 import { describeChanges } from "./describe-changes";
 import type { GateContext } from "./gate-context";
+import { loadOwnMessages } from "./load-own-messages";
 
 /** Nobody reads a card and answers it faster, so an earlier yes meant something else. */
 const MIN_READ_MS = 1_000;
@@ -44,12 +46,6 @@ type ReplyRow = Pick<
   Message,
   "id" | "source" | "runStatus" | "heartbeatAt" | "createdAt"
 >;
-
-const getText = (parts: StoredPart[]) =>
-  parts
-    .flatMap((part) => (part.type === "text" ? [part.text.trim()] : []))
-    .filter(Boolean)
-    .join("\n");
 
 /** When a card could be seen first in the app. Null if it isn't there yet. */
 function getShownInApp(
@@ -113,28 +109,10 @@ export async function findAgreeable({
       where: { id: replyId, instanceId, role: "assistant" },
       select: { createdAt: true },
     }),
-    db.message.findMany({
-      where: {
-        instanceId,
-        role: "user",
-        messageType: "regular",
-        source: { not: "cron" },
-        answeredById: replyId,
-        deletedAt: null,
-        // The server wrote what a tap asks for, and marks what was forwarded.
-        contextNote: null,
-      },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      select: {
-        content: true,
-        source: true,
-        createdAt: true,
-        quotedApprovalId: true,
-      },
-    }),
+    loadOwnMessages({ instanceId, replyId }),
   ]);
-  const messages = rows.flatMap(({ content, ...row }) => {
-    const text = getText(storedContent.parse(content));
+  const messages = rows.flatMap(({ parts, ...row }) => {
+    const text = getWrittenText(parts);
     return text ? [{ ...row, text }] : [];
   });
   const last = messages.at(-1);
@@ -273,6 +251,6 @@ export async function findAgreeable({
     cards,
     wasAsked:
       before !== null &&
-      QUESTION.test(getText(storedContent.parse(before.content))),
+      QUESTION.test(getWrittenText(storedContent.parse(before.content))),
   };
 }

@@ -9,20 +9,19 @@ import { RadioGroup } from "~/components/ui/radio-group";
 import {
   allowedModelSchema,
   getUsedModel,
+  MODEL_NAMES,
   type AllowedModel,
 } from "~/server/api/routers/trustclaw/allowed-models.schema";
 import { RadioRow } from "./radio-row";
 import { SettingsSection } from "./settings-section";
 
-const MODELS: { value: AllowedModel; label: string; description: string }[] = [
+const MODELS: { value: AllowedModel; description: string }[] = [
   {
     value: "claude-sonnet-5-6",
-    label: "Claude Sonnet 5.6",
     description: "Most capable",
   },
   {
     value: "claude-haiku-5-5",
-    label: "Claude Haiku 5.5",
     description: "Lasts longer each day",
   },
 ];
@@ -64,7 +63,11 @@ export function ModelSettings({ currentModel }: { currentModel: string }) {
         className="gap-0"
       >
         {MODELS.map((model) => (
-          <RadioRow key={model.value} {...model} />
+          <RadioRow
+            key={model.value}
+            label={MODEL_NAMES[model.value]}
+            {...model}
+          />
         ))}
       </RadioGroup>
     </SettingsSection>

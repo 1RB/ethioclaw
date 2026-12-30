@@ -1,5 +1,6 @@
 import type { SystemModelMessage, ToolSet } from "ai";
 import { env } from "~/env";
+import { getUsedModel, MODEL_NAMES } from "../allowed-models.schema";
 import { resolveModel } from "~/server/clients/ai-model";
 import { createComposioClient } from "~/server/clients/composio";
 import { db } from "~/server/clients/db";
@@ -147,7 +148,8 @@ export async function setUpAgent({
         source: context.source,
         crew: instance.crew,
         isGuarded: context.guard !== "none",
-        canHearYes: context.source !== "cron" && context.guard !== "strict",
+        canHearThem: context.source !== "cron" && context.guard !== "strict",
+        modelName: MODEL_NAMES[getUsedModel(instance.anthropicModel)],
         actsWithoutAsking: instance.approvalMode === "auto",
         areAppsMissing: session === null,
         hasBrowser: hasBrowser(),

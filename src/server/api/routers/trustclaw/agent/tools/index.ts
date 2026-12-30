@@ -6,6 +6,7 @@ import type { RunRecorder } from "../run-recorder";
 import { createAcknowledgeTool } from "./acknowledge";
 import { createApproveRequestTool } from "./approve-request";
 import { createBriefPublishTool } from "./brief-publish";
+import { createChangeSettingsTool } from "./change-settings";
 import { createDelegateTool } from "./delegate";
 import { createFileTools } from "./files/create-file-tools";
 import { guardOwnTools } from "./guard-own-tools";
@@ -75,10 +76,11 @@ export function createCustomTools({
       suggest_action: createSuggestActionTool(instanceId),
       brief_publish: createBriefPublishTool(instanceId),
       withdraw_request: createWithdrawRequestTool(instanceId),
-      // Nobody says yes to a scheduled run, or in words of their own by tapping.
+      // Both go by their own words, which a scheduled run or a tap doesn't have.
       ...(source !== "cron" &&
         !isStrict && {
           approve_request: createApproveRequestTool({ context, budget }),
+          change_settings: createChangeSettingsTool({ context, budget }),
         }),
       // A scheduled run has no message to react to, and has to report.
       ...(source !== "cron" && { acknowledge: createAcknowledgeTool() }),

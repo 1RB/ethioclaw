@@ -5,7 +5,8 @@ import { SKIPPED_CALL } from "../approvals/skipped-call";
 
 /**
  * Tools that change nothing outside the conversation. A crew member's calls have
- * effects of their own, and `approve_request` says itself when it runs something.
+ * effects of their own, and `approve_request` and `change_settings` say themselves
+ * when they do something.
  */
 const READS = new Set([
   "memory_search",
@@ -14,6 +15,7 @@ const READS = new Set([
   "react",
   "withdraw_request",
   "approve_request",
+  "change_settings",
   "delegate",
   // Files only ever reach the user.
   "read_file",

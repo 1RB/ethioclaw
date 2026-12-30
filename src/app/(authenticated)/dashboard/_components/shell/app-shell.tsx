@@ -30,6 +30,8 @@ import {
   type DoorPath,
 } from "./screens";
 import { ShellContext, type Shell } from "./shell-context";
+import { useAssistantName } from "../use-assistant-name";
+import { useChangedSettings } from "./use-changed-settings";
 import { useEscape } from "./use-escape";
 import { useOpenRow } from "./use-open-row";
 import { useScreenFocus } from "./use-screen-focus";
@@ -77,12 +79,14 @@ interface AppShellProps {
  */
 export function AppShell({
   conversation,
-  assistantName,
+  assistantName: initialName,
   accountLabel,
   dailyCheck,
   children,
 }: AppShellProps) {
   const router = useRouter();
+  const assistantName = useAssistantName(initialName);
+  useChangedSettings();
   const pathname = usePathname();
   const sky = useSky();
   const stack = useScreenStack();

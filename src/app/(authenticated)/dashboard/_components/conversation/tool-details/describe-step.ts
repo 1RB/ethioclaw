@@ -3,6 +3,7 @@ import { describeToolUse } from "~/server/api/routers/assistant/describe-tool-us
 import { classifyToolCall } from "~/server/api/routers/trustclaw/agent/approvals/classify-tool-call";
 import { describeApp } from "~/server/api/routers/trustclaw/agent/approvals/describe-app";
 import { describeSlug } from "~/server/api/routers/trustclaw/agent/approvals/describe-slug";
+import { changeSettingsOutput } from "~/server/api/routers/trustclaw/agent/tools/change-settings.schema";
 import { parseMultiExecArgs } from "../../tool-results/multi-exec/schema";
 import type { ToolLogEntry } from "../../tool-results/tool-log-entry";
 
@@ -39,6 +40,7 @@ const RUNNING_LABELS: Record<string, string> = {
   panel_save: "Updating a list or tracker",
   panel_list: "Checking your lists and trackers",
   suggest_action: "Suggesting something",
+  change_settings: "Changing its settings",
   brief_publish: "Writing your brief",
   delegate: "Handing work to the crew",
   COMPOSIO_SEARCH_TOOLS: "Looking for the right tool",
@@ -84,6 +86,13 @@ export function describeStep(entry: ToolLogEntry): StepDescription {
   const running = describeRunning(entry);
   if (entry.toolName === "schedule" && entry.status === "stopped") {
     return { title: "Scheduled tasks", running, detail };
+  }
+  if (entry.toolName === "change_settings") {
+    if (entry.status === "stopped") {
+      return { title: "Its settings", running, detail: null };
+    }
+    const { done } = changeSettingsOutput.safeParse(entry.result).data ?? {};
+    return { title: done?.join(". ") ?? title, running, detail: null };
   }
   const app = describeApp(
     classifyToolCall(entry.toolName, entry.args).slugs,

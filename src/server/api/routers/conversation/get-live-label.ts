@@ -9,6 +9,7 @@ const BUILT_IN: Record<string, string> = {
   panel_save: "Updating a list or tracker",
   panel_list: "Checking your lists and trackers",
   suggest_action: "Suggesting something",
+  change_settings: "Changing its settings",
   brief_publish: "Writing your brief",
   read_file: "Reading a file",
   list_files: "Looking through the files",

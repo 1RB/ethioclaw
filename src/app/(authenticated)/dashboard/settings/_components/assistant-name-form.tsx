@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import { trpc } from "~/clients/trpc";
@@ -26,7 +25,6 @@ const nameInput = updateIdentityInput.pick({ name: true }).required();
 type NameInput = z.infer<typeof nameInput>;
 
 export function AssistantNameForm({ name }: { name: string }) {
-  const router = useRouter();
   const utils = trpc.useUtils();
   const form = useForm<NameInput>({
     resolver: zodResolver(nameInput),
@@ -43,8 +41,6 @@ export function AssistantNameForm({ name }: { name: string }) {
   const handleSubmit = async (values: NameInput) => {
     try {
       await updateIdentity.mutateAsync(values);
-      // The header of the conversation has it from the server
-      router.refresh();
       showSuccessToast("Name updated");
     } catch {
       // trpcToastOnError already told the user

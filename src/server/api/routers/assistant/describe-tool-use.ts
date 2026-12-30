@@ -8,6 +8,7 @@ const BUILT_IN_TITLES: Record<string, string> = {
   panel_save: "Updated a list or tracker",
   panel_list: "Checked your lists and trackers",
   suggest_action: "Suggested something",
+  change_settings: "Changed its settings",
   brief_publish: "Published your brief",
   delegate: "Handed work to the crew",
   read_file: "Read a file",
