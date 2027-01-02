@@ -17,7 +17,8 @@ const MAX_WAIT_MS = 5 * 60_000;
 export function useDailyLimit(): ReachedLimit | null {
   const { data } = trpc.trustclaw.getTodayUsage.useQuery(undefined, {
     refetchInterval: ({ state }) =>
-      state.data?.reached
+      // A key of their own hides the limit, but it isn't used for longer either
+      state.data?.reached || state.data?.ownKeyReason
         ? Math.min(
             Math.max(
               moment(state.data.startsAgainAt).diff(moment()) + LATE_MS,

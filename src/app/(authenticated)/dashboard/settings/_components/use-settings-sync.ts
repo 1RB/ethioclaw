@@ -24,6 +24,7 @@ export function useSettingsSync(): void {
     if (!isDue || wasDue) return;
     void utils.trustclaw.getMemories.invalidate();
     void utils.assistant.listSavedLogins.invalidate();
+    void utils.ownKey.get.invalidate();
     void utils.browser.listSites.invalidate();
     void utils.toolkits.getToolkits.invalidate({ isConnected: true });
   }, [isDue, utils]);

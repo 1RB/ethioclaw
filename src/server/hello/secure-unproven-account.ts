@@ -25,6 +25,7 @@ async function endEverything(userId: string): Promise<string[] | null> {
     await tx.account.deleteMany({ where: { userId } });
     await tx.session.deleteMany({ where: { userId } });
     await tx.pushSubscription.deleteMany({ where: { instance: { userId } } });
+    await tx.ownKey.deleteMany({ where: { userId } });
     await tx.savedLogin.deleteMany({ where: { instance: { userId } } });
     await tx.browserStill.deleteMany({ where: { instance: { userId } } });
     const instances = await tx.composioClawInstance.findMany({

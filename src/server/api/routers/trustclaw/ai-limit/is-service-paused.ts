@@ -1,18 +1,23 @@
 import { APICallError } from "ai";
+import type { OwnKeyProblem } from "./ai-usage.schema";
+import { KEY_REMOVED_STATUS } from "~/server/own-key/claude-url";
+import { getRefusal } from "./get-refusal";
 
-/** No key, a key that isn't accepted, or a bill that isn't paid. */
-const PAUSED_STATUS = [401, 402, 403];
-/** Used-up credits and a spending limit come as an ordinary bad request. */
-const PAUSED_MESSAGE = /credit balance is too low|API usage limits/i;
+export type KeyProblem = OwnKeyProblem | "removed";
+
+/** What a failed call says about the key it was made with. Null if nothing. */
+export function getKeyProblem(error: unknown): KeyProblem | null {
+  if (!APICallError.isInstance(error)) return null;
+  const { statusCode = 0, message, responseBody = "" } = error;
+  return statusCode === KEY_REMOVED_STATUS
+    ? "removed"
+    : getRefusal(statusCode, `${message} ${responseBody}`);
+}
 
 /**
  * Whether the provider answers nobody until the owner does something about it, so
  * that trying again is of no use.
  */
 export function isServicePaused(error: unknown): boolean {
-  return (
-    APICallError.isInstance(error) &&
-    (PAUSED_STATUS.includes(error.statusCode ?? 0) ||
-      PAUSED_MESSAGE.test(`${error.message} ${error.responseBody ?? ""}`))
-  );
+  return getKeyProblem(error) !== null;
 }

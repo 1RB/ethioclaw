@@ -7,6 +7,7 @@ import { getAssistantName } from "~/lib/greeting";
 import { NotificationSettings } from "../../_components/notifications/notification-settings";
 import { useShell } from "../../_components/shell/shell-context";
 import { AccountSettings } from "./account-settings";
+import { ApiKeySettings } from "./api-key-settings";
 import { AppearanceSettings } from "./appearance-settings";
 import { ApprovalSettings } from "./approval-settings";
 import { AssistantNameForm } from "./assistant-name-form";
@@ -95,6 +96,8 @@ export function SettingsSectionContent({
           </ErrorBoundary>
         </div>
       );
+    case "api-key":
+      return <ApiKeySettings />;
     case "account":
       return <AccountSettings accountLabel={accountLabel} />;
   }

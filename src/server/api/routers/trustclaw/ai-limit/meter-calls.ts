@@ -1,12 +1,13 @@
 import { APICallError, type LanguageModelMiddleware } from "ai";
 import moment, { type Moment } from "moment";
 import type { AllowedModel } from "../allowed-models.schema";
-import type { AiBudget } from "./ai-budget";
+import type { AiBudget, Payer } from "./ai-budget";
 import { estimateTokens, getCallCost, type CallUsage } from "./call-cost";
 import { getStartedUsage } from "./get-started-usage";
-import { isServicePaused } from "./is-service-paused";
+import { getKeyProblem } from "./is-service-paused";
 
 type WrapStream = NonNullable<LanguageModelMiddleware["wrapStream"]>;
+export type MeteredModel = Parameters<WrapStream>[0]["model"];
 type StreamPart =
   Awaited<ReturnType<WrapStream>>["stream"] extends ReadableStream<infer Part>
     ? Part
@@ -51,20 +52,29 @@ function getWrittenText(part: StreamPart): string {
 
 /**
  * Counts every call to the model against the budget and starts none once that is
- * used up. A call that is cut off counts by what is known of it.
+ * used up. A call that is cut off counts by what is known of it. The budget says
+ * which of the models takes a call, and if that one's key is refused before the
+ * answer begins, the other one gets the same call.
  */
 export function meterCalls(
   modelId: AllowedModel,
   budget: AiBudget,
+  models: Record<Payer, MeteredModel>,
 ): LanguageModelMiddleware {
+  /** Whether the same call can be made again, with another key. */
+  const canSwitch = (error: unknown, payer: Payer): boolean => {
+    const problem = getKeyProblem(error);
+    return problem !== null && budget.noteRefusal(payer, problem);
+  };
+
   return {
     specificationVersion: "v3",
 
-    wrapGenerate: async ({ doGenerate, params }) => {
-      await budget.startCall(params.abortSignal);
+    wrapGenerate: async function generate({ params, ...rest }) {
+      const payer = await budget.startCall(params.abortSignal);
       const startedAt = moment();
       try {
-        const result = await doGenerate();
+        const result = await models[payer].doGenerate(params);
         await budget.endCall(
           getCallCost({
             modelId,
@@ -74,23 +84,26 @@ export function meterCalls(
               JSON.stringify(result.content),
             ),
           }),
+          payer,
         );
         return result;
       } catch (error) {
-        if (isServicePaused(error)) budget.pause();
+        const isSwitching = canSwitch(error, payer);
         const estimatedOutputTokens = estimateOutputByTime(startedAt, params);
         await budget.endCall(
           wasRefused(toError(error))
             ? 0
             : getCallCost({ modelId, params, estimatedOutputTokens }),
+          payer,
         );
+        if (isSwitching) return generate({ params, ...rest });
         throw error;
       }
     },
 
-    wrapStream: async ({ model, params }) => {
+    wrapStream: async function stream({ params, ...rest }) {
       const { abortSignal } = params;
-      await budget.startCall(abortSignal);
+      const payer = await budget.startCall(abortSignal);
       const startedAt = moment();
       let writtenTokens = 0;
       let startedUsage: CallUsage | undefined;
@@ -112,6 +125,7 @@ export function meterCalls(
                   startedUsage ? estimateOutputByTime(startedAt, params) : 0,
                 ),
               }),
+          payer,
         );
       };
       // After a stop nobody may read on, so the stream itself can't tell.
@@ -119,7 +133,7 @@ export function meterCalls(
       abortSignal?.addEventListener("abort", countCutOff, { once: true });
 
       try {
-        const result = await model.doStream({
+        const result = await models[payer].doStream({
           ...params,
           includeRawChunks: true,
         });
@@ -155,8 +169,9 @@ export function meterCalls(
           }),
         };
       } catch (error) {
-        if (isServicePaused(error)) budget.pause();
+        const isSwitching = canSwitch(error, payer);
         await count(undefined, wasRefused(toError(error)));
+        if (isSwitching) return stream({ params, ...rest });
         throw error;
       }
     },

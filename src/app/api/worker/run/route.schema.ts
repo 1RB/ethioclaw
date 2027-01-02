@@ -5,7 +5,7 @@ import { z } from "zod";
  * after a new kind of message part. It refuses the run then, and the app does it by
  * itself until the worker is updated, which can take an hour.
  */
-export const RUN_VERSION = 2;
+export const RUN_VERSION = 3;
 
 export const workerRunInput = z
   .object({

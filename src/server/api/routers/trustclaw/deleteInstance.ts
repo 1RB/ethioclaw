@@ -25,17 +25,19 @@ export const deleteInstance = protectedProcedure
     });
 
     await db.$transaction(async (tx) => {
+      // First, since it keeps an API key from being stored behind this.
+      await tx.user.update({
+        where: { id: userId },
+        data: { assistantDeletedAt: moment().toDate() },
+      });
       await tx.message.deleteMany({ where: { instanceId } });
       await tx.cronJob.deleteMany({ where: { instanceId } });
       await tx.$queryRaw`DELETE FROM composio_claw_memory WHERE "instanceId" = ${instanceId}`;
       // Belongs to the user, so it doesn't go with the instance. Left behind, its
       // answers would shape the next assistant.
       await tx.onboardingState.deleteMany({ where: { userId } });
+      await tx.ownKey.deleteMany({ where: { userId } });
       await tx.composioClawInstance.deleteMany({ where: { id: instanceId } });
-      await tx.user.update({
-        where: { id: userId },
-        data: { assistantDeletedAt: moment().toDate() },
-      });
     });
     // Their rows are gone, and with them the only way to what is in the bucket.
     after(deleteObjects(files.flatMap(({ storageKey }) => storageKey ?? [])));

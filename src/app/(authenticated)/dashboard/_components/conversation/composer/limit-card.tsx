@@ -1,6 +1,9 @@
 "use client";
 
 import moment from "moment";
+import { Button } from "~/components/ui/button";
+import { API_KEY_PATH } from "../../../settings/_components/settings-pages";
+import { useShell } from "../../shell/shell-context";
 import type { ReachedLimit } from "../store/use-daily-limit";
 import { SunArc } from "./sun-arc";
 import { useTimeLeft } from "./use-time-left";
@@ -14,6 +17,11 @@ function format(left: moment.Duration): string {
     : `${left.minutes()} min ${left.seconds()} s`;
 }
 
+const KEY_PROBLEMS = {
+  refused: "Claude didn't accept your own API key.",
+  no_credit: "Your own API key has no credit left or reached its spending limit.",
+};
+
 interface LimitCardProps {
   limit: ReachedLimit;
   /** Words wait in the field that this stands in for. */
@@ -25,6 +33,9 @@ interface LimitCardProps {
 /** In place of the message field, from when the day's limit is reached until it starts again. */
 export function LimitCard({ limit, hasDraft, isUploading }: LimitCardProps) {
   const left = useTimeLeft(limit.startsAgainAt);
+  const { openPage } = useShell();
+  const { ownKey } = limit;
+  const keyProblem = ownKey && ownKey !== "works" ? KEY_PROBLEMS[ownKey] : null;
 
   return (
     <section
@@ -52,8 +63,16 @@ export function LimitCard({ limit, hasDraft, isUploading }: LimitCardProps) {
         {limit.reached === "user" &&
           limit.goesUpOn &&
           `Your limit goes up on ${limit.goesUpOn}. `}
-        Pro, with higher limits, is coming soon.
+        {keyProblem ?? "Pro, with higher limits, is coming soon."}
       </p>
+      <Button
+        variant="outline"
+        size="fit"
+        className="mt-3"
+        onClick={() => openPage(API_KEY_PATH)}
+      >
+        {keyProblem ? "Check your API key" : "Go on with your own API key"}
+      </Button>
     </section>
   );
 }

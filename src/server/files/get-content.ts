@@ -18,6 +18,13 @@ async function listen(
   fileId: string,
   budget: AiBudget,
 ): Promise<StoredContent["content"]> {
+  if (!budget.hasRoomForExtras) {
+    return {
+      type: "unreadable",
+      reason:
+        "No more recordings can be listened to today. The user's own API key doesn't cover that.",
+    };
+  }
   try {
     const transcript = await transcribe(instanceId, fileId);
     if (!transcript) {

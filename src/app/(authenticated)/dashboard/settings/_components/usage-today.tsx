@@ -23,6 +23,7 @@ export function UsageToday() {
     );
   }
 
+  const { ownKeyReason } = data;
   const isFull = data.percent === 100;
   return (
     <div>
@@ -35,10 +36,15 @@ export function UsageToday() {
         className="mt-2"
       />
       <p className="text-muted-foreground text-detail mt-2">
-        {isFull && "You've reached today's limit. "}
-        {data.reached === "total" &&
-          "The service has reached its limit for everyone today. "}
+        {ownKeyReason === "user" || (isFull && !ownKeyReason)
+          ? "You've reached today's limit. "
+          : ownKeyReason === "total" || data.reached === "total"
+            ? "The service has reached its limit for everyone today. "
+            : null}
         Starts again {data.startsAgain}.
+        {ownKeyReason === "paused"
+          ? " Our own access to Claude doesn't work right now, so your API key is used."
+          : ownKeyReason && " Until then, your own API key is used."}
         {data.goesUpOn &&
           ` New accounts start with a smaller limit. Yours goes up on ${data.goesUpOn}.`}
       </p>

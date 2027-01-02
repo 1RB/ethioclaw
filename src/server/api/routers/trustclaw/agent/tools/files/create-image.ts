@@ -27,6 +27,11 @@ export function createCreateImageTool(
     inputSchema: zodSchema(createImageInput),
     execute: ({ prompt, name }) =>
       orNotSent(async () => {
+        if (!budget.hasRoomForExtras) {
+          throw new FileError(
+            "No more pictures can be drawn today. The user's own API key doesn't cover that.",
+          );
+        }
         const drawn = await db.storedFile.count({
           where: {
             instanceId,

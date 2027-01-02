@@ -69,6 +69,9 @@ After a typed yes the running reply goes on by itself. The note that would start
 - These sentences are text parts with `isLimitNotice`. The model sees a neutral line in their place.
 - A turn without a new message of theirs, such as after a decided card, isn't told twice.
 - A scheduled run is skipped, with one note a day, and keeps its next time. Memory flush and compaction are skipped.
+- Someone's own API key (`src/server/own-key/`) takes over once a limit is reached or the app's key is refused. `AiBudget.startCall` says who pays (`Payer`), and `meter-calls.ts` repeats a call with the other key only if it was refused before its answer began. What their key paid is in `ownMicros` and counts against no limit. `getFullLimit` says whether the free use has run out, and `getReachedLimit` whether nothing goes on at all. Whatever closes or refuses something asks the second one.
+- A key that is refused or has no credit keeps the reason in `OwnKey.problem` until it is checked again or replaced, and isn't used meanwhile.
+- Their key pays for Claude only. Anything else that costs the app money asks `budget.hasRoomForExtras` first.
 - "paused" is the third kind of limit: there is no key, or the provider refuses every call, such as once the credits are used up (`is-service-paused.ts`). Without a key it is known before the turn, otherwise from the first call. Nothing is stored, so it ends by itself.
 - A reply that the provider's safety check ended has a text part with `isDeclined`. The message it answered is left out of the context from then on, since the check would end later replies too.
 - Embeddings come from `embedText(text, budget)` and count too, though they cost next to nothing. It returns null when there is none, so a memory can always be saved.

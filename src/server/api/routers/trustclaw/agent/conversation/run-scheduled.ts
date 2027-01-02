@@ -87,7 +87,12 @@ export async function runScheduled({
   const budget = new AiBudget(instance.userId);
   const limit = await budget.check();
   if (limit) {
-    const noteId = await storeSkippedNote({ instanceId, limit, timezone });
+    const noteId = await storeSkippedNote({
+      instanceId,
+      limit,
+      timezone,
+      ownKey: budget.ownKey,
+    });
     return { type: "skipped", noteId };
   }
 
@@ -156,10 +161,12 @@ export async function runScheduled({
   }
   const hasFinished = recorder.hasFinished(MAX_STEPS);
   const { reached } = budget;
-  // Before the first word, which is when the provider turned out to answer nobody.
-  const isSkipped = reached === "paused" && !recorder.hasStarted;
+  // Before the first word, which is when a key turned out to be refused.
+  const isSkipped = reached !== null && !recorder.hasStarted;
   const isLimited = reached !== null && !hasFailed && !hasFinished;
-  if (isLimited) recorder.addLimitNotice(getLimitEnding(reached, timezone));
+  if (isLimited) {
+    recorder.addLimitNotice(getLimitEnding(reached, timezone, budget.ownKey));
+  }
   const isDone = isLimited || (!hasFailed && hasFinished);
   const status = hasTimedOut ? "stopped" : isDone ? "complete" : "failed";
   const closed = await recorder.close(status, async (tx) => {
@@ -179,8 +186,9 @@ export async function runScheduled({
   if (isSkipped) {
     const noteId = await storeSkippedNote({
       instanceId,
-      limit: "paused",
+      limit: reached,
       timezone,
+      ownKey: budget.ownKey,
     });
     return { type: "skipped", noteId };
   }

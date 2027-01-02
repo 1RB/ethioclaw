@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" lastUpdated="December 30, 2026">
+    <LegalLayout title="Privacy Policy" lastUpdated="January 2, 2027">
       <p>
         EthioClaw (&ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;)
         operates the EthioClaw platform (the &ldquo;Service&rdquo;). This
@@ -104,6 +104,17 @@ export default function PrivacyPage() {
         They are stored encrypted, and our server opens them only to sign in or
         to stay signed in. The AI model is never shown the passwords. You can
         remove them in Settings, under Sites and passwords, and they are deleted
+        with your assistant.
+      </p>
+
+      <h3>Your Own API Key</h3>
+      <p>
+        You can add a Claude API key of your own, to go on after the daily
+        limit. We store it encrypted, and our server opens it only to check that
+        it works and to ask Claude for you when the free use has run out or our
+        own access to Claude doesn&apos;t work. Those requests go to Anthropic
+        under your own account with them, and the AI model is never shown the
+        key. You can remove it in Settings, under API key, and it is deleted
         with your assistant.
       </p>
 

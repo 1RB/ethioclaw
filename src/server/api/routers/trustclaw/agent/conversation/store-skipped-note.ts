@@ -1,4 +1,5 @@
 import { getSkippedNote } from "../../ai-limit/describe-limit";
+import type { OwnKeyState } from "../../ai-limit/ai-usage.schema";
 import type { AiLimit } from "../../ai-limit/get-limits";
 import { getUsageDay } from "../../ai-limit/usage-day";
 import { toPrismaJson } from "../context/build-context";
@@ -10,6 +11,7 @@ interface SkippedNoteParams {
   instanceId: string;
   limit: AiLimit;
   timezone: string;
+  ownKey: OwnKeyState | null;
 }
 
 /**
@@ -20,11 +22,12 @@ export function storeSkippedNote({
   instanceId,
   limit,
   timezone,
+  ownKey,
 }: SkippedNoteParams): Promise<string | null> {
   const id = `limit-${instanceId}-${getUsageDay()}`;
   const text: StoredTextPart = {
     type: "text",
-    text: getSkippedNote(limit, timezone),
+    text: getSkippedNote(limit, timezone, ownKey),
     isLimitNotice: true,
   };
   return withInstanceLock(instanceId, async (tx) => {

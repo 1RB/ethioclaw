@@ -9,6 +9,7 @@ import {
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import { SETTINGS_PATH, TODAY_PATH, type DoorPath } from "../shell/screens";
+import { trpc } from "~/clients/trpc";
 import { useShell } from "../shell/shell-context";
 import { useComposerUi } from "./store/use-composer-ui";
 import { useDailyLimit } from "./store/use-daily-limit";
@@ -35,7 +36,10 @@ export function Header({ assistantName }: { assistantName: string }) {
   const cue = useCatCue();
   const isSearching = useComposerUi((state) => state.isSearchOpen);
 
-  const status = !isOnline ? "Offline" : (label ?? "AI assistant");
+  // Their money, so it shows for as long as it goes there
+  const { data: usage } = trpc.trustclaw.getTodayUsage.useQuery();
+  const idle = usage?.ownKeyReason ? "Using your API key" : "AI assistant";
+  const status = !isOnline ? "Offline" : (label ?? idle);
   const waitingText =
     waiting === 1 ? "1 thing waits for you" : `${waiting} things wait for you`;
   // Beside the thread, what opened it closes it again

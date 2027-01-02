@@ -2,7 +2,11 @@ import moment from "moment-timezone";
 import { protectedProcedure } from "~/server/api/trpc";
 import { db } from "~/server/clients/db";
 import { describeReset } from "./ai-limit/describe-limit";
-import { getReachedLimit, getUsedPercent } from "./ai-limit/get-limits";
+import {
+  getOwnKeyReason,
+  getReachedLimit,
+  getUsedPercent,
+} from "./ai-limit/get-limits";
 import { getLimitRise } from "./ai-limit/new-account";
 import { readUsage } from "./ai-limit/read-usage";
 import { getUsageDay, getUsageReset } from "./ai-limit/usage-day";
@@ -23,6 +27,8 @@ export const getTodayUsage = protectedProcedure
     return {
       percent: getUsedPercent(usage),
       reached: getReachedLimit(usage),
+      ownKey: usage.ownKey,
+      ownKeyReason: getOwnKeyReason(usage),
       startsAgainAt: getUsageReset(),
       startsAgain: describeReset(timezone),
       goesUpOn: rise && moment.tz(rise, timezone).format("D MMMM"),

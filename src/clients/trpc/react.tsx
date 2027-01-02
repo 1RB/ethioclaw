@@ -41,6 +41,8 @@ export type RouterInputs = inferRouterInputs<AppRouter>;
  */
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
 
+const PRIVATE_PATHS = ["assistant.decideApproval", "ownKey.save"];
+
 export function TRPCReactProvider(props: { children: React.ReactNode }) {
   const queryClient = getQueryClient();
 
@@ -48,9 +50,9 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
     api.createClient({
       links: [
         loggerLink({
-          // It prints the input, which can hold a password there.
+          // It prints the input, which can hold a password or a key there.
           enabled: (op) =>
-            !("path" in op && op.path === "assistant.decideApproval") &&
+            !("path" in op && PRIVATE_PATHS.includes(op.path)) &&
             (process.env.NODE_ENV === "development" ||
               (op.direction === "down" && op.result instanceof Error)),
         }),

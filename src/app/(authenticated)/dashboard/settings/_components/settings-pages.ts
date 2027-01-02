@@ -6,6 +6,7 @@ import {
   Clock,
   Gauge,
   Globe,
+  KeyRound,
   PenLine,
   Send,
   ShieldCheck,
@@ -25,6 +26,7 @@ export const settingsSection = z.enum([
   "appearance",
   "time-zone",
   "usage",
+  "api-key",
   "account",
 ]);
 export type SettingsSectionName = z.infer<typeof settingsSection>;
@@ -79,6 +81,7 @@ export const SETTINGS_GROUPS = [
       section("appearance", "Appearance", SunMoon),
       section("time-zone", "Time zone", Clock),
       section("usage", "Model and usage", Gauge),
+      section("api-key", "API key", KeyRound),
       section("account", "Account", CircleUserRound),
     ],
   },
@@ -124,6 +127,11 @@ export const SECTION_TEXTS: Record<
     title: "Model and usage",
     description: "How much of today is left, and which AI model answers you.",
   },
+  "api-key": {
+    title: "API key",
+    description:
+      "With a Claude API key of your own, you can go on after today's limit.",
+  },
   account: {
     title: "Account",
     description: "Log out, or delete your assistant.",
@@ -132,4 +140,6 @@ export const SECTION_TEXTS: Record<
 
 /** What the window of wide screens shows beside the list until something is picked. */
 export const DEFAULT_SECTION: SettingsSectionName = "assistant";
+/** Where the card of the day's limit leads. */
+export const API_KEY_PATH = `${SETTINGS_PATH}/api-key`;
 export const DEFAULT_SETTINGS_PATH = `${SETTINGS_PATH}/${DEFAULT_SECTION}`;

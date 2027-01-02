@@ -2,11 +2,18 @@
 
 import { useTheme } from "next-themes";
 import { trpc } from "~/clients/trpc";
+import type { OwnKeyState } from "~/server/api/routers/trustclaw/ai-limit/ai-usage.schema";
 import { getAssistantName } from "~/lib/greeting";
 import { CHOSEN_UTC } from "./account-timezone";
 import { useNotifications } from "../../_components/notifications/use-notifications";
 import { getSiteName } from "./get-site-name";
 import type { SettingsPageId } from "./settings-pages";
+
+const KEY_STATES: Record<OwnKeyState, string> = {
+  works: "Added",
+  refused: "Needs attention",
+  no_credit: "Needs attention",
+};
 
 const THEMES: Record<string, string> = { light: "Light", dark: "Dark" };
 
@@ -57,6 +64,7 @@ export function useSettingsValues() {
     appearance: THEMES[theme ?? ""] ?? "System",
     "time-zone": zone?.split("/").at(-1)?.replace(/_/g, " "),
     usage: usage && `${usage.percent}% today`,
+    "api-key": usage?.ownKey ? KEY_STATES[usage.ownKey] : undefined,
   };
 
   const hidden = new Set<SettingsPageId>();

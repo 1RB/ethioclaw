@@ -12,6 +12,7 @@ export async function embedText(
   text: string,
   budget: AiBudget,
 ): Promise<string | null> {
+  if (!budget.hasRoomForExtras) return null;
   try {
     const result = await createEmbedding(text);
     if (!result) return null;

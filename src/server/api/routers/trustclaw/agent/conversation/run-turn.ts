@@ -172,6 +172,7 @@ export async function runTurn({
         (isAsked ? getLimitReply : getLimitEnding)(
           limit,
           instance.user.timezone,
+          budget.ownKey,
         ),
       );
       return;
@@ -241,6 +242,7 @@ export async function runTurn({
         (recorder.hasStarted || !isAsked ? getLimitEnding : getLimitReply)(
           reached,
           instance.user.timezone,
+          budget.ownKey,
         ),
       );
     }
